@@ -1509,15 +1509,8 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
     setErr("");
     setSavingResult(true);
     try {
-      const wager = Number(betAmount);
-      if (!Number.isFinite(wager) || wager <= 0) {
-        setBetError("Enter a wager amount greater than $0.");
-        return;
-      }
-      setBetError("");
       const saved = await db.recordPracticeGameResult({
         practiceGameId: session.gameId, myPoints, opponentPoints: oppPoints, winner: gameWinner,
-        betMode, betAmount: wager,
       });
       if (!saved) throw new Error("The game result could not be saved. Please retry.");
       setSession(s => ({
@@ -1526,16 +1519,10 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
           id: saved.result.id, gameNumber: saved.result.game_number,
           myPoints: saved.result.my_points, oppPoints: saved.result.opponent_points,
           winner: saved.result.winner,
-          betMode: saved.result.bet_mode ?? betMode,
-          betAmount: saved.result.bet_amount ?? Number(betAmount),
-          myWinnings: saved.result.my_winnings ?? 0,
-          opponentWinnings: saved.result.opponent_winnings ?? 0,
-          myDnoValueAfter: saved.result.my_dno_value_after ?? 0,
-          opponentDnoValueAfter: saved.result.opponent_dno_value_after ?? 0,
+          myWinnings: 0,
+          opponentWinnings: 0,
         }],
         myPts: "", oppPts: "",
-        betMode: saved.result.bet_mode ?? betMode,
-        betAmount: saved.result.bet_amount ?? Number(betAmount),
       }));
     } catch (error) {
       setErr(error?.message || "The game result could not be saved. Please retry.");
