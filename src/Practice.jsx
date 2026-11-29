@@ -23,6 +23,7 @@ const GAME_TYPES = [
   { key: "ultimate", label: "Ultimate Pool", desc: "Practice Ultimate Pool without affecting league scoring." },
 ];
 const SCORING_METHODS = [
+  { key: "single_game", label: "Single Game", desc: "Play one game; the winner takes the match." },
   { key: "race_to_points", label: "Race to Points", desc: "Track points earned in each game toward the player's rating target." },
   { key: "race_to_games", label: "Race to Games", desc: "Track games won toward a selected number of game wins." },
   { key: "best_of_games", label: "Best of X Games", desc: "Choose an odd number of games; first to win more than half wins the session." },
@@ -63,6 +64,7 @@ function practiceGameRow(profile, session) {
     opponent_rating: session.scoringMethod === "race_to_points" ? session.opponentRating : null,
     bet_mode: session.practiceType === "opponent" ? (session.betMode ?? "single") : null,
     bet_amount: session.practiceType === "opponent" && session.betAmount !== "" ? Number(session.betAmount) : null,
+    wager_model: session.practiceType === "opponent" ? "match" : "rack",
     my_score: session.myScore ?? 0,
     opponent_score: session.opponentScore ?? 0,
     winner: session.winner ?? null,
@@ -304,7 +306,7 @@ export default function Practice() {
       onNext={() => changePhase("config")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
   }
   if (phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
-    return wrap(<PracticeSetupStep profile={profile} session={session} setSession={setSession}
+    return wrap(<PracticeSetupStep profile={profile} session={session} history={history} setSession={setSession}
       onStart={(nextPhase) => { activatePracticeSession(nextPhase); changePhase(nextPhase); }}
       onBack={() => changePhase(session.practiceType === "skills_drills" ? "type" : "opponent")}
       onCancel={cancelSession} />);
@@ -555,7 +557,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </button>
                 )}
               </div>
-              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && (g.completed_at != null || g.winner != null)} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
+              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && g.wager_model === "match" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
             </div>
           ))}
           {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
@@ -602,7 +604,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     onClick={(event) => { event.preventDefault(); event.stopPropagation(); onDeleteIncomplete(g); }}
                     style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}><Trash2 size={15}/></button>}
                 </div>
-                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && (g.completed_at != null || g.winner != null)} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
+                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && g.wager_model === "match" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
               </div>
             ))}
           </div>
@@ -843,7 +845,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
 }
 
 // ─── Combined practice setup ────────────────────────────────────────────────
-function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCancel }) {
+function PracticeSetupStep({ profile, session, history, setSession, onStart, onBack, onCancel }) {
   const [gameType, setGameType] = useState(session.gameType ?? "");
   const [tableSize, setTableSize] = useState(session.tableSizeFeet ?? "");
   const [scoringMethod, setScoringMethod] = useState(session.scoringMethod ?? "");
@@ -854,6 +856,19 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
   const [err, setErr] = useState("");
+  const previousOpponentMatch = (history ?? [])
+    .filter(g => g.practice_type === "opponent" && g.wager_model === "match" && g.completed_at && (
+      session.opponentType === "manual"
+        ? g.opponent_id === session.opponentId
+        : g.opponent_player_num === session.opponentPlayerNum
+    ))
+    .sort((a, b) => new Date(b.completed_at).getTime() - new Date(a.completed_at).getTime())[0];
+  const effectiveDnoAmount = scoringMethod !== "single_game" && betMode === "double_or_nothing"
+    && previousOpponentMatch?.bet_mode === "double_or_nothing"
+    && previousOpponentMatch?.winner === "me"
+    && Number(previousOpponentMatch?.my_dno_value ?? 0) > 0
+      ? Number(previousOpponentMatch.my_dno_value) * 2
+      : Number(betAmount || 0);
 
   useEffect(() => {
     if (session.practiceType !== "opponent" || scoringMethod !== "race_to_points") {
@@ -891,8 +906,12 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
       if (!scoringMethod) { setErr("Choose a scoring method."); return; }
       const format = scoringMethod === "race_to_points" ? "match"
         : scoringMethod === "best_of_games" ? "bestof" : "race";
-      const next = { ...session, gameType, tableSizeFeet: table, scoringMethod, format, betMode };
-      if (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") {
+      const selectedBetMode = scoringMethod === "single_game" ? "single" : betMode;
+      const next = { ...session, gameType, tableSizeFeet: table, scoringMethod, format,
+        betMode: selectedBetMode };
+      if (scoringMethod === "single_game") {
+        next.x = 1;
+      } else if (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") {
         const games = Number(x);
         if (!games || games < 1 || (scoringMethod === "best_of_games" && games % 2 === 0)) {
           setErr(scoringMethod === "best_of_games" ? "Best of needs an odd number (e.g. 3, 5, 7)." : "Enter a valid number of games.");
@@ -905,9 +924,14 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
         next.myRating = my;
         next.opponentRating = opp;
       }
+      if (betMode === "double_or_nothing" && history === undefined) {
+        setErr("Your completed match history is still loading. Please try again in a moment.");
+        return;
+      }
       const wager = Number(betAmount);
       if (!Number.isFinite(wager) || wager <= 0) { setErr("Enter a wager amount greater than $0."); return; }
       next.betAmount = wager;
+      next.effectiveBetAmount = selectedBetMode === "double_or_nothing" ? effectiveDnoAmount : wager;
       setSession(next);
       onStart("play");
       return;
@@ -950,13 +974,16 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
               <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
                 {SCORING_METHODS.map(method => selectButton(scoringMethod === method.key, method.label, method.desc, () => {
                   setScoringMethod(method.key);
+                  if (method.key === "single_game") setBetMode("single");
                   setErr("");
                 }))}
               </div>
 
               {scoringMethod && (
                 <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #292929"}}>
-                  {(scoringMethod === "race_to_games" || scoringMethod === "best_of_games") ? (
+                  {scoringMethod === "single_game" ? (
+                    <div style={{fontSize:11,color:"#9A9A9A"}}>The match is decided by this one game.</div>
+                  ) : (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") ? (
                     <>
                       <div className="form-label">{scoringMethod === "best_of_games" ? "Number of Games" : "Games Needed to Win"}</div>
                       <input className="input" type="number" value={x} onChange={e=>setX(e.target.value)} />
@@ -985,16 +1012,17 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
 
               <div className="card" style={{marginTop:12}}>
                 <div className="card__title">Wager</div>
-                <div style={{fontSize:11,color:"#9A9A9A",marginBottom:8}}>Set the wager for each game in this practice match.</div>
+                <div style={{fontSize:11,color:"#9A9A9A",marginBottom:8}}>Set one wager for the entire match.</div>
                 <div style={{display:"flex",gap:8}}>
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
-                  <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>
+                  {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
                 <div className="field" style={{marginTop:10}}>
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
                   <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$5" />
                 </div>
-                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>A DNO win doubles the value for the next game; a DNO loss resets the value to $0.</div>
+                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for your next completed match against this opponent; a loss resets it to the starting amount."}</div>
+                {scoringMethod !== "single_game" && betMode === "double_or_nothing" && <div style={{fontSize:11,color:"#9FC4B4",marginTop:6}}>Next match wager: <strong>${effectiveDnoAmount.toFixed(2)}</strong>{effectiveDnoAmount > Number(betAmount || 0) ? " · doubled from your previous win" : " · starting amount"}</div>}
               </div>
             </>
           )}
@@ -1486,15 +1514,8 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
     setErr("");
     setSavingResult(true);
     try {
-      const wager = Number(betAmount);
-      if (!Number.isFinite(wager) || wager <= 0) {
-        setBetError("Enter a wager amount greater than $0.");
-        return;
-      }
-      setBetError("");
       const saved = await db.recordPracticeGameResult({
         practiceGameId: session.gameId, myPoints, opponentPoints: oppPoints, winner: gameWinner,
-        betMode, betAmount: wager,
       });
       if (!saved) throw new Error("The game result could not be saved. Please retry.");
       setSession(s => ({
@@ -1503,16 +1524,10 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
           id: saved.result.id, gameNumber: saved.result.game_number,
           myPoints: saved.result.my_points, oppPoints: saved.result.opponent_points,
           winner: saved.result.winner,
-          betMode: saved.result.bet_mode ?? betMode,
-          betAmount: saved.result.bet_amount ?? Number(betAmount),
-          myWinnings: saved.result.my_winnings ?? 0,
-          opponentWinnings: saved.result.opponent_winnings ?? 0,
-          myDnoValueAfter: saved.result.my_dno_value_after ?? 0,
-          opponentDnoValueAfter: saved.result.opponent_dno_value_after ?? 0,
+          myWinnings: 0,
+          opponentWinnings: 0,
         }],
         myPts: "", oppPts: "",
-        betMode: saved.result.bet_mode ?? betMode,
-        betAmount: saved.result.bet_amount ?? Number(betAmount),
       }));
     } catch (error) {
       setErr(error?.message || "The game result could not be saved. Please retry.");
@@ -1642,26 +1657,13 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
         )}
         {recordStatus === "ready" && session.practiceType === "opponent" && (
           <div className="card" style={{marginBottom:10}}>
-            <div className="card__title">Betting</div>
-            <div style={{display:"flex",gap:8,marginTop:6}}>
-              <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => { setBetMode("single"); setBetError(""); }}>Single Wager</button>
-              <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => { setBetMode("double_or_nothing"); setBetError(""); }}>Double or Nothing</button>
+            <div className="card__title">Match Wager</div>
+            <div style={{fontSize:11,color:"#9A9A9A",marginTop:4}}>One wager is settled when the match is completed, not after each game.</div>
+            <div style={{fontSize:13,fontWeight:700,color:"#F5F5F5",marginTop:10}}>
+              {betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}
             </div>
-            {(() => {
-              const latest = gameLog.at(-1);
-              const dnoValue = latest?.myDnoValueAfter ?? 0;
-              const activeDno = betMode === "double_or_nothing" && dnoValue > 0;
-              return (
-                <>
-                  {activeDno && <div style={{fontSize:12,color:"#9FC4B4",marginTop:8}}>Your current DNO value: <strong>{"$"}{Number(dnoValue).toFixed(2)}</strong></div>}
-                  <div className="field" style={{marginTop:8}}><div className="form-label">{betMode === "double_or_nothing" ? (activeDno ? "Current DNO Value" : "Starting Wager") : "Wager"}</div>
-                    <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={activeDno ? dnoValue : betAmount} disabled={activeDno} onChange={e => setBetAmount(e.target.value)} placeholder="$5" />
-                  </div>
-                </>
-              );
-            })()}
             {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
-            <div style={{fontSize:11,color:"#888",marginTop:6}}>DNO wins double the current value for the next game. A DNO loss resets the DNO value to $0.</div>
+            <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game" ? "Single Game supports Single Wager only." : "Double or Nothing carries forward only after a win against this opponent; a loss resets the next wager to its starting amount."}</div>
           </div>
         )}
         <div className="play-tally">
@@ -1679,13 +1681,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
             {!isEightBall && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || !!winner || recordStatus !== "ready"} onClick={() => recordRackWin("opponent")}>Record Rack Win</button>}
           </div>
         </div>
-        {session.practiceType === "opponent" && gameLog.length > 0 && (
-          <div className="card" style={{marginTop:10,textAlign:"center"}}>
-            <div className="card__title">Practice Winnings</div>
-            <div style={{fontSize:20,fontWeight:600,marginTop:4}}>{gameLog.reduce((sum, game) => sum + Number(game.myWinnings ?? 0), 0).toFixed(2)}</div>
-            <div style={{fontSize:11,color:"#888",marginTop:3}}>Total winnings earned from completed wagers</div>
-          </div>
-        )}
+
 
         {isEightBall && !winner && (
           <div className="card">

@@ -1321,25 +1321,45 @@ describe("manager account identity connection details", () => {
 });
 
 
-describe("completed Practice wager editing", () => {
-  it("edits rack wager modes and amounts through an owner-only atomic recalculation", () => {
+describe("completed Practice match wager editing", () => {
+  it("edits one wager for the completed match and settles it once", () => {
     const practice = read("src/Practice.jsx");
     const scoresheet = read("src/Scoresheet.jsx");
     const db = read("src/db.js");
-    const sql = read("supabase-schema-section-116-practice-wager-editing.sql");
-    expect(practice).toContain("canEditWagers={g.viewer_perspective === \"creator\" && (g.completed_at != null || g.winner != null)}");
-    expect(practice).toContain('g.viewer_perspective === "creator" && g.winner == null && !g.completed_at');
-    expect(scoresheet).toContain("Edit Wagers");
-    expect(scoresheet).toContain("Double or Nothing");
-    expect(scoresheet).toContain("Single Wager");
-    expect(scoresheet).toContain("Rack override ($) · optional");
-    expect(db).toContain("update_completed_practice_wagers");
-    expect(sql).toContain("add column if not exists bet_amount_override");
+    const sql = read("supabase-schema-section-117-practice-match-wagers.sql");
+    expect(practice).toContain('key: "single_game"');
+    expect(practice).toContain("One wager is settled when the match is completed");
+    expect(scoresheet).toContain("Edit match wager");
+    expect(scoresheet).toContain("This wager applies once to the entire match");
+    expect(scoresheet).not.toContain("Rack override ($) · optional");
+    expect(db).toContain("p_bet_mode: wager.betMode");
+    expect(db).toContain("p_bet_amount: wager.betAmount");
+    expect(sql).toContain("add column if not exists wager_settled");
+    expect(sql).toContain("add column if not exists wager_model text not null default 'rack'");
+    expect(sql).toContain("previous.wager_model = 'match'");
+    expect(practice).toContain('g.wager_model === "match"');
+    expect(practice).toContain('g.wager_model === "match" && g.winner != null');
+    expect(sql).toContain("A wager can only be edited when the completed match has a winner");
+    expect(sql).toContain("v_parent.scoring_method = 'single_game'");
+    expect(sql).toContain("previous.bet_mode = 'double_or_nothing'");
+    expect(sql).toContain("previous.winner = 'me'");
+    expect(sql).toContain("wager_settled = true");
     expect(sql).toContain("created_by = (select auth.uid())");
-    expect(sql).toContain("order by game_number");
-    expect(sql).toContain("my_dno_value_after = v_my_dno_after");
-    expect(sql).toContain("opponent_dno_value_after = v_opponent_dno_after");
-    expect(sql).toContain("grant execute on function public.update_completed_practice_wagers(uuid, jsonb) to authenticated");
+    expect(sql).toContain("revoke all on function public.record_practice_game_result(uuid, integer, integer, text) from public, anon");
+    expect(sql).toContain("drop function if exists public.record_practice_game_result(uuid, integer, integer, text, text, numeric)");
+    expect(sql).toContain("revoke all on function public.update_completed_practice_wagers(uuid, text, numeric) from public, anon");
+    expect(sql).toContain("grant execute on function public.update_completed_practice_wagers(uuid, text, numeric) to authenticated");
+    expect(db).not.toContain("p_bet_mode: betMode");
+    expect(db).not.toContain("p_bet_amount: betAmount");
+  });
+});
+describe("Single Game practice scoring", () => {
+  it("offers a one-game match and hides Double or Nothing", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain('label: "Single Game"');
+    expect(practice).toContain('next.x = 1');
+    expect(practice).toContain('scoringMethod !== "single_game" && <button');
+    expect(practice).toContain('Single Game supports a Single Wager only.');
   });
 });
 

@@ -623,40 +623,19 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
     return `Player #${num}`;
   };
   const beginWagerEdit = () => {
-    setWagerDraft((results ?? []).map(result => ({
-      gameNumber: result.game_number,
-      betMode: result.bet_mode || game.bet_mode || "single",
-      betAmount: result.bet_amount == null ? (game.bet_amount == null ? "" : String(game.bet_amount)) : String(result.bet_amount),
-      betAmountOverride: result.bet_amount_override == null ? "" : String(result.bet_amount_override),
-    })));
+    setWagerDraft({ betMode: game.scoring_method === "single_game" ? "single" : (game.bet_mode || "single"), betAmount: game.bet_amount == null ? "" : String(game.bet_amount) });
     setWagerError("");
     setEditingWagers(true);
   };
-  const updateWagerDraft = (index, field, value) => {
-    setWagerDraft(current => current.map((row, i) => i === index ? { ...row, [field]: value } : row));
-  };
   const saveWagerEdit = async () => {
-    if (wagerDraft.some(row => !Number.isFinite(Number(row.betAmount)) || Number(row.betAmount) <= 0
-      || (row.betAmountOverride !== "" && (!Number.isFinite(Number(row.betAmountOverride)) || Number(row.betAmountOverride) <= 0)))) {
-      setWagerError("Enter a wager greater than $0 for every rack. Overrides are optional.");
-      return;
-    }
-    setSavingWagers(true);
-    setWagerError("");
+    const amount = Number(wagerDraft.betAmount);
+    if (!Number.isFinite(amount) || amount <= 0) { setWagerError("Enter a match wager greater than $0."); return; }
+    setSavingWagers(true); setWagerError("");
     try {
-      await db.updateCompletedPracticeWagers(game.id, wagerDraft.map(row => ({
-        ...row, betAmount: Number(row.betAmount),
-        betAmountOverride: row.betAmountOverride === "" ? null : Number(row.betAmountOverride),
-      })));
-      const refreshed = await db.listPracticeGameResults(game.id);
-      setResults(refreshed ?? []);
-      setEditingWagers(false);
-      onWagersUpdated?.();
-    } catch (e) {
-      setWagerError(e?.message || "Unable to save wager changes.");
-    } finally {
-      setSavingWagers(false);
-    }
+      await db.updateCompletedPracticeWagers(game.id, { betMode: wagerDraft.betMode, betAmount: amount });
+      onWagersUpdated?.(); setEditingWagers(false);
+    } catch (e) { setWagerError(e?.message || "Unable to save wager changes."); }
+    finally { setSavingWagers(false); }
   };
   const describeEvent = (event) => {
     const label = event.category === "shot"
@@ -676,14 +655,14 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
       <button className="scoresheet-close" onClick={onClose} aria-label="Close scoresheet" title="Close scoresheet"><X size={14}/></button>
       <section className="practice-scoresheet" aria-label="Practice scoresheet">
       <div className="practice-scoresheet__header">
-        <div className="practice-scoresheet__eyebrow">Practice scoresheet · Read only</div>
+        <div className="practice-scoresheet__eyebrow">Practice scoresheet</div>
         <div className="practice-scoresheet__players">
           <div><strong>You</strong><b>{game.my_score ?? 0}</b></div>
           <span>vs</span>
           <div><strong>{game.opponent_name || "Practice"}</strong><b>{game.opponent_score ?? 0}</b></div>
         </div>
         <div className="practice-scoresheet__meta">
-          {practiceGameTypeLabel(game.game_type)} · {game.practice_type === "skills_drills" ? "Skills & Drills" : practiceScoringMethodLabel(game.scoring_method)}
+          {practiceGameTypeLabel(game.game_type)} · {game.practice_type === "skills_drills" ? "Skills & Drills" : practiceScoringMethodLabel(game.scoring_method)}{game.bet_mode ? " · " + (game.bet_mode === "double_or_nothing" ? "Double or Nothing" : "Single Wager") + " $" + Math.max(Number(game.bet_amount ?? 0), Number(game.my_winnings ?? 0), Number(game.opponent_winnings ?? 0)).toFixed(2) : ""}
           {game.table_size_feet ? ` · ${game.table_size_feet}-ft table` : ""}
         </div>
       </div>
@@ -699,14 +678,13 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
           {results.length === 0 ? <div className="practice-scoresheet__empty">No individual game results were saved.</div> : (
             <div className="practice-scoresheet__table-wrap">
               <table className="practice-scoresheet__table">
-                <thead><tr><th>Game</th><th>You</th><th>{game.opponent_name || "Opponent"}</th><th>Winner</th><th>Wager</th></tr></thead>
+                <thead><tr><th>Game</th><th>You</th><th>{game.opponent_name || "Opponent"}</th><th>Winner</th></tr></thead>
                 <tbody>{displayResults.map(result => (
                   <tr key={result.id}>
                     <td>{result.game_number}</td>
                     <td>{result.my_points ?? (result.winner === "me" ? "Win" : "—")}</td>
                     <td>{result.opponent_points ?? (result.winner === "opponent" ? "Win" : "—")}</td>
                     <td>{result.winner === "me" ? "You" : game.opponent_name || "Opponent"}</td>
-                    <td>{result.bet_mode ? `${result.bet_mode === "double_or_nothing" ? "DNO" : "Single"} · ${Number(result.bet_amount_override ?? (result.bet_mode === "double_or_nothing" ? Math.max(Number(result.my_dno_value_after ?? 0), Number(result.opponent_dno_value_after ?? 0), Number(result.bet_amount ?? 0)) : result.bet_amount) ?? 0).toFixed(2)}` : "—"}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -714,25 +692,19 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
           )}
           {editingWagers && (
             <div className="practice-wager-editor">
-              <div className="practice-scoresheet__section-title">Edit wager by rack</div>
-              <div className="practice-wager-editor__hint">Set the mode and starting/base amount for each rack. Use a rack override only when the actual wager differed from the normal progression. DNO doubles the active winner's prior streak; a loss resets that streak.</div>
-              {wagerDraft.map((row, index) => (
-                <div className="practice-wager-editor__row" key={row.gameNumber}>
-                  <strong>Game {row.gameNumber}</strong>
-                  <label>Mode
-                    <select value={row.betMode} onChange={e => updateWagerDraft(index, "betMode", e.target.value)}>
-                      <option value="single">Single Wager</option>
-                      <option value="double_or_nothing">Double or Nothing</option>
-                    </select>
-                  </label>
-                  <label>Base wager ($)
-                    <input type="number" min="0.01" step="0.01" inputMode="decimal" value={row.betAmount} onChange={e => updateWagerDraft(index, "betAmount", e.target.value)} placeholder="5.00"/>
-                  </label>
-                  <label>Rack override ($) · optional
-                    <input type="number" min="0.01" step="0.01" inputMode="decimal" value={row.betAmountOverride} onChange={e => updateWagerDraft(index, "betAmountOverride", e.target.value)} placeholder="Use calculated amount"/>
-                  </label>
-                </div>
-              ))}
+              <div className="practice-scoresheet__section-title">Edit match wager</div>
+              <div className="practice-wager-editor__hint">This wager applies once to the entire match. Individual games remain recorded separately for scoring and history.</div>
+              <div className="practice-wager-editor__row">
+                <label>Wager mode
+                  <select value={wagerDraft.betMode} onChange={e => setWagerDraft(current => ({ ...current, betMode: e.target.value }))}>
+                    <option value="single">Single Wager</option>
+                    {game.scoring_method !== "single_game" && <option value="double_or_nothing">Double or Nothing</option>}
+                  </select>
+                </label>
+                <label>Starting wager ($)
+                  <input type="number" min="0.01" step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="5.00"/>
+                </label>
+              </div>
               {wagerError && <div className="error-msg">{wagerError}</div>}
               <div style={{display:"flex",gap:8}}>
                 <button type="button" className="btn-primary" disabled={savingWagers} onClick={saveWagerEdit}>{savingWagers ? "Saving…" : "Save Wager Changes"}</button>

@@ -3183,26 +3183,19 @@ export async function listPracticeGameResults(practiceGameId, viewerIsSharedPart
     winner: row.winner === "me" ? "opponent" : row.winner === "opponent" ? "me" : row.winner,
   })) : rows;
 }
-export async function recordPracticeGameResult({ practiceGameId, myPoints = null, opponentPoints = null, winner, betMode = "single", betAmount = null }) {
+export async function recordPracticeGameResult({ practiceGameId, myPoints = null, opponentPoints = null, winner }) {
   if (!practiceGameId || !winner) throw new Error("A practice game and winner are required.");
   const { data, error } = await supabase.rpc("record_practice_game_result", {
     p_practice_game_id: practiceGameId, p_my_points: myPoints,
     p_opponent_points: opponentPoints, p_winner: winner,
-    p_bet_mode: betMode, p_bet_amount: betAmount,
   });
   if (error) throw error;
   return data;
 }
-export async function updateCompletedPracticeWagers(practiceGameId, wagers) {
-  if (!practiceGameId || !Array.isArray(wagers)) throw new Error("A practice game and wager history are required.");
+export async function updateCompletedPracticeWagers(practiceGameId, wager) {
+  if (!practiceGameId || !wager || typeof wager !== "object") throw new Error("A practice game and match wager are required.");
   const { data, error } = await supabase.rpc("update_completed_practice_wagers", {
-    p_practice_game_id: practiceGameId,
-    p_wagers: wagers.map(wager => ({
-      game_number: wager.gameNumber,
-      bet_mode: wager.betMode,
-      bet_amount: wager.betAmount,
-      bet_amount_override: wager.betAmountOverride || null,
-    })),
+    p_practice_game_id: practiceGameId, p_bet_mode: wager.betMode, p_bet_amount: wager.betAmount,
   });
   if (error) throw error;
   return data;
