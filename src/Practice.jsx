@@ -923,13 +923,13 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
           </div>
 
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
-            <label className="form-label" style={{display:"flex",alignItems:"center",gap:6,margin:0,fontWeight:500,color:"#929292",fontSize:11,textTransform:"none"}}>
+            <label className="form-label" style={{display:"flex",alignItems:"center",gap:6,margin:0,fontWeight:400,color:"#777777",fontSize:10,textTransform:"none"}}>
               Sort by
               <select
                 className="input"
                 value={sortField}
                 onChange={e => setSortField(e.target.value)}
-                style={{width:"auto",minWidth:130,padding:"7px 28px 7px 9px",fontWeight:400}}
+                style={{width:"auto",minWidth:130,padding:"6px 26px 6px 8px",fontWeight:400,fontSize:12}}
               >
                 <option value="first">First Name</option>
                 <option value="last">Last Name</option>
@@ -1005,7 +1005,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
             </div>
           )}
 
-          <div className="practice-opponent-add-trigger" style={{borderTop:"1px solid #292929",marginTop:6,paddingTop:6}}>
+          <div className="practice-opponent-add-trigger" style={{borderTop:"1px solid #292929",marginTop:8,paddingTop:8}}>
             <button
               type="button"
               className="btn-secondary"
