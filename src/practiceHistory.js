@@ -22,6 +22,8 @@ export function toLinkedPracticeGame(game, owner = {}) {
     my_target: game.opponent_target ?? null,
     opponent_target: game.my_target ?? null,
     winner: reversePracticeWinner(game.winner),
+    my_winnings: game.opponent_winnings ?? 0,
+    opponent_winnings: game.my_winnings ?? 0,
   };
 }
 
