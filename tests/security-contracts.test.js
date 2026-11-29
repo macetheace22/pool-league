@@ -1420,6 +1420,6 @@ describe("shared and historical completed Practice wager editing", () => {
     expect(sql).toContain("v_is_creator");
     expect(sql).toContain("v_previous_dno");
     expect(sql).toContain("security definer");
-    expect(sql).toContain("revoke all on function public.update_completed_practice_wagers(uuid, text, numeric) from public, anon");
+    expect(sql.toLowerCase()).toContain("revoke all on function public.update_completed_practice_wagers(uuid,text,numeric) from public,anon");
   });
 });
