@@ -3,6 +3,17 @@
 This update supersedes the earlier PR #269 baseline and the stale Section 5 status/queue below. The latest three project work sessions continued the rulebook audit through PR #286. The merged work listed here is complete implementation, not future work to repeat.
 
 
+### Section 5.10 scope and postseason sudden-death decision — 2026-11-29
+
+The current §5.10 audit is limited to **league postseason bracket play**. Standalone tournaments and their Tournament Director/referee operations, 8/9/10-ball tournament formats, stopwatch/pace enforcement, tournament rules sheets, coaching penalties, and tournament sportsmanship penalties are intentionally deferred as a future product decision. They are not current development requirements and must not be treated as unfinished work.
+
+- **Postseason sudden death — agreed development requirement:** A scheduled postseason bracket match may be ended before all five sets are played when the teams determine that the remaining match cannot change the outcome. The app must not independently calculate or declare that lead insurmountable.
+- The early-finish action is available only **between sets**. An in-progress set must first be completed or resolved under the existing rules; partial rack scores must not be silently discarded.
+- **Confirmation:** When both teams are participating in the app, each side must actively confirm the early finish. Preserve the existing one-sided submission path for cases where the opposing team is not using the app; the available scoring side may submit, as with the current end-of-match workflow. Do not represent an unavailable side as having confirmed.
+- Preserve completed-set scores, mark all remaining sets explicitly **UNPLAYED**, and persist that this was an agreed/recorded early postseason finish. Keep the existing postseason winner/tiebreak and bracket-advancement rules intact, and ensure the early-finish record does not fabricate completed sets or trigger regular-season behavior.
+- **Postseason forfeit scoring:** Existing format-specific postseason forfeit scoring is implemented; no rebuild is currently identified.
+- Standalone tournament functionality is a future product-design discussion. No implementation is authorized by this §5.10 audit decision.
+
 ### Section 8 disposition reaffirmed — 2026-11-29
 
 Section 8 is **closed for the agreed app-development scope** and is not an active development phase. “Closed” does not mean every rule is automated: implemented app behavior, agreed manual processes, and deferred real-world acceptance remain distinct and must stay visible in the clause register.
