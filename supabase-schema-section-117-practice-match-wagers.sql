@@ -318,6 +318,9 @@ begin
   if v_parent.practice_type <> 'opponent' or v_parent.wager_model <> 'match' or v_parent.completed_at is null then
     raise exception 'Only completed match-level opponent sessions can have wager history edited';
   end if;
+  if v_parent.winner not in ('me','opponent') then
+    raise exception 'A wager can only be edited when the completed match has a winner';
+  end if;
   if p_bet_mode not in ('single','double_or_nothing') or p_bet_amount is null or p_bet_amount <= 0 then
     raise exception 'Enter a valid match wager greater than $0';
   end if;
