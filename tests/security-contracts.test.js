@@ -741,6 +741,11 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(admin).toContain("db.redeemPracticeOpponentClaimCode(practiceClaimCode)");
     expect(admin).toContain("db.respondPracticeOpponentLink(requestId, accept)");
     expect(admin).toContain("db.cancelPracticeOpponentLinkRequest(requestId)");
+    expect(admin).toContain("Practice identity");
+    expect(admin).toContain("IBA league identity");
+    expect(admin).toContain("Practice-only users can leave this blank.");
+    expect(admin).toContain("Connect IBA Player");
+    expect(admin).not.toContain("Redeem Player Invite Code");
     expect(practice).not.toContain('> · Linked</span>');
   });
 
