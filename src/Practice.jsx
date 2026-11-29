@@ -462,13 +462,13 @@ function PracticeTypeStep({ session, setSession, onNext, onCancel }) {
           <div className="card__title">Practice Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {PRACTICE_TYPES.map(type => (
-              <button key={type.key} className="seg-btn" style={{padding:14,textAlign:"left"}}
+              <button key={type.key} className="seg-btn practice-choice-btn"
                 onClick={() => {
                   setSession(s => ({ ...s, practiceType: type.key, scoringMethod: type.key === "skills_drills" ? null : s.scoringMethod }));
                   onNext(type.key);
                 }}>
-                <div style={{fontWeight:700}}>{type.label}</div>
-                <div style={{fontSize:10.5,color:"#9A9A9A",fontWeight:500,marginTop:3,lineHeight:1.35}}>{type.desc}</div>
+                <div className="practice-choice-btn__label">{type.label}</div>
+                <div className="practice-choice-btn__desc">{type.desc}</div>
               </button>
             ))}
           </div>
@@ -677,10 +677,10 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card__title">Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {GAME_TYPES.map(g => (
-              <button key={g.key} className={`seg-btn ${session.gameType===g.key?"seg-btn--active":""}`} style={{padding:14,textAlign:"left"}}
+              <button key={g.key} className={`seg-btn practice-choice-btn ${session.gameType===g.key?"seg-btn--active":""}`}>
                 onClick={() => { setSession(s => ({ ...s, gameType: g.key })); onNext(); }}>
-                <div style={{fontWeight:700}}>{g.label}</div>
-                <div style={{fontSize:10.5,color:"#9A9A9A",fontWeight:500,marginTop:3,lineHeight:1.35}}>{g.desc}</div>
+                <div className="practice-choice-btn__label">{g.label}</div>
+                <div className="practice-choice-btn__desc">{g.desc}</div>
               </button>
             ))}
           </div>
@@ -743,7 +743,7 @@ function ScoringMethodStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card__title">Scoring Method</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {SCORING_METHODS.map(method => (
-              <button key={method.key} className={`seg-btn ${session.scoringMethod===method.key?"seg-btn--active":""}`} style={{padding:14,textAlign:"left"}}
+              <button key={method.key} className={`seg-btn practice-choice-btn ${session.scoringMethod===method.key?"seg-btn--active":""}`}>
                 onClick={() => {
                   const format = method.key === "race_to_points" ? "match"
                     : method.key === "best_of_games" ? "bestof"
@@ -751,8 +751,8 @@ function ScoringMethodStep({ session, setSession, onNext, onBack, onCancel }) {
                   setSession(s => ({ ...s, scoringMethod: method.key, format }));
                   onNext();
                 }}>
-                <div style={{fontWeight:700}}>{method.label}</div>
-                <div style={{fontSize:10.5,color:"#9A9A9A",fontWeight:500,marginTop:3,lineHeight:1.35}}>{method.desc}</div>
+                <div className="practice-choice-btn__label">{method.label}</div>
+                <div className="practice-choice-btn__desc">{method.desc}</div>
               </button>
             ))}
           </div>
@@ -1195,7 +1195,7 @@ function DoneStep({ profile, session, onSaved }) {
 }
 
 export const practiceCss = `
-.practice-identity-profile-link{font-size:11px;color:#8A8A8A;margin:0 0 14px;padding:9px 11px;border:1px solid #292929;border-radius:8px;background:#171717;}.practice-identity-profile-link a{color:#9FC4B4;text-decoration:underline;text-underline-offset:2px;}
+.practice-choice-btn{width:100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:3px;}\n.practice-choice-btn__label{font-size:13px;font-weight:700;line-height:1.25;color:#E0E0E0;}\n.practice-choice-btn__desc{font-size:10.5px;color:#9A9A9A;font-weight:500;line-height:1.35;overflow-wrap:anywhere;}\n.practice-identity-profile-link{font-size:11px;color:#8A8A8A;margin:0 0 14px;padding:9px 11px;border:1px solid #292929;border-radius:8px;background:#171717;}.practice-identity-profile-link a{color:#9FC4B4;text-decoration:underline;text-underline-offset:2px;}
 .practice-score-entry{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin-top:6px;}
 .practice-score-entry__field{min-width:0;}
 .practice-score-entry__input{min-height:44px;font-size:16px;}
