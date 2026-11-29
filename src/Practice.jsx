@@ -1005,7 +1005,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
             </div>
           )}
 
-          <div className="practice-opponent-add-trigger" style={{borderTop:"1px solid #292929",marginTop:8,paddingTop:8}}>
+          <div className="practice-opponent-add-trigger" style={{borderTop:"1px solid #292929"}}>
             <button
               type="button"
               className="btn-secondary"
@@ -2027,6 +2027,6 @@ export const practiceCss = `
 .practice-opponent-list .practice-opponent-row .list-row__name,.practice-opponent-list .practice-opponent-row .list-row__sub{overflow-wrap:anywhere;}
 .practice-opponent-list .practice-opponent-row .btn-icon{display:flex;flex:0 0 36px;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;box-sizing:border-box;}
 .practice-opponent-list .practice-opponent-row>svg{flex:0 0 14px;}
-.practice-opponent-add-trigger{margin-top:6px!important;padding-top:6px!important;}
+.practice-opponent-add-trigger{margin-top:0!important;padding-top:12px!important;}
 
 `;
