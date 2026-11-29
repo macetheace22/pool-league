@@ -346,7 +346,24 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     if (code) setGeneratedClaimCodes(prev => ({ ...prev, [opponentId]: code }));
   };
 
-  const opponentKey = (g) => g.opponent_player_num ? `p:${g.opponent_player_num}` : `o:${g.opponent_id}`;
+  // If a previously manual opponent has the same exact name as a linked
+  // player identity, fold its history into the linked identity instead of
+  // presenting two entries for the same person.
+  const normalizeOpponentName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+  const linkedAccountNames = new Set([
+    ...(rawOpponents ?? []).filter(o => o.linked_profile_id).map(o => normalizeOpponentName(o.display_name || o.name)),
+    ...(history ?? []).filter(g => g.opponent_player_num).map(g => normalizeOpponentName(g.opponent_name)),
+  ].filter(Boolean));
+  const linkedPlayerKeyByName = new Map();
+  (history ?? []).filter(g => g.opponent_player_num).forEach(g => {
+    const name = normalizeOpponentName(g.opponent_name);
+    if (name && !linkedPlayerKeyByName.has(name)) linkedPlayerKeyByName.set(name, `p:${g.opponent_player_num}`);
+  });
+  const opponentKey = (g) => {
+    if (g.opponent_player_num) return `p:${g.opponent_player_num}`;
+    const linkedKey = linkedPlayerKeyByName.get(normalizeOpponentName(g.opponent_name));
+    return linkedKey || `o:${g.opponent_id}`;
+  };
   const byOpponent = {};
   (history ?? []).filter(g => g.practice_type !== "skills_drills").forEach(g => {
     const key = opponentKey(g);
@@ -427,7 +444,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                 
                           </div>
                         </div>
-                        {isManual && !linked && (
+                        {isManual && !linked && !linkedAccountNames.has(normalizeOpponentName(o.name)) && (
                           <div style={{display:"flex",gap:5}}>
                             <button className="btn-icon" onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
                             <button className="btn-icon" onClick={async (e)=>{e.stopPropagation(); await generateClaimCode(o.opponentId);}} disabled={generatingClaimCodeFor===o.opponentId}>
@@ -1074,18 +1091,33 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
         const viewerIsSharedParticipant = existing.created_by !== profile.id;
         const results = await db.listPracticeGameResults(session.gameId, viewerIsSharedParticipant);
         if (cancelled) return;
+        const myScore = viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0);
+        const opponentScore = viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0);
+        const gameLog = results.map(result => ({
+          id: result.id,
+          gameNumber: result.game_number,
+          myPoints: result.my_points,
+          oppPoints: result.opponent_points,
+          winner: result.winner,
+        }));
+        // The other participant may finish the shared match. Move this screen
+        // straight to the completed state so it doesn't ask them to save again.
+        if (existing.completed_at) {
+          const storedWinner = existing.winner;
+          const viewerWinner = viewerIsSharedParticipant && storedWinner
+            ? (storedWinner === "me" ? "opponent" : "me")
+            : storedWinner;
+          onDone({
+            ...session, myScore, opponentScore, gameLog, winner: viewerWinner,
+            completedAt: existing.completed_at, alreadyCompleted: true,
+            viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+          });
+          return;
+        }
         setSession(current => ({
-          ...current,
-          myScore: viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0),
-          opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
+          ...current, myScore, opponentScore,
           viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
-          gameLog: results.map(result => ({
-            id: result.id,
-            gameNumber: result.game_number,
-            myPoints: result.my_points,
-            oppPoints: result.opponent_points,
-            winner: result.winner,
-          })),
+          gameLog,
         }));
       } catch {
         // The local score remains usable if a transient realtime refresh fails.
@@ -1304,6 +1336,10 @@ function DoneStep({ profile, session, onSaved }) {
     setSaving(true);
     setError("");
     try {
+      if (session.alreadyCompleted) {
+        onSaved();
+        return;
+      }
       const saved = session.gameId
         ? (session.practiceType === "opponent"
           ? await db.finishPracticeGame(session.gameId)
