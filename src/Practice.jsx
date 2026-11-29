@@ -334,11 +334,12 @@ export default function Practice() {
     onDiscardUnfinished={discardUnfinishedGame}
     onDeleteIncomplete={deleteIncompleteHistoryGame}
     onLinked={() => { refreshOpponents(); refreshHistory(); refreshUnfinishedGames(); }}
+    onWagersUpdated={refreshHistory}
   />);
 }
 
 // ─── Landing ────────────────────────────────────────────────────────────────
-function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, onStart, onResume, onDiscardUnfinished, onDeleteIncomplete, onLinked }) {
+function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, onStart, onResume, onDiscardUnfinished, onDeleteIncomplete, onLinked, onWagersUpdated }) {
   const sessionsRef = useRef(null);
   const [filterOpponent, setFilterOpponent] = useState(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
@@ -554,7 +555,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </button>
                 )}
               </div>
-              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
+              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
             </div>
           ))}
           {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
@@ -601,7 +602,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     onClick={(event) => { event.preventDefault(); event.stopPropagation(); onDeleteIncomplete(g); }}
                     style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}><Trash2 size={15}/></button>}
                 </div>
-                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
+                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
               </div>
             ))}
           </div>

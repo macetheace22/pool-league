@@ -1321,6 +1321,27 @@ describe("manager account identity connection details", () => {
 });
 
 
+describe("completed Practice wager editing", () => {
+  it("edits rack wager modes and amounts through an owner-only atomic recalculation", () => {
+    const practice = read("src/Practice.jsx");
+    const scoresheet = read("src/Scoresheet.jsx");
+    const db = read("src/db.js");
+    const sql = read("supabase-schema-section-116-practice-wager-editing.sql");
+    expect(practice).toContain("canEditWagers={g.viewer_perspective === \"creator\" && g.winner != null}");
+    expect(scoresheet).toContain("Edit Wagers");
+    expect(scoresheet).toContain("Double or Nothing");
+    expect(scoresheet).toContain("Single Wager");
+    expect(scoresheet).toContain("Rack override ($) · optional");
+    expect(db).toContain("update_completed_practice_wagers");
+    expect(sql).toContain("add column if not exists bet_amount_override");
+    expect(sql).toContain("created_by = (select auth.uid())");
+    expect(sql).toContain("order by game_number");
+    expect(sql).toContain("my_dno_value_after = v_my_dno_after");
+    expect(sql).toContain("opponent_dno_value_after = v_opponent_dno_after");
+    expect(sql).toContain("grant execute on function public.update_completed_practice_wagers(uuid, jsonb) to authenticated");
+  });
+});
+
 describe("dedicated Practice Sessions history view", () => {
   it("opens a full in-app history dialog with an explicit close action and empty state", () => {
     const practice = read("src/Practice.jsx");
