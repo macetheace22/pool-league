@@ -64,6 +64,7 @@ function practiceGameRow(profile, session) {
     opponent_rating: session.scoringMethod === "race_to_points" ? session.opponentRating : null,
     bet_mode: session.practiceType === "opponent" ? (session.betMode ?? "single") : null,
     bet_amount: session.practiceType === "opponent" && session.betAmount !== "" ? Number(session.betAmount) : null,
+    wager_model: session.practiceType === "opponent" ? "match" : null,
     my_score: session.myScore ?? 0,
     opponent_score: session.opponentScore ?? 0,
     winner: session.winner ?? null,
@@ -556,7 +557,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </button>
                 )}
               </div>
-              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && (g.completed_at != null || g.winner != null)} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
+              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && g.wager_model === "match" && (g.completed_at != null || g.winner != null)} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
             </div>
           ))}
           {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
@@ -856,7 +857,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
   const [err, setErr] = useState("");
   const previousOpponentMatch = (history ?? [])
-    .filter(g => g.practice_type === "opponent" && g.completed_at && (
+    .filter(g => g.practice_type === "opponent" && g.wager_model === "match" && g.completed_at && (
       session.opponentType === "manual"
         ? g.opponent_id === session.opponentId
         : g.opponent_player_num === session.opponentPlayerNum
