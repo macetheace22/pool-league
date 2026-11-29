@@ -496,7 +496,17 @@ describe("practice session rating retention and discard", () => {
     expect(practice).toContain("Discard Practice");
     expect(practice).toContain("window.confirm");
   });
-});
+
+
+  it("shows a delete action only for creator-owned incomplete practice history rows", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("onDeleteIncomplete");
+    expect(practice).toContain('g.viewer_perspective === "creator" && g.winner == null');
+    expect(practice).toContain('aria-label="Delete incomplete practice match"');
+    expect(practice).toContain("await db.discardPracticeGame(game.id)");
+    expect(practice).toContain("refreshHistory()");
+    expect(practice).toContain("refreshUnfinishedGames()");
+  });});
 
 
 describe("IBA schedule TBD participant readback", () => {
