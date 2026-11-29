@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPracticeOpponentShortcuts } from "../src/practiceOpponentShortcuts";
+import { buildPracticeOpponentShortcuts, practiceOpponentNet } from "../src/practiceOpponentShortcuts";
 
 describe("buildPracticeOpponentShortcuts", () => {
   it("includes league players from completed Practice history and deduplicates by player number", () => {
@@ -47,5 +47,24 @@ describe("buildPracticeOpponentShortcuts", () => {
       { practice_type: "opponent", opponent_player_num: null, opponent_name: "Guest only" },
     ]);
     expect(shortcuts).toEqual([]);
+  });
+});
+
+
+describe("practiceOpponentNet", () => {
+  it("includes legacy manual-opponent history after the opponent is linked to a league player", () => {
+    const history = [
+      { practice_type: "opponent", opponent_id: "guest-1", opponent_player_num: null, my_winnings: 20, opponent_winnings: 20 },
+      { practice_type: "opponent", opponent_id: null, opponent_player_num: "12345", my_winnings: 40, opponent_winnings: 20 },
+    ];
+    expect(practiceOpponentNet(history, { type: "player", num: "12345", id: "guest-1" })).toBe(20);
+    expect(practiceOpponentNet(history, { type: "manual", id: "guest-1" })).toBe(0);
+  });
+
+  it("counts a history row only once when both the league number and guest ID match", () => {
+    const history = [
+      { practice_type: "opponent", opponent_id: "guest-1", opponent_player_num: "12345", my_winnings: 40, opponent_winnings: 20 },
+    ];
+    expect(practiceOpponentNet(history, { type: "player", num: "12345", id: "guest-1" })).toBe(20);
   });
 });
