@@ -1347,7 +1347,7 @@ describe("completed Practice match wager editing", () => {
     expect(sql).toContain("created_by = (select auth.uid())");
     expect(sql).toContain("revoke all on function public.record_practice_game_result(uuid, integer, integer, text) from public, anon");
     expect(sql).toContain("drop function if exists public.record_practice_game_result(uuid, integer, integer, text, text, numeric)");
-    expect(sql).toContain("revoke all on function public.update_completed_practice_wagers(uuid, text, numeric) from public, anon");
+    expect(sql).toMatch(/revoke all on function public\.update_completed_practice_wagers\(uuid,\s*text,\s*numeric\) from public,\s*anon/i);
     expect(sql).toContain("grant execute on function public.update_completed_practice_wagers(uuid, text, numeric) to authenticated");
     expect(db).not.toContain("p_bet_mode: betMode");
     expect(db).not.toContain("p_bet_amount: betAmount");
@@ -1393,5 +1393,33 @@ describe("account type dropdown in Manage App Access", () => {
     expect(accounts).toContain('editRole==="captain"');
     expect(accounts).toContain("SearchableTeamSelect");
     expect(accounts).toContain("setEditRole(event.target.value)");
+  });
+});
+
+
+describe("shared and historical completed Practice wager editing", () => {
+  it("exposes match wager editing to either participant in both history views", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain('g.wager_model === "match" && g.winner != null');
+    expect(practice).not.toContain('g.viewer_perspective === "creator" && g.wager_model === "match"');
+  });
+
+  it("migrates only legacy completed matches without any rack-level wager history", () => {
+    const sql = read("supabase-schema-section-118-practice-wager-history-editing.sql");
+    expect(sql).toContain("g.wager_model = 'rack'");
+    expect(sql).toContain("r.bet_amount_override is not null");
+    expect(sql).toContain("r.bet_mode is not null");
+    expect(sql).toContain("set wager_model = 'match'");
+  });
+
+  it("authorizes the creator, explicitly shared participant, or linked opponent and settles in that viewer's perspective", () => {
+    const sql = read("supabase-schema-section-118-practice-wager-history-editing.sql");
+    expect(sql).toContain("g.created_by=(select auth.uid())");
+    expect(sql).toContain("g.shared_with_profile_id=(select auth.uid())");
+    expect(sql).toContain("po.linked_profile_id=(select auth.uid())");
+    expect(sql).toContain("v_is_creator");
+    expect(sql).toContain("v_previous_dno");
+    expect(sql).toContain("security definer");
+    expect(sql.toLowerCase()).toContain("revoke all on function public.update_completed_practice_wagers(uuid,text,numeric) from public,anon");
   });
 });
