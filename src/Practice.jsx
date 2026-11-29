@@ -809,6 +809,30 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
     setEditingOpponentId(opponent.id);
   };
 
+  const removeOpponent = async (opponent) => {
+    if (!opponent?.id || opponent.linked_profile_id) return;
+    const confirmed = window.confirm(
+      `Remove ${opponent.display_name || opponent.name} from your Practice opponents? This can only be done because they have no Practice match history.`
+    );
+    if (!confirmed) return;
+    setSaving(true);
+    setEditMessage("");
+    try {
+      const result = await db.removeMyPracticeOpponent(opponent.id);
+      if (!result.ok) {
+        if (result.reason === "HAS_HISTORY") setEditMessage("This opponent has Practice history and cannot be removed.");
+        else if (result.reason === "NOT_FOUND_OR_LINKED") setEditMessage("This opponent can no longer be removed.");
+        else setEditMessage("The practice opponent could not be removed. Please try again.");
+        return;
+      }
+      setMyOpponents(current => current.filter(item => String(item.id) !== String(opponent.id)));
+      setEditingOpponentId(current => String(current) === String(opponent.id) ? null : current);
+    } catch (error) {
+      setEditMessage(error?.message || "The practice opponent could not be removed. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
   const saveEditedOpponent = async () => {
     if (!editFirstName.trim() || !editLastName.trim()) {
       setEditMessage("Enter both a first and last name.");
@@ -923,16 +947,28 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
                     </div>
                   </div>
                   {person.practiceOpponent?.type === "manual" && !person.practiceOpponent.linked_profile_id && (
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      aria-label={\`Edit ${person.name}\`}
-                      onClick={event => { event.stopPropagation(); beginEditOpponent(person.practiceOpponent); }}
-                    >
-                      <Pencil size={12}/>
-                    </button>
-                  )}
-                  <ChevronRight size={14} color="#6A6A6A" />
+                    <>
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        aria-label={`Edit ${person.name}`}
+                        onClick={event => { event.stopPropagation(); beginEditOpponent(person.practiceOpponent); }}
+                      >
+                        <Pencil size={12}/>
+                      </button>
+                      {!history.some(game => String(game?.opponent_id ?? "") === String(person.practiceOpponent.id)) && (
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          aria-label={`Remove ${person.name}`}
+                          onClick={event => { event.stopPropagation(); void removeOpponent(person.practiceOpponent); }}
+                          disabled={saving}
+                        >
+                          <X size={12}/>
+                        </button>
+                      )}
+                    </>
+                  )}                  <ChevronRight size={14} color="#6A6A6A" />
                 </div>
               ))}
             </div>
