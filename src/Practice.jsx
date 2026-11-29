@@ -861,8 +861,8 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
 
     // Do not create a practice-only identity when the same person already
     // exists in the league roster. This is a guard in addition to the search UI.
-    const exactLeagueMatches = await db.searchPlayers(\`${first} ${last}\`);
-    const exactLeague = (exactLeagueMatches ?? []).find(p => normalizeName(p.name) === normalizeName(\`${first} ${last}\`));
+    const exactLeagueMatches = await db.searchPlayers(`${first} ${last}`);
+    const exactLeague = (exactLeagueMatches ?? []).find(p => normalizeName(p.name) === normalizeName(`${first} ${last}`));
     if (exactLeague) {
       setQuery(exactLeague.name);
       setCreateMessage("That person is already a league player. Select them from the list above instead.");
