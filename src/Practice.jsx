@@ -97,10 +97,16 @@ export default function Practice() {
     setHistory(undefined);
     db.listMyPracticeGames(profile.id).then(setHistory).catch(() => setHistory([]));
   };
-  const refreshUnfinishedGames = () => {
+  const refreshUnfinishedGames = ({ silent = false } = {}) => {
     if (!profile) { setUnfinishedGames([]); return; }
-    setUnfinishedGames(undefined);
-    db.listMyUnfinishedPracticeGames(profile.id).then(setUnfinishedGames).catch(() => setUnfinishedGames([]));
+    // Keep the existing list on screen during background polling. Only the
+    // initial/manual load should switch to the loading state.
+    if (!silent) setUnfinishedGames(current => current === undefined ? undefined : current);
+    db.listMyUnfinishedPracticeGames(profile.id)
+      .then(setUnfinishedGames)
+      .catch(() => {
+        setUnfinishedGames(current => current ?? []);
+      });
   };
   const refreshOpponents = () => {
     if (!profile) { setOpponents([]); return; }
@@ -121,7 +127,7 @@ export default function Practice() {
 
     const refreshSharedSessions = () => {
       if (document.visibilityState === "visible") {
-        refreshUnfinishedGames();
+        refreshUnfinishedGames({ silent: true });
       }
     };
     const intervalId = window.setInterval(refreshSharedSessions, 10000);
