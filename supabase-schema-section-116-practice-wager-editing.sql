@@ -85,7 +85,7 @@ begin
     v_base_amount := nullif(v_item->>'bet_amount', '')::numeric(12,2);
     v_override := nullif(v_item->>'bet_amount_override', '')::numeric(12,2);
 
-    if v_mode not in ('single', 'double_or_nothing') then
+    if v_mode is null or v_mode not in ('single', 'double_or_nothing') then
       raise exception 'Each rack requires a valid wager mode';
     end if;
     if v_base_amount is null or v_base_amount <= 0 then
