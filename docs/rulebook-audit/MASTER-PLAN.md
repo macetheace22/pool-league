@@ -1,4 +1,4 @@
-## Current reconciliation through PR #286 — latest Section 5 audit (2026-11-21)
+## Current reconciliation through PR #386 — latest Section 5 audit (2026-11-29)
 
 This update supersedes the earlier PR #269 baseline and the stale Section 5 status/queue below. The latest three project work sessions continued the rulebook audit through PR #286. The merged work listed here is complete implementation, not future work to repeat.
 
@@ -13,6 +13,20 @@ The current §5.10 audit is limited to **league postseason bracket play**. Stand
 - Preserve completed-set scores, mark all remaining sets explicitly **UNPLAYED**, and persist that this was an agreed/recorded early postseason finish. Keep the existing postseason winner/tiebreak and bracket-advancement rules intact, and ensure the early-finish record does not fabricate completed sets or trigger regular-season behavior.
 - **Postseason forfeit scoring:** Existing format-specific postseason forfeit scoring is implemented; no rebuild is currently identified.
 - Standalone tournament functionality is a future product-design discussion. No implementation is authorized by this §5.10 audit decision.
+
+
+### Section 5.10 disposition and implementation — PR #386 (2026-11-29)
+
+The agreed current §5.10 scope is **league postseason bracket play only**. Standalone tournament management and its TD/referee operations, 8/9/10-ball tournament formats, stopwatch/pace enforcement, tournament rules sheets, coaching penalties, and tournament sportsmanship penalties are intentionally deferred as a future product-design decision. They are not unfinished requirements for the current app phase.
+
+- **Postseason sudden death is implemented in PR #386** (merged; merge commit `45e316d830b51552488a14b63779a04be243a417`). A scheduled postseason bracket match can be ended early between sets when the teams determine the remaining match cannot change the outcome. The app does not calculate or certify that the lead is insurmountable.
+- The action is available only after at least one completed set, before all five sets are complete, and only when all remaining sets are unstarted (no players assigned and no racks recorded). A partially started set must first be completed or resolved under existing rules.
+- The early-finish state preserves completed set results, marks remaining sets **UNPLAYED**, and enters the existing final confirmation/submission/archive/bracket-advancement flow.
+- When both sides are using the app, each side confirms. The existing one-sided workflow remains available when the opposing side is unavailable/not using the app; the available scorer explicitly acknowledges the early-finish decision. An unavailable side is not represented as having confirmed.
+- Focused regression tests cover scheduled-playoff eligibility, a clear winner, no completed sets/all five completed, assigned/in-progress set guards, transition into confirmation, and UNPLAYED display. PR-head CI run #1489 passed tests and production build. No SQL migration was required.
+- Existing postseason forfeit scoring remains implemented; no rebuild is identified.
+- **§5.10 is closed for the agreed current app scope.** The tournament-only provisions are explicitly deferred, not open development gaps.
+
 
 ### Section 8 disposition reaffirmed — 2026-11-29
 
@@ -41,7 +55,7 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 
 - **5.8:** Closed as Manual process — agreed. Captains/Tournament Director handle tournament multi-team/event limits, same-match restrictions/exceptions, delayed sets, withdrawals, resulting forfeits, and stalling. Existing forfeit recording is sufficient; no app changes.
 - **5.9:** Closed as Manual process — agreed. League Office handles certification sheets, postseason rating comparisons/adjustments, disqualification determinations, investigations, and appeals; no app workflow.
-- **5.10:** Partial / disposition needed. Forfeit-point scoring exists and 5.5 dead-heat/Gladiator behavior is implemented, but tournament referee exceptions, 8/9/10-ball formats, stopwatch, TD rules sheet/authority, and coaching/sportsmanship still require clause-level review and app-vs-manual decisions.
+- **5.10:** **Closed for the agreed current app scope.** PR #386 implements postseason sudden death; existing postseason forfeit scoring remains. Standalone tournament-only TD/referee, 8/9/10-ball, stopwatch, rules-sheet, coaching, and sportsmanship provisions are intentionally deferred as a future product-design decision.
 - **5.11:** Gap / not fully audited. Regional Team Championship eligibility, Fall roster, common-player, match/season, ranking, and points/set-average tie-break requirements remain. Preserve the user's explicit rule that regional ranking points reset each season, despite calendar-year wording in the rulebook.
 - **5.12:** Gap / not fully audited. Regional Singles membership, Fall roster, score/match/season thresholds, and flight-rating/seeding requirements remain.
 - **5.13:** Decision needed / manual candidate. TD assignment/contact, referee authority, and appeal recordkeeping need an explicit app-vs-paper/League Office disposition.
@@ -59,12 +73,13 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 | #281–#282 | §5.5 postseason dead-heat and Gladiator-match behavior. |
 | #283–#284 | Documentation reconciliation of §5.5; no additional scoring behavior. |
 | #285–#286 | §5.5 team and Division MVP tie-break audit hardening. |
+| #386 | §5.10 postseason sudden-death early finish, preserving completed sets, marking remaining sets UNPLAYED, and reusing two-sided or available-side final submission. |
 
 **Evidence boundary:** merged PRs and automated tests/builds do not equal live IBA PDF/import acceptance, live Supabase workflow acceptance, or production user acceptance. User has deferred broad live acceptance while implementation continues. Keep these limitations visible without misclassifying implemented features as build gaps.
 
 ### Corrected next work
 
-Do not restart or rebuild §§5.1–5.9. §§5.1–5.7 are implemented for the agreed scope; any remaining real-import, live-data, or production acceptance is deferred validation and is not active development. §§5.8–5.9 are closed as agreed manual processes. Section 8 is also closed for the agreed development scope as recorded above; do not re-audit or rebuild it absent a specific new gap. The active rulebook work queue is: (1) complete the clause-level audit and app/manual dispositions for §5.10; (2) continue with §§5.11–5.14, distinguishing actual development candidates from manual/League Office decisions; then (3) audit the remaining unaudited earlier rulebook areas identified in the phase plan. Section 9 financial decisions remain a later, separate decision phase—not authorization to build financial features. The older phase queues below are subordinate to this current determination and must not re-open completed or acceptance-deferred work.
+Do not restart or rebuild §§5.1–5.9. §§5.1–5.7 are implemented for the agreed scope; any remaining real-import, live-data, or production acceptance is deferred validation and is not active development. §§5.8–5.9 are closed as agreed manual processes. Section 8 is also closed for the agreed development scope as recorded above; do not re-audit or rebuild it absent a specific new gap. The active rulebook work queue is: (1) audit §§5.11–5.14, beginning with Regional Team Championship eligibility and ranking; distinguish actual development candidates from import-only and manual/League Office decisions; then (2) audit the remaining unaudited earlier rulebook areas identified in the phase plan. Section 9 financial decisions remain a later, separate decision phase—not authorization to build financial features. The older phase queues below are subordinate to this current determination and must not re-open completed or acceptance-deferred work.
 
 ---
 
