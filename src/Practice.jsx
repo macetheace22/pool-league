@@ -346,23 +346,45 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     if (code) setGeneratedClaimCodes(prev => ({ ...prev, [opponentId]: code }));
   };
 
-  // If a previously manual opponent has the same exact name as a linked
-  // player identity, fold its history into the linked identity instead of
-  // presenting two entries for the same person.
-  const normalizeOpponentName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
-  const linkedAccountNames = new Set([
-    ...(rawOpponents ?? []).filter(o => o.linked_profile_id).map(o => normalizeOpponentName(o.display_name || o.name)),
-    ...(history ?? []).filter(g => g.opponent_player_num).map(g => normalizeOpponentName(g.opponent_name)),
-  ].filter(Boolean));
-  const linkedPlayerKeyByName = new Map();
+  // Fold legacy manual opponent records into the linked account identity.
+  // Prefer durable opponent/profile IDs; use a conservative name alias only
+  // for older history rows that predate account linking.
+  const normalizeOpponentName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+  const opponentNameAlias = (value) => {
+    const parts = normalizeOpponentName(value).split(" ").filter(Boolean);
+    return parts.length >= 2 ? `${parts[0][0]}:${parts[parts.length - 1]}` : "";
+  };
+  const linkedProfileByOpponentId = new Map(
+    (rawOpponents ?? []).filter(o => o.linked_profile_id).map(o => [o.id, `profile:${o.linked_profile_id}`])
+  );
+  const linkedAccountNames = new Set(
+    (rawOpponents ?? []).filter(o => o.linked_profile_id).map(o => normalizeOpponentName(o.display_name || o.name)).filter(Boolean)
+  );
+  const linkedKeysByAlias = new Map();
+  const ambiguousAliases = new Set();
   (history ?? []).filter(g => g.opponent_player_num).forEach(g => {
-    const name = normalizeOpponentName(g.opponent_name);
-    if (name && !linkedPlayerKeyByName.has(name)) linkedPlayerKeyByName.set(name, `p:${g.opponent_player_num}`);
+    const key = `p:${g.opponent_player_num}`;
+    const alias = opponentNameAlias(g.opponent_name);
+    if (!alias) return;
+    const existing = linkedKeysByAlias.get(alias);
+    if (existing && existing !== key) ambiguousAliases.add(alias);
+    else linkedKeysByAlias.set(alias, key);
+  });
+  (rawOpponents ?? []).filter(o => o.linked_profile_id).forEach(o => {
+    const alias = opponentNameAlias(o.display_name || o.name);
+    const key = `profile:${o.linked_profile_id}`;
+    if (!alias) return;
+    const existing = linkedKeysByAlias.get(alias);
+    if (existing && existing !== key && existing !== `p:${o.player_num}`) ambiguousAliases.add(alias);
+    else if (!ambiguousAliases.has(alias)) linkedKeysByAlias.set(alias, key);
   });
   const opponentKey = (g) => {
     if (g.opponent_player_num) return `p:${g.opponent_player_num}`;
-    const linkedKey = linkedPlayerKeyByName.get(normalizeOpponentName(g.opponent_name));
-    return linkedKey || `o:${g.opponent_id}`;
+    const linkedProfileKey = linkedProfileByOpponentId.get(g.opponent_id);
+    if (linkedProfileKey) return linkedProfileKey;
+    const name = normalizeOpponentName(g.opponent_name);
+    const alias = opponentNameAlias(g.opponent_name);
+    return linkedKeysByAlias.get(name) || (!ambiguousAliases.has(alias) && linkedKeysByAlias.get(alias)) || `o:${g.opponent_id}`;
   };
   const byOpponent = {};
   (history ?? []).filter(g => g.practice_type !== "skills_drills").forEach(g => {
