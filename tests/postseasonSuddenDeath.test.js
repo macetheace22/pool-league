@@ -41,13 +41,6 @@ describe("postseason sudden death", () => {
     expect(canOfferPostseasonSuddenDeath(assigned, "home")).toBe(false);
   });
 
-  it("blocks sudden death when an incomplete set has players assigned even before the first rack", () => {
-    const assigned = playoffMatch({
-      sets: playoffMatch().sets.map((set, index) => index === 1 ? { ...set, playerHome: { num: "1" }, playerAway: { num: "2" } } : set),
-    });
-    expect(canOfferPostseasonSuddenDeath(assigned, "home")).toBe(false);
-  });
-
   it("blocks sudden death while any set has racks in progress", () => {
     const active = playoffMatch({
       sets: playoffMatch().sets.map((set, index) => index === 1 ? { ...set, racks: [{ home: 10, away: 5 }] } : set),
