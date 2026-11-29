@@ -271,6 +271,8 @@ $$;
 revoke all on function public.finish_practice_game(uuid) from public, anon;
 grant execute on function public.finish_practice_game(uuid) to authenticated;
 
+drop function if exists public.update_completed_practice_wagers(uuid, jsonb);
+
 create or replace function public.update_completed_practice_wagers(
   p_practice_game_id uuid,
   p_bet_mode text,
@@ -326,14 +328,14 @@ begin
     end if;
   end if;
 
-  v_my_winnings := coalesce(v_parent.my_winnings,0);
-  v_opponent_winnings := coalesce(v_parent.opponent_winnings,0);
+  v_my_winnings := 0;
+  v_opponent_winnings := 0;
   v_my_dno := 0;
   if v_parent.winner = 'me' then
-    v_my_winnings := v_my_winnings + v_amount;
+    v_my_winnings := v_amount;
     if p_bet_mode = 'double_or_nothing' then v_my_dno := v_amount; end if;
   elsif v_parent.winner = 'opponent' then
-    v_opponent_winnings := v_opponent_winnings + v_amount;
+    v_opponent_winnings := v_amount;
   end if;
 
   update public.practice_games
