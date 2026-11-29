@@ -1195,9 +1195,11 @@ describe("manager access account card layout and start feedback", () => {
 describe("shared practice identity and completion flow", () => {
   it("consolidates manual opponent history with a matching linked player identity", () => {
     const practice = read("src/Practice.jsx");
-    expect(practice).toContain("const linkedPlayerKeyByName = new Map()");
-    expect(practice).toContain("linkedPlayerKeyByName.get(normalizeOpponentName(g.opponent_name))");
-    expect(practice).toContain("!linkedAccountNames.has(normalizeOpponentName(o.name))");
+    expect(practice).toContain("const linkedProfileByOpponentId = new Map(");
+    expect(practice).toContain("const linkedKeysByAlias = new Map()");
+    expect(practice).toContain("const ambiguousAliases = new Set()");
+    expect(practice).toContain("linkedProfileByOpponentId.get(g.opponent_id)");
+    expect(practice).toContain("!linkedAccountAliases.has(opponentNameAlias(o.name))");
   });
 
   it("moves the other participant out of a shared match when it is completed", () => {
