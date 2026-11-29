@@ -863,7 +863,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
         : g.opponent_player_num === session.opponentPlayerNum
     ))
     .sort((a, b) => new Date(b.completed_at).getTime() - new Date(a.completed_at).getTime())[0];
-  const effectiveDnoAmount = betMode === "double_or_nothing"
+  const effectiveDnoAmount = scoringMethod !== "single_game" && betMode === "double_or_nothing"
     && previousOpponentMatch?.bet_mode === "double_or_nothing"
     && previousOpponentMatch?.winner === "me"
     && Number(previousOpponentMatch?.my_dno_value ?? 0) > 0
@@ -906,8 +906,9 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
       if (!scoringMethod) { setErr("Choose a scoring method."); return; }
       const format = scoringMethod === "race_to_points" ? "match"
         : scoringMethod === "best_of_games" ? "bestof" : "race";
+      const selectedBetMode = scoringMethod === "single_game" ? "single" : betMode;
       const next = { ...session, gameType, tableSizeFeet: table, scoringMethod, format,
-        betMode: scoringMethod === "single_game" ? "single" : betMode };
+        betMode: selectedBetMode };
       if (scoringMethod === "single_game") {
         next.x = 1;
       } else if (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") {
@@ -930,7 +931,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
       const wager = Number(betAmount);
       if (!Number.isFinite(wager) || wager <= 0) { setErr("Enter a wager amount greater than $0."); return; }
       next.betAmount = wager;
-      next.effectiveBetAmount = betMode === "double_or_nothing" ? effectiveDnoAmount : wager;
+      next.effectiveBetAmount = selectedBetMode === "double_or_nothing" ? effectiveDnoAmount : wager;
       setSession(next);
       onStart("play");
       return;
@@ -1021,7 +1022,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
                   <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$5" />
                 </div>
                 <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for your next completed match against this opponent; a loss resets it to the starting amount."}</div>
-                {betMode === "double_or_nothing" && <div style={{fontSize:11,color:"#9FC4B4",marginTop:6}}>Next match wager: <strong>${effectiveDnoAmount.toFixed(2)}</strong>{effectiveDnoAmount > Number(betAmount || 0) ? " · doubled from your previous win" : " · starting amount"}</div>}
+                {scoringMethod !== "single_game" && betMode === "double_or_nothing" && <div style={{fontSize:11,color:"#9FC4B4",marginTop:6}}>Next match wager: <strong>${effectiveDnoAmount.toFixed(2)}</strong>{effectiveDnoAmount > Number(betAmount || 0) ? " · doubled from your previous win" : " · starting amount"}</div>}
               </div>
             </>
           )}
