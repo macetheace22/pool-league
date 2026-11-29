@@ -1414,9 +1414,9 @@ describe("shared and historical completed Practice wager editing", () => {
 
   it("authorizes the creator, explicitly shared participant, or linked opponent and settles in that viewer's perspective", () => {
     const sql = read("supabase-schema-section-118-practice-wager-history-editing.sql");
-    expect(sql).toContain("g.created_by = (select auth.uid())");
-    expect(sql).toContain("g.shared_with_profile_id = (select auth.uid())");
-    expect(sql).toContain("po.linked_profile_id = (select auth.uid())");
+    expect(sql).toContain("g.created_by=(select auth.uid())");
+    expect(sql).toContain("g.shared_with_profile_id=(select auth.uid())");
+    expect(sql).toContain("po.linked_profile_id=(select auth.uid())");
     expect(sql).toContain("v_viewer_is_creator");
     expect(sql).toContain("v_previous_dno");
     expect(sql).toContain("security definer");
