@@ -41,7 +41,7 @@ export default function ShotTracker({ contextType, contextId, setNum = null, pla
     setLoading(true);
     setLoadError("");
     db.listShotEvents(contextType, contextId, setNum).then(all => {
-      if (!cancelled) setEvents((all ?? []).filter(e => e.player_num === player.num));
+      if (!cancelled) setEvents((all ?? []).filter(e => player.num ? e.player_num === player.num : e.profile_id === profile?.id));
     }).catch(e => {
       if (!cancelled) {
         setEvents([]);
@@ -52,7 +52,7 @@ export default function ShotTracker({ contextType, contextId, setNum = null, pla
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, contextType, contextId, setNum, player.num]);
+  }, [open, contextType, contextId, setNum, player.num, profile?.id]);
 
   const resetForm = () => {
     setCategory("shot"); setOutcome(null); setDistance(null); setCut(null);
@@ -72,7 +72,7 @@ export default function ShotTracker({ contextType, contextId, setNum = null, pla
     const tags = category === "shot" ? [distance, cut, ...techniques].filter(Boolean) : [];
     const row = {
       context_type: contextType, context_id: contextId, set_num: setNum,
-      player_num: player.num, team_id: teamId, recorded_by: profile?.id ?? null,
+      player_num: player.num ?? null, profile_id: player.num ? null : (profile?.id ?? null), team_id: teamId, recorded_by: profile?.id ?? null,
       opponent_player_num: opponentNum, game_type: gameType, division_id: divisionId,
       category, outcome: category === "runout" ? null : outcome,
       is_scratch: isScratch, is_foul: isFoul, is_miscue: isMiscue,
