@@ -305,7 +305,7 @@ export default function Practice() {
       onNext={() => changePhase("config")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
   }
   if (phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
-    return wrap(<PracticeSetupStep profile={profile} session={session} setSession={setSession}
+    return wrap(<PracticeSetupStep profile={profile} session={session} history={history} setSession={setSession}
       onStart={(nextPhase) => { activatePracticeSession(nextPhase); changePhase(nextPhase); }}
       onBack={() => changePhase(session.practiceType === "skills_drills" ? "type" : "opponent")}
       onCancel={cancelSession} />);
@@ -844,7 +844,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
 }
 
 // ─── Combined practice setup ────────────────────────────────────────────────
-function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCancel }) {
+function PracticeSetupStep({ profile, session, history, setSession, onStart, onBack, onCancel }) {
   const [gameType, setGameType] = useState(session.gameType ?? "");
   const [tableSize, setTableSize] = useState(session.tableSizeFeet ?? "");
   const [scoringMethod, setScoringMethod] = useState(session.scoringMethod ?? "");
@@ -855,6 +855,19 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
   const [err, setErr] = useState("");
+  const previousOpponentMatch = (history ?? [])
+    .filter(g => g.practice_type === "opponent" && g.completed_at && (
+      session.opponentType === "manual"
+        ? g.opponent_id === session.opponentId
+        : g.opponent_player_num === session.opponentPlayerNum
+    ))
+    .sort((a, b) => new Date(b.completed_at).getTime() - new Date(a.completed_at).getTime())[0];
+  const effectiveDnoAmount = betMode === "double_or_nothing"
+    && previousOpponentMatch?.bet_mode === "double_or_nothing"
+    && previousOpponentMatch?.winner === "me"
+    && Number(previousOpponentMatch?.my_dno_value ?? 0) > 0
+      ? Number(previousOpponentMatch.my_dno_value) * 2
+      : Number(betAmount || 0);
 
   useEffect(() => {
     if (session.practiceType !== "opponent" || scoringMethod !== "race_to_points") {
@@ -912,6 +925,7 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
       const wager = Number(betAmount);
       if (!Number.isFinite(wager) || wager <= 0) { setErr("Enter a wager amount greater than $0."); return; }
       next.betAmount = wager;
+      next.effectiveBetAmount = betMode === "double_or_nothing" ? effectiveDnoAmount : wager;
       setSession(next);
       onStart("play");
       return;
@@ -1002,6 +1016,7 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
                   <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$5" />
                 </div>
                 <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for your next completed match against this opponent; a loss resets it to the starting amount."}</div>
+                {betMode === "double_or_nothing" && <div style={{fontSize:11,color:"#9FC4B4",marginTop:6}}>Next match wager: <strong>${effectiveDnoAmount.toFixed(2)}</strong>{effectiveDnoAmount > Number(betAmount || 0) ? " · doubled from your previous win" : " · starting amount"}</div>}
               </div>
             </>
           )}
@@ -1652,7 +1667,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
             <div className="card__title">Match Wager</div>
             <div style={{fontSize:11,color:"#9A9A9A",marginTop:4}}>One wager is settled when the match is completed, not after each game.</div>
             <div style={{fontSize:13,fontWeight:700,color:"#F5F5F5",marginTop:10}}>
-              {betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(betAmount || 0).toFixed(2)}
+              {betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}
             </div>
             {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
             <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game" ? "Single Game supports Single Wager only." : "Double or Nothing carries forward only after a win against this opponent; a loss resets the next wager to its starting amount."}</div>
