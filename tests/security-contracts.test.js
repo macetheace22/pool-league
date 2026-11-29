@@ -1335,6 +1335,9 @@ describe("completed Practice match wager editing", () => {
     expect(db).toContain("p_bet_mode: wager.betMode");
     expect(db).toContain("p_bet_amount: wager.betAmount");
     expect(sql).toContain("add column if not exists wager_settled");
+    expect(sql).toContain("add column if not exists wager_model text not null default 'rack'");
+    expect(sql).toContain("previous.wager_model = 'match'");
+    expect(practice).toContain('g.wager_model === "match"');
     expect(sql).toContain("v_parent.scoring_method = 'single_game'");
     expect(sql).toContain("previous.bet_mode = 'double_or_nothing'");
     expect(sql).toContain("previous.winner = 'me'");
