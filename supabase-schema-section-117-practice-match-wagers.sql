@@ -222,6 +222,7 @@ begin
         and previous.id <> v_parent.id
         and previous.practice_type = 'opponent'
         and previous.completed_at is not null
+        and previous.completed_at < now()
         and (
           (v_parent.opponent_id is not null and previous.opponent_id = v_parent.opponent_id)
           or (v_parent.opponent_player_num is not null and previous.opponent_player_num = v_parent.opponent_player_num)
@@ -238,7 +239,7 @@ begin
       v_actual_amount := v_parent.bet_amount;
     end if;
     if v_winner = 'me' then
-      v_my_winnings := coalesce(v_parent.my_winnings, 0) + v_actual_amount;
+      v_my_winnings := v_actual_amount;
       v_opponent_winnings := coalesce(v_parent.opponent_winnings, 0);
       v_my_dno := case when v_parent.bet_mode = 'double_or_nothing' then v_actual_amount else 0 end;
     else
