@@ -971,6 +971,8 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
   const oppPts = session.oppPts ?? "";
   const [err, setErr] = useState("");
   const [showScoresheet, setShowScoresheet] = useState(false);
+  const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
+  const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
 
   const isEightBall = session.gameType === "8ball";
   const myPlayer = profile?.player_num ? { num: profile.player_num, name: profile.username || "You" } : null;
@@ -1101,6 +1103,37 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
             <button className="btn-secondary" style={{marginTop:10}} onClick={() => { setRecordStatus("checking"); setRecordAttempt(n => n + 1); }}>Retry</button>
           </div>
         )}
+        {recordStatus === "ready" && session.practiceType === "opponent" && session.opponentType === "manual" && session.opponentId && (
+          <div className="card" style={{marginBottom:10}}>
+            <div className="card__title">Opponent Account</div>
+            <div style={{fontSize:11,color:"#999",marginTop:4}}>
+              {opponentLinkRequested
+                ? "A link request has been sent. The account holder must confirm it in My Profile."
+                : "This opponent is currently saved as a practice-only identity."}
+            </div>
+            {!opponentLinkRequested && !showOpponentLinkPanel && (
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{marginTop:8}}
+                onClick={() => setShowOpponentLinkPanel(true)}
+              >
+                Link Account
+              </button>
+            )}
+            {showOpponentLinkPanel && (
+              <LinkOpponentPanel
+                opponentId={session.opponentId}
+                onDone={() => {
+                  setShowOpponentLinkPanel(false);
+                  setOpponentLinkRequested(true);
+                }}
+                onCancel={() => setShowOpponentLinkPanel(false)}
+              />
+            )}
+          </div>
+        )}
+
         {recordStatus === "ready" && (
           <div className="card">
             <div className="card__title">Track a Rack</div>
