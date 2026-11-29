@@ -1141,9 +1141,29 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   useEffect(() => {
     let cancelled = false;
     if (!playerNum) {
-      setCoreProfileLoading(false);
+      setCoreProfileLoading(true);
       setTeamHistory([]);
-      setRawEvents(null);
+      setRawEvents(undefined);
+      setRawEventsError("");
+      setNameInfo({
+        name: [practiceProfile?.first_name, practiceProfile?.last_name].filter(Boolean).join(" ") || practiceProfile?.username || "Practice Player",
+        nickname: "",
+      });
+      setCurrentRating(null);
+      setRatingHistory([]);
+      db.listMyShotEvents(null, practiceProfile?.id).then(events => {
+        if (cancelled) return;
+        setRawEvents(events.length ? events : null);
+      }).catch(error => {
+        if (cancelled) return;
+        setRawEvents(null);
+        setRawEventsError(error?.message || "Unable to load tracked shots.");
+      }).finally(() => {
+        if (!cancelled) {
+          setLoadedPlayerNum(null);
+          setCoreProfileLoading(false);
+        }
+      });
       return () => { cancelled = true; };
     }
 
@@ -1160,7 +1180,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
       db.getPlayerNameMap([playerNum]),
       db.getPlayerRating(playerNum),
       db.listRosterHistory(playerNum),
-      db.listMyShotEvents(playerNum).then(events => ({ events })).catch(error => ({ error })),
+      db.listMyShotEvents(playerNum, practiceProfile?.id).then(events => ({ events })).catch(error => ({ error })),
       db.listPlayerTeamHistory(playerNum),
     ]).then(([nameMap, rating, ratings, eventsResult, history]) => {
       if (cancelled) return;
@@ -1202,7 +1222,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
 
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerNum]);
+  }, [playerNum, practiceProfile?.id]);
 
   const years = [...new Set((teamHistory ?? []).map(t => t.seasonYear).filter(Boolean))].sort((a, b) => b - a);
   const seasonOptionsForYear = (year) => {
@@ -1231,7 +1251,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   useEffect(() => {
     let cancelled = false;
     if (teamHistory === undefined) return () => { cancelled = true; };
-    if (!includeLeague) {
+    if (!includeLeague || !playerNum) {
       setMatchHistory([]);
       return () => { cancelled = true; };
     }
@@ -1246,7 +1266,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   useEffect(() => {
     let cancelled = false;
     if (teamHistory === undefined) return () => { cancelled = true; };
-    if (!includeLeague) {
+    if (!includeLeague || !playerNum) {
       setSeasonRecord(null);
       return () => { cancelled = true; };
     }
@@ -1267,7 +1287,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   useEffect(() => {
     let cancelled = false;
     if (teamHistory === undefined) return () => { cancelled = true; };
-    if (!singleScopedDivisionId) {
+    if (!playerNum || !singleScopedDivisionId) {
       setMvpRankRow(null);
       return () => { cancelled = true; };
     }
@@ -1282,7 +1302,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   useEffect(() => {
     let cancelled = false;
     if (teamHistory === undefined) return () => { cancelled = true; };
-    if (!singleScopedDivisionId) {
+    if (!playerNum || !singleScopedDivisionId) {
       setPlayoffElig(null);
       return () => { cancelled = true; };
     }
@@ -1528,7 +1548,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
                   const opponent = set.playerHome?.num === playerNum ? set.playerAway : set.playerHome;
                   if (!opponent?.num) continue;
                   const name = String(opponent.name ?? opponent.num ?? "").trim() || String(opponent.num ?? "Unknown");
-                  const key = name.toLocaleLowerCase();
+                  const key = `player:${opponent.num}`;
                   const row = groups[key] ??= { key, name, wins: 0, losses: 0, leagueSets: 0, practiceGames: 0 };
                   if (set.winnerSlot === match.playerSide) row.wins++;
                   else if (set.winnerSlot) row.losses++;
@@ -1540,7 +1560,11 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
               for (const game of practiceGames ?? []) {
                 const name = String(game.opponent_name ?? "").trim();
                 if (game.practice_type === "skills_drills" || !name) continue;
-                const key = name.toLocaleLowerCase();
+                const key = game.opponent_player_num
+                  ? `player:${game.opponent_player_num}`
+                  : game.opponent_profile_id
+                    ? `profile:${game.opponent_profile_id}`
+                    : `name:${name.toLocaleLowerCase()}`;
                 const row = groups[key] ??= { key, name, wins: 0, losses: 0, leagueSets: 0, practiceGames: 0 };
                 if (game.winner === "me") row.wins++;
                 else if (game.winner === "opponent") row.losses++;
@@ -1730,12 +1754,13 @@ function MyStatsPage({ profile }) {
           {includedSources.length === 0 && <div className="dash-empty" style={{marginTop:10}}>Select at least one type of play.</div>}
         </div>
 
-        {profile?.player_num && (
+        {profile?.id && (
           <div className="card">
             <div style={{fontSize:16,fontWeight:700,color:"#E0E0E0"}}>
-              {playerHeading?.name ?? profile.player_num}
+              {playerHeading?.name ?? ([profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username || "My Stats")}
               {playerHeading?.nickname ? <span style={{color:"#6A6A6A",fontWeight:500}}> "{playerHeading.nickname}"</span> : ""}
             </div>
+            {profile.player_num && <div style={{fontSize:10.5,color:"#8A8A8A",marginTop:2}}>IBA Player Number: {profile.player_num}</div>}
             {playerHeading?.rating != null && <div style={{fontSize:11,color:"#9A9A9A",marginTop:2}}>Current Rating: {playerHeading.rating}</div>}
           </div>
         )}
@@ -1759,8 +1784,8 @@ function MyStatsPage({ profile }) {
               </div>
             )}
 
-            {profile?.player_num && includedSources.length > 0 && (
-              <PlayerStatsProfile playerNum={profile.player_num} currentTeamId={primaryTeamId} playCategory="all" includedSources={includedSources} practiceGames={completedPractice} practiceGamesLoading={practiceGames === undefined} practiceGamesError={practiceGamesError} practiceProfile={profile} defaultCareer hideNameHeader />
+            {(profile?.player_num || includePractice) && includedSources.length > 0 && (
+              <PlayerStatsProfile playerNum={profile?.player_num ?? null} currentTeamId={primaryTeamId} playCategory="all" includedSources={profile?.player_num ? includedSources : includedSources.filter(source => source !== "league")} practiceGames={completedPractice} practiceGamesLoading={practiceGames === undefined} practiceGamesError={practiceGamesError} practiceProfile={profile} defaultCareer hideNameHeader />
             )}
           </>
         )}

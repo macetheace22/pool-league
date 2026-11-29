@@ -3244,11 +3244,20 @@ export async function listMyUnfinishedPracticeGames(profileId) {
 }
 
 export async function listMyPracticeGames(profileId) {
-  const { data: linkedOpponents, error: opponentError } = await supabase.from("practice_opponents").select("id")
+  const { data: linkedOpponents, error: opponentError } = await supabase.from("practice_opponents").select("id,linked_profile_id")
     .eq("linked_profile_id", profileId);
   if (opponentError) throw opponentError;
 
   const linkedOpponentIds = (linkedOpponents ?? []).map(o => o.id);
+  const linkedProfileIds = [...new Set((linkedOpponents ?? []).map(o => o.linked_profile_id).filter(Boolean))];
+  let linkedProfileById = new Map();
+  if (linkedProfileIds.length > 0) {
+    const { data: linkedProfiles, error: linkedProfileError } = await supabase.from("profiles")
+      .select("id,player_num,first_name,last_name").in("id", linkedProfileIds);
+    if (linkedProfileError) throw linkedProfileError;
+    linkedProfileById = new Map((linkedProfiles ?? []).map(row => [row.id, row]));
+  }
+  const linkedOpponentById = new Map((linkedOpponents ?? []).map(row => [row.id, row]));
   let query = supabase.from("practice_games").select("*")
     .or("winner.not.is.null,completed_at.not.is.null");
 
@@ -3286,7 +3295,19 @@ export async function listMyPracticeGames(profileId) {
     const nameByGameId = new Map((names ?? []).map(row => [row.practice_game_id, row.display_name]));
     ownGamesWithLinkedNames = ownGamesWithLinkedNames.map(game => {
       const linkedName = nameByGameId.get(game.id);
-      return linkedName ? { ...game, linked_opponent_display_name: linkedName, opponent_name: linkedName } : game;
+      const linkedOpponent = linkedOpponentById.get(game.opponent_id);
+      const linkedProfile = linkedOpponent?.linked_profile_id
+        ? linkedProfileById.get(linkedOpponent.linked_profile_id)
+        : null;
+      const profileName = [linkedProfile?.first_name, linkedProfile?.last_name].filter(Boolean).join(" ");
+      return {
+        ...game,
+        ...(linkedName || profileName ? { linked_opponent_display_name: linkedName || profileName, opponent_name: linkedName || profileName } : {}),
+        ...(linkedProfile ? {
+          opponent_profile_id: linkedProfile.id,
+          opponent_player_num: linkedProfile.player_num ?? game.opponent_player_num ?? null,
+        } : {}),
+      };
     });
   }
 
@@ -3341,9 +3362,13 @@ export async function deleteShotEvent(id) {
 // Every event this player has ever been tracked for, across league
 // (live + manual) and practice alike -- what My Stats' Advanced Stats card
 // (and any future team/tournament breakdown) aggregates over.
-export async function listMyShotEvents(playerNum) {
-  if (!playerNum) return [];
-  const { data, error } = await supabase.from("shot_events").select("*").eq("player_num", playerNum).order("created_at", { ascending: false });
+export async function listMyShotEvents(playerNum, profileId = null) {
+  if (!playerNum && !profileId) return [];
+  let query = supabase.from("shot_events").select("*");
+  if (playerNum && profileId) query = query.or(`player_num.eq.${playerNum},profile_id.eq.${profileId}`);
+  else if (playerNum) query = query.eq("player_num", playerNum);
+  else query = query.eq("profile_id", profileId);
+  const { data, error } = await query.order("created_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
 }

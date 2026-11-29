@@ -1267,3 +1267,29 @@ describe("practice Track a Rack for app users without league player identities",
     expect(sql).toContain('public.can_write_practice_shot_event(context_id, player_num, profile_id)');
   });
 });
+
+describe("unified identity in My Stats and Track a Rack", () => {
+  it("shows Practice stats for accounts without an IBA player number", () => {
+    const admin = read("src/AdminApp.jsx");
+    const start = admin.indexOf("function MyStatsPage");
+    const end = admin.indexOf("function PlayerLookupPage", start);
+    const page = admin.slice(start, end);
+    expect(page).toContain("(profile?.player_num || includePractice)");
+    expect(page).toContain("includedSources.filter(source => source !== \"league\")");
+  });
+
+  it("loads both profile-owned Practice shot events and IBA player-number events after identity linking", () => {
+    const admin = read("src/AdminApp.jsx");
+    const db = read("src/db.js");
+    expect(admin).toContain("db.listMyShotEvents(playerNum, practiceProfile?.id)");
+    expect(db).toContain("export async function listMyShotEvents(playerNum, profileId = null)");
+    expect(db).toContain("player_num.eq.${playerNum},profile_id.eq.${profileId}");
+  });
+
+  it("groups head-to-head records by verified player or profile identity before falling back to names", () => {
+    const admin = read("src/AdminApp.jsx");
+    expect(admin).toContain("`player:${opponent.num}`");
+    expect(admin).toContain("`player:${game.opponent_player_num}`");
+    expect(admin).toContain("`profile:${game.opponent_profile_id}`");
+  });
+});
