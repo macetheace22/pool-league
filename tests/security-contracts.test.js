@@ -1214,6 +1214,16 @@ describe("shared practice identity and completion flow", () => {
     expect(practice).toContain("!linkedAccountAliases.has(opponentNameAlias(o.name))");
   });
 
+  it("checks saved completion immediately when a shared Practice screen opens", () => {
+    const practice = read("src/Practice.jsx");
+    const subscribe = practice.indexOf("const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);");
+    const initialRead = practice.indexOf("void refreshFromDatabase();", subscribe);
+    expect(subscribe).toBeGreaterThan(-1);
+    expect(initialRead).toBeGreaterThan(subscribe);
+    expect(practice).toContain(">Finish Practice</button>");
+    expect(practice).not.toContain(">Save Game</button>");
+  });
+
   it("moves the other participant out of a shared match when it is completed", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain("if (existing.completed_at)");
