@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation, Link } from "react-router-dom";
-import { Search, Check, ChevronRight, Trophy, Plus, Pencil, X } from "lucide-react";
+import { Search, Check, ChevronRight, Trophy, Plus, Pencil, X, Trash2 } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { PageHeader, TabBar, shellCss } from "./Shell";
 import { css, Loader } from "./AdminApp";
@@ -160,6 +160,18 @@ export default function Practice() {
     }
   };
 
+  const deleteIncompleteHistoryGame = async (game) => {
+    const confirmed = window.confirm("Delete this incomplete practice match? All saved game results and Track a Rack shot details for this session will be permanently deleted.");
+    if (!confirmed) return;
+    try {
+      await db.discardPracticeGame(game.id);
+      refreshHistory();
+      refreshUnfinishedGames();
+    } catch (error) {
+      window.alert(error?.message || "The incomplete practice match could not be deleted. Please try again.");
+    }
+  };
+
   const startSession = () => {
     const initial = {
       practiceType: null, scoringMethod: null,
@@ -285,12 +297,13 @@ export default function Practice() {
     onStart={startSession}
     onResume={resumeUnfinishedGame}
     onDiscardUnfinished={discardUnfinishedGame}
+    onDeleteIncomplete={deleteIncompleteHistoryGame}
     onLinked={() => { refreshOpponents(); refreshHistory(); refreshUnfinishedGames(); }}
   />);
 }
 
 // ─── Landing ────────────────────────────────────────────────────────────────
-function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, onStart, onResume, onDiscardUnfinished, onLinked }) {
+function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, onStart, onResume, onDiscardUnfinished, onDeleteIncomplete, onLinked }) {
   const sessionsRef = useRef(null);
   const [filterOpponent, setFilterOpponent] = useState(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
@@ -423,25 +436,44 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           {history && visibleGames.length === 0 && <div className="dash-empty">No practice games yet.</div>}
           {history && visibleGames.map(g => (
             <div key={g.id}>
-              <button type="button" className="match-row practice-history-button"
-                aria-expanded={selectedGameId === g.id}
-                onClick={() => setSelectedGameId(current => current === g.id ? null : g.id)}>
-                <span style={{flex:1,minWidth:0,textAlign:"left"}}>
-                  <span className="match-row__opponent" style={{display:"block"}}>
-                    {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
-                    {g.practice_type !== "skills_drills" && <span style={{color: g.winner === "me" ? "#5FCF9E" : "#F87171", fontWeight:700, marginLeft:6}}>
-                      {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "—"}
-                    </span>}
+              <div style={{display:"flex",alignItems:"stretch",gap:6}}>
+                <button type="button" className="match-row practice-history-button"
+                  aria-expanded={selectedGameId === g.id}
+                  onClick={() => setSelectedGameId(current => current === g.id ? null : g.id)}
+                  style={{flex:1,minWidth:0}}>
+                  <span style={{flex:1,minWidth:0,textAlign:"left"}}>
+                    <span className="match-row__opponent" style={{display:"block"}}>
+                      {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
+                      {g.practice_type !== "skills_drills" && <span style={{color: g.winner === "me" ? "#5FCF9E" : "#F87171", fontWeight:700, marginLeft:6}}>
+                        {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "—"}
+                      </span>}
+                    </span>
+                    <span className="match-row__meta" style={{display:"block"}}>
+                      {gameTypeLabel(g.game_type)}
+                      {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
+                      {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
+                      {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
+                    </span>
                   </span>
-                  <span className="match-row__meta" style={{display:"block"}}>
-                    {gameTypeLabel(g.game_type)}
-                    {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
-                    {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
-                    {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
-                  </span>
-                </span>
-                <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
-              </button>
+                  <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
+                </button>
+                {g.viewer_perspective === "creator" && g.winner == null && (
+                  <button
+                    type="button"
+                    aria-label="Delete incomplete practice match"
+                    title="Delete incomplete practice match"
+                    className="btn-icon"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onDeleteIncomplete(g);
+                    }}
+                    style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
               {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
             </div>
           ))}
