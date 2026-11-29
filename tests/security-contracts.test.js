@@ -941,7 +941,7 @@ describe("Section 108 shared Practice sessions", () => {
     expect(sql).toContain("new.shared_with_profile_id := null");
     expect(sql).toContain("public.practice_opponents");
     expect(sql).toContain("join public.profiles profile on profile.id = opponent.linked_profile_id");
-    expect(sql).not.toContain("profile.player_num = new.opponent_player_num");
+    expect(sql).toContain("profile.player_num = new.opponent_player_num");
     expect(sql).toContain("new.created_by is distinct from (select auth.uid())");
     expect(sql).toContain("create policy \"read shared practice games\"");
     expect(sql).toContain("create policy \"read shared practice game results\"");
