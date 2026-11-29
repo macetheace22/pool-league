@@ -68,3 +68,18 @@ describe("practiceOpponentNet", () => {
     expect(practiceOpponentNet(history, { type: "player", num: "12345", id: "guest-1" })).toBe(20);
   });
 });
+
+
+describe("practiceOpponentNet linked profiles", () => {
+  it("includes shared matches when the linked profile has no IBA player number", () => {
+    const history = [
+      { practice_type: "opponent", opponent_id: "guest-1", my_winnings: 20, opponent_winnings: 0, viewer_perspective: "creator" },
+      { practice_type: "opponent", owner_profile_id: "mike-profile", owner_player_num: null, my_winnings: 20, opponent_winnings: 0, viewer_perspective: "linked" },
+      { practice_type: "opponent", owner_profile_id: "mike-profile", owner_player_num: null, my_winnings: 0, opponent_winnings: 20, viewer_perspective: "linked" },
+      { practice_type: "opponent", owner_profile_id: "mike-profile", owner_player_num: null, my_winnings: 0, opponent_winnings: 20, viewer_perspective: "linked" },
+    ];
+    expect(practiceOpponentNet(history, {
+      type: "player", num: "some-roster-num", id: "guest-1", linked_profile_id: "mike-profile",
+    })).toBe(0);
+  });
+});
