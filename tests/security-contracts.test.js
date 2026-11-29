@@ -1309,3 +1309,19 @@ describe("manager account identity connection details", () => {
     expect(accounts).toContain("managers cannot manually link identities");
   });
 });
+
+
+describe("dedicated Practice Sessions history view", () => {
+  it("opens a full in-app history dialog with an explicit close action and empty state", () => {
+    const practice = read("src/Practice.jsx");
+    const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
+    expect(landing).toContain('aria-label="My Practice Sessions"');
+    expect(landing).toContain('role="dialog"');
+    expect(landing).toContain('aria-modal="true"');
+    expect(landing).toContain("setShowAllSessions(true)");
+    expect(landing).toContain("Close practice session history");
+    expect(landing).toContain("No practice sessions yet");
+    expect(landing).toContain("history.map(g =>");
+    expect(landing).toContain("setShowAllSessions(false)");
+  });
+});
