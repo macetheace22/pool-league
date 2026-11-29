@@ -1000,8 +1000,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
         {recordStatus === "error" && <div className="card"><div className="error-msg">{recordError}</div><button className="btn-secondary" style={{marginTop:10}} onClick={() => { setRecordStatus("checking"); setRecordAttempt(n => n + 1); }}>Retry</button></div>}
         {recordStatus === "ready" && <div className="card">
           <div className="card__title">Track a Rack</div>
-          {profile?.player_num ? <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile.player_num, name: profile.username || "You" }} opponentNum={null} gameType={session.gameType} /> :
-            <div className="dash-empty">Your league player profile is not linked, so shot tracking is unavailable for your account.</div>}
+          <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile?.player_num ?? null, name: profile?.username || "You" }} opponentNum={null} gameType={session.gameType} />
           <button className="btn-primary" style={{marginTop:12}} onClick={finish}>Finish Practice</button>
           <button className="btn-secondary" style={{marginTop:8,color:"#F87171",borderColor:"#7F3030"}} onClick={onDiscard} disabled={recordStatus !== "ready"}>Discard Practice</button>
         </div>}
@@ -1082,7 +1081,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
 
   const isEightBall = session.gameType === "8ball";
-  const myPlayer = profile?.player_num ? { num: profile.player_num, name: profile.username || "You" } : null;
+  const myPlayer = profile?.id ? { num: profile.player_num ?? null, name: profile.username || "You" } : null;
   const opponentPlayer = session.opponentType === "player" && session.opponentPlayerNum
     ? { num: session.opponentPlayerNum, name: session.opponentName }
     : null;
@@ -1301,7 +1300,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
                 opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
                 gameType={session.gameType} />
             ) : (
-              <div className="dash-empty">Your league player profile is not linked, so shot tracking is unavailable for your account.</div>
+              <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
             )}
             {opponentPlayer && myPlayer && (
               <ShotTracker contextType="practice_game" contextId={session.gameId} player={opponentPlayer}
