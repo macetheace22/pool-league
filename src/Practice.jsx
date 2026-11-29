@@ -1689,13 +1689,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
             {!isEightBall && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || !!winner || recordStatus !== "ready"} onClick={() => recordRackWin("opponent")}>Record Rack Win</button>}
           </div>
         </div>
-        {session.practiceType === "opponent" && gameLog.length > 0 && (
-          <div className="card" style={{marginTop:10,textAlign:"center"}}>
-            <div className="card__title">Practice Winnings</div>
-            <div style={{fontSize:20,fontWeight:600,marginTop:4}}>{gameLog.reduce((sum, game) => sum + Number(game.myWinnings ?? 0), 0).toFixed(2)}</div>
-            <div style={{fontSize:11,color:"#888",marginTop:3}}>Total winnings earned from completed wagers</div>
-          </div>
-        )}
+
 
         {isEightBall && !winner && (
           <div className="card">
