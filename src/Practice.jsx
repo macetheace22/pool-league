@@ -221,7 +221,11 @@ export default function Practice() {
       return;
     }
     if (params.get("start") === "1" && phase === "landing") startSession();
-  }, [location.search, phase]);
+    // The query string represents navigation intent. Do not rerun this effect
+    // for phase changes: doing so resets a resumed match to the landing screen
+    // whenever Practice was opened through the bottom tab (?home=1).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
   const activatePracticeSession = (nextPhase) => {
     setActiveSession({
       type: "practice", ownerId: profile?.id, route: "/practice",
