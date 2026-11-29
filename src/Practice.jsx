@@ -544,7 +544,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
                       {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
                         {g.practice_type !== "skills_drills" && Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0) !== 0 ? <> · <span style={{color:(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "#5FCF9E" : "#F87171",fontWeight:700}}>{(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</span></> : ""}
-                        {g.practice_type !== "skills_drills" && Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0) !== 0 ? <> · <span style={{color:(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "#5FCF9E" : "#F87171",fontWeight:700}}>{(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</span></> : ""}
                       {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
                     </span>
                   </span>
@@ -867,6 +866,8 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
 function TableSizeStep({ session, setSession, onNext, onBack, onCancel }) {
   const [value, setValue] = useState(session.tableSizeFeet ?? "");
   const [err, setErr] = useState("");
+  const [betMode, setBetMode] = useState(session.betMode ?? "single");
+  const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
 
   const next = () => {
     const n = Number(value);
