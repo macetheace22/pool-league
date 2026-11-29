@@ -7,7 +7,7 @@ export function canOfferPostseasonSuddenDeath(match, winnerSlot) {
   const sets = Array.isArray(match.sets) ? match.sets : [];
   const completedCount = sets.filter(set => set.complete).length;
   if (completedCount < 1 || completedCount >= 5) return false;
-  if (sets.some(set => !set.complete && (set.racks ?? []).length > 0)) return false;
+  if (sets.some(set => !set.complete && ((set.racks ?? []).length > 0 || set.playerHome || set.playerAway))) return false;
   return winnerSlot === "home" || winnerSlot === "away";
 }
 
