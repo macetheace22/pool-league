@@ -767,10 +767,12 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
         person.leaguePlayer ? "League Player" : null,
         person.practiceOpponent ? "Practice Opponent" : null,
       ].filter(Boolean).join(" · "),
-      net: (person.leaguePlayer ? practiceOpponentNet(history, {
-        type: "player",
-        num: person.leaguePlayer.num,
-      }) : 0) + (person.practiceOpponent ? practiceOpponentNet(history, person.practiceOpponent) : 0),
+      // A person can exist in both sources (for example, a legacy manual
+      // opponent was later linked to a league account). Prefer the league
+      // identity's aggregate so the same practice history is never counted twice.
+      net: person.leaguePlayer
+        ? practiceOpponentNet(history, { type: "player", num: person.leaguePlayer.num })
+        : practiceOpponentNet(history, person.practiceOpponent),
     }))
     .sort(comparePeople);
 
