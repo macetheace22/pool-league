@@ -34,8 +34,6 @@ as $function$
     select 1
     from public.practice_games pg
     left join public.profiles creator on creator.id = pg.created_by
-    left join public.profiles shared on shared.id = pg.shared_with_profile_id
-    left join public.profiles me on me.id = (select auth.uid())
     where pg.id = p_context_id
       and (pg.created_by = (select auth.uid()) or pg.shared_with_profile_id = (select auth.uid()))
       and (
@@ -86,5 +84,8 @@ with check (
     or (context_type = 'practice_game' and profile_id is not null)
   )
 );
+
+revoke all on function public.can_write_practice_shot_event(uuid, text, uuid) from public, anon;
+grant execute on function public.can_write_practice_shot_event(uuid, text, uuid) to authenticated;
 
 grant select, insert, update, delete on table public.shot_events to authenticated;
