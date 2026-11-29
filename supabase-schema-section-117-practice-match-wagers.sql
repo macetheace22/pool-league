@@ -1,7 +1,19 @@
 -- Match-level wager settlement for opponent Practice.
 -- Individual practice_game_results remain a score/shot-history ledger only.
 alter table public.practice_games
-  add column if not exists wager_settled boolean not null default false;
+  add column if not exists wager_settled boolean not null default false,
+  add column if not exists wager_model text not null default 'rack';
+
+alter table public.practice_games
+  drop constraint if exists practice_games_wager_model_valid;
+alter table public.practice_games
+  add constraint practice_games_wager_model_valid
+    check (wager_model in ('rack', 'match'));
+
+-- Unfinished matches are safe to move to the new model before they are resumed.
+update public.practice_games
+set wager_model = 'match'
+where practice_type = 'opponent' and completed_at is null;
 
 -- Preserve historical completed records created under the former rack-level model.
 update public.practice_games
@@ -221,6 +233,7 @@ begin
       where previous.created_by = v_parent.created_by
         and previous.id <> v_parent.id
         and previous.practice_type = 'opponent'
+        and previous.wager_model = 'match'
         and previous.completed_at is not null
         and previous.completed_at < now()
         and (
@@ -299,8 +312,8 @@ begin
   if not found or (select auth.uid()) is null then
     raise exception 'Practice session not found or access denied' using errcode = '42501';
   end if;
-  if v_parent.practice_type <> 'opponent' or v_parent.completed_at is null then
-    raise exception 'Only completed opponent matches can have wager history edited';
+  if v_parent.practice_type <> 'opponent' or v_parent.wager_model <> 'match' or v_parent.completed_at is null then
+    raise exception 'Only completed match-level opponent sessions can have wager history edited';
   end if;
   if p_bet_mode not in ('single','double_or_nothing') or p_bet_amount is null or p_bet_amount <= 0 then
     raise exception 'Enter a valid match wager greater than $0';
@@ -316,6 +329,7 @@ begin
     where previous.created_by = v_parent.created_by
       and previous.id <> v_parent.id
       and previous.practice_type = 'opponent'
+      and previous.wager_model = 'match'
       and previous.completed_at is not null
       and previous.completed_at < v_parent.completed_at
       and (
