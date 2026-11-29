@@ -604,7 +604,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     onClick={(event) => { event.preventDefault(); event.stopPropagation(); onDeleteIncomplete(g); }}
                     style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}><Trash2 size={15}/></button>}
                 </div>
-                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && (g.completed_at != null || g.winner != null)} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
+                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.viewer_perspective === "creator" && g.wager_model === "match" && (g.completed_at != null || g.winner != null)} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
               </div>
             ))}
           </div>
