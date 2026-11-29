@@ -1327,7 +1327,8 @@ describe("completed Practice wager editing", () => {
     const scoresheet = read("src/Scoresheet.jsx");
     const db = read("src/db.js");
     const sql = read("supabase-schema-section-116-practice-wager-editing.sql");
-    expect(practice).toContain("canEditWagers={g.viewer_perspective === \"creator\" && g.winner != null}");
+    expect(practice).toContain("canEditWagers={g.viewer_perspective === \"creator\" && (g.completed_at != null || g.winner != null)}");
+    expect(practice).toContain('g.viewer_perspective === "creator" && g.winner == null && !g.completed_at');
     expect(scoresheet).toContain("Edit Wagers");
     expect(scoresheet).toContain("Double or Nothing");
     expect(scoresheet).toContain("Single Wager");
