@@ -1214,14 +1214,14 @@ function LiveScreen({ match, activeSet, setActiveSet, onSave, pairingId, mySide,
     is_live: true,
     state: { ...match, sets: match.sets },
   };
-  const gladiatorSet = match.sets.find(set => set.isGladiator);
-  const canCancelGladiator = !!match.gladiatorMatch && gladiatorSet && !gladiatorSet.complete && !(gladiatorSet.racks ?? []).length;
+  const gladiatorSetupSet = match.sets.find(set => set.isGladiator);
+  const canCancelGladiator = !!match.gladiatorMatch && gladiatorSetupSet && !gladiatorSetupSet.complete && !(gladiatorSetupSet.racks ?? []).length;
   return (
     <div className="screen">
       {canCancelGladiator && (
         <button className="btn-secondary" style={{width:"100%",borderColor:"#B7791F",color:"#F6C66A"}}
           onClick={() => {
-            const sets = match.sets.map(set => set === gladiatorSet ? {
+            const sets = match.sets.map(set => set === gladiatorSetupSet ? {
               ...set, playerHome: null, playerAway: null, racks: [], winnerSlot: null, complete: false, isGladiator: false,
             } : set);
             onSave({ ...match, sets, gladiatorMatch: false, gladiatorSetIndex: null, gladiatorNoAvailableHome: false, gladiatorNoAvailableAway: false, gladiatorPresenceSetIndex: null, gladiatorPresenceRevision: (match.gladiatorPresenceRevision ?? 0) + 1, phase: "lineup" });
