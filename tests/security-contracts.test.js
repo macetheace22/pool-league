@@ -1335,7 +1335,7 @@ describe("completed Practice match wager editing", () => {
     expect(db).toContain("p_bet_mode: wager.betMode");
     expect(db).toContain("p_bet_amount: wager.betAmount");
     expect(sql).toContain("add column if not exists wager_settled");
-    expect(sql).toContain("add column if not exists wager_model text not null default 'rack'");
+    expect(sql).toContain("add column if not exists wager_model text not null default 'match'");
     expect(sql).toContain("previous.wager_model = 'match'");
     expect(practice).toContain('g.wager_model === "match"');
     expect(practice).toContain('g.wager_model === "match" && g.winner != null');
@@ -1347,6 +1347,7 @@ describe("completed Practice match wager editing", () => {
     expect(sql).toContain("created_by = (select auth.uid())");
     expect(sql).toContain("revoke all on function public.record_practice_game_result(uuid, integer, integer, text) from public, anon");
     expect(sql).toContain("drop function if exists public.record_practice_game_result(uuid, integer, integer, text, text, numeric)");
+    expect(sql).toContain("Compatibility overload for app tabs that were open before the frontend deploy");
     expect(sql).toContain("revoke all on function public.update_completed_practice_wagers(uuid, text, numeric) from public, anon");
     expect(sql).toContain("grant execute on function public.update_completed_practice_wagers(uuid, text, numeric) to authenticated");
     expect(db).not.toContain("p_bet_mode: betMode");
