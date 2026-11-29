@@ -293,33 +293,17 @@ export default function Practice() {
 
   if (phase === "type") {
     return wrap(<PracticeTypeStep session={session} setSession={setSession}
-      onNext={(type) => changePhase(type === "skills_drills" ? "gametype" : "opponent")} onCancel={cancelSession} />);
+      onNext={(type) => changePhase(type === "skills_drills" ? "setup" : "opponent")} onCancel={cancelSession} />);
   }
   if (phase === "opponent") {
     return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []}
-      onNext={() => changePhase("gametype")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
+      onNext={() => changePhase("setup")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
   }
-  if (phase === "gametype") {
-    return wrap(<GameTypeStep session={session} setSession={setSession}
-      onNext={() => changePhase("tablesize")}
-      onBack={() => changePhase(session.practiceType === "skills_drills" ? "type" : "opponent")} onCancel={cancelSession} />);
-  }
-  if (phase === "tablesize") {
-    return wrap(<TableSizeStep session={session} setSession={setSession}
-      onNext={() => {
-        const nextPhase = session.practiceType === "skills_drills" ? "skillsplay" : "scoring";
-        if (nextPhase === "skillsplay") activatePracticeSession(nextPhase);
-        changePhase(nextPhase);
-      }}
-      onBack={() => changePhase("gametype")} onCancel={cancelSession} />);
-  }
-  if (phase === "scoring") {
-    return wrap(<ScoringMethodStep session={session} setSession={setSession}
-      onNext={() => changePhase("config")} onBack={() => changePhase("tablesize")} onCancel={cancelSession} />);
-  }
-  if (phase === "config") {
-    return wrap(<ConfigStep profile={profile} session={session} setSession={setSession}
-      onNext={() => { activatePracticeSession("play"); changePhase("play"); }} onBack={() => changePhase("scoring")} onCancel={cancelSession} />);
+  if (phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
+    return wrap(<PracticeSetupStep profile={profile} session={session} setSession={setSession}
+      onStart={(nextPhase) => { activatePracticeSession(nextPhase); changePhase(nextPhase); }}
+      onBack={() => changePhase(session.practiceType === "skills_drills" ? "type" : "opponent")}
+      onCancel={cancelSession} />);
   }
   if (phase === "skillsplay") {
     return wrap(<SkillsDrillsStep profile={profile} session={session} setSession={setSession}
@@ -717,6 +701,23 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
   const [editLastName, setEditLastName] = useState("");
   const [editMessage, setEditMessage] = useState("");
   const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
+  const opponentNetByKey = new Map();
+  (history ?? []).filter(g => g.practice_type !== "skills_drills").forEach(g => {
+    const key = g.viewer_perspective === "linked"
+      ? `player:${g.owner_player_num ?? ""}`
+      : g.opponent_id
+        ? `manual:${g.opponent_id}`
+        : g.opponent_player_num
+          ? `player:${g.opponent_player_num}`
+          : "";
+    if (!key) return;
+    const net = Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0);
+    opponentNetByKey.set(key, (opponentNetByKey.get(key) ?? 0) + net);
+  });
+  const opponentNetLabel = (key) => {
+    const net = Number(opponentNetByKey.get(key) ?? 0);
+    return net > 0 ? `+${net.toFixed(2)}` : net < 0 ? `−${Math.abs(net).toFixed(2)}` : "$0.00";
+  };
 
   useEffect(() => { if (profile) db.listMyPracticeOpponents(profile.id).then(setMyOpponents); }, [profile?.id]);
   useEffect(() => {
@@ -788,7 +789,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
                 <div className="list-row__body">
                   <div style={{flex:1}}>
                     <div className="list-row__name">{p.name}</div>
-                    <div className="list-row__sub">{p.rating != null ? `Rating: ${p.rating}` : "No current rating"}</div>
+                    <div className="list-row__sub">{p.rating != null ? `Rating: ${p.rating}` : "No current rating"} · Net {opponentNetLabel(`player:${p.num}`)}</div>
                   </div>
                   <ChevronRight size={14} color="#6A6A6A" />
                 </div>
@@ -811,8 +812,11 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
             <div className="form-label">People you've played before</div>
             <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
               {previousOpponents.map(o => (
-                <div key={o.key} style={{display:"flex",alignItems:"center",gap:3}}>
-                  <button className="chip" onClick={() => pickPreviousOpponent(o)}>{o.name}</button>
+                <div key={o.key} style={{display:"flex",alignItems:"center",gap:5}}>
+                  <button className="chip" onClick={() => pickPreviousOpponent(o)}>
+                    <span>{o.name}</span>
+                    <span style={{marginLeft:4,color:opponentNetByKey.has(o.key) && Number(opponentNetByKey.get(o.key)) !== 0 ? (Number(opponentNetByKey.get(o.key)) > 0 ? "#5FCF9E" : "#F87171") : "#8A8A8A",fontWeight:700}}>{opponentNetLabel(o.key)}</span>
+                  </button>
                   {o.type === "manual" && !o.linked_profile_id && (
                     <button className="btn-icon" aria-label={`Edit ${o.name}`} onClick={() => beginEditOpponent(o)}><Pencil size={12}/></button>
                   )}
@@ -832,6 +836,177 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
         )}
 
         <button className="btn-secondary" onClick={onCancel}>Cancel</button>
+      </div>
+    </>
+  );
+}
+
+// ─── Combined practice setup ────────────────────────────────────────────────
+function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCancel }) {
+  const [gameType, setGameType] = useState(session.gameType ?? "");
+  const [tableSize, setTableSize] = useState(session.tableSizeFeet ?? "");
+  const [scoringMethod, setScoringMethod] = useState(session.scoringMethod ?? "");
+  const [x, setX] = useState(session.x ?? 5);
+  const [myRating, setMyRating] = useState(session.myRating ?? "");
+  const [oppRating, setOppRating] = useState(session.opponentRating ?? "");
+  const [betMode, setBetMode] = useState(session.betMode ?? "single");
+  const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
+  const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (session.practiceType !== "opponent" || scoringMethod !== "race_to_points") {
+      setLoadingMyRating(false);
+      return;
+    }
+    if (session.myRating != null && session.myRating !== "") {
+      setMyRating(session.myRating);
+      setLoadingMyRating(false);
+      return;
+    }
+    if (!profile?.player_num) {
+      setLoadingMyRating(false);
+      return;
+    }
+    let cancelled = false;
+    db.getPlayerRating(profile.player_num).then(r => {
+      if (cancelled) return;
+      const rating = r ?? "";
+      setMyRating(rating);
+      if (rating !== "") setSession(current => current?.myRating != null && current.myRating !== ""
+        ? current : { ...current, myRating: rating });
+      setLoadingMyRating(false);
+    });
+    return () => { cancelled = true; };
+  }, [session.practiceType, scoringMethod, session.myRating, profile?.player_num, setSession]);
+
+  const start = () => {
+    setErr("");
+    if (!gameType) { setErr("Choose a game type."); return; }
+    const table = Number(tableSize);
+    if (!Number.isFinite(table) || table <= 0) { setErr("Choose a table size."); return; }
+
+    if (session.practiceType === "opponent") {
+      if (!scoringMethod) { setErr("Choose a scoring method."); return; }
+      const format = scoringMethod === "race_to_points" ? "match"
+        : scoringMethod === "best_of_games" ? "bestof" : "race";
+      const next = { ...session, gameType, tableSizeFeet: table, scoringMethod, format, betMode };
+      if (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") {
+        const games = Number(x);
+        if (!games || games < 1 || (scoringMethod === "best_of_games" && games % 2 === 0)) {
+          setErr(scoringMethod === "best_of_games" ? "Best of needs an odd number (e.g. 3, 5, 7)." : "Enter a valid number of games.");
+          return;
+        }
+        next.x = games;
+      } else {
+        const my = Number(myRating), opp = Number(oppRating);
+        if (!my || !opp) { setErr("Enter a rating for both players."); return; }
+        next.myRating = my;
+        next.opponentRating = opp;
+      }
+      const wager = Number(betAmount);
+      if (!Number.isFinite(wager) || wager <= 0) { setErr("Enter a wager amount greater than $0."); return; }
+      next.betAmount = wager;
+      setSession(next);
+      onStart("play");
+      return;
+    }
+
+    setSession(s => ({ ...s, gameType, tableSizeFeet: table }));
+    onStart("skillsplay");
+  };
+
+  const selectButton = (active, label, desc, onClick) => (
+    <button type="button" className={`seg-btn practice-choice-btn ${active ? "seg-btn--active" : ""}`} onClick={onClick}>
+      <div className="practice-choice-btn__label">{label}</div>
+      {desc && <div className="practice-choice-btn__desc">{desc}</div>}
+    </button>
+  );
+
+  return (
+    <>
+      <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
+      <div className="tab-content">
+        <div className="card">
+          <div className="card__title">Practice Setup</div>
+
+          <div className="form-label" style={{marginTop:8}}>Game Type</div>
+          <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
+            {GAME_TYPES.map(g => selectButton(gameType === g.key, g.label, g.desc, () => setGameType(g.key)))}
+          </div>
+
+          <div className="form-label" style={{marginTop:14}}>Table Size</div>
+          <select className="input" value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
+            <option value="">Select table size</option>
+            <option value="7">7 feet</option>
+            <option value="8">8 feet</option>
+            <option value="9">9 feet</option>
+          </select>
+
+          {session.practiceType === "opponent" && (
+            <>
+              <div className="form-label" style={{marginTop:14}}>Scoring Method</div>
+              <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
+                {SCORING_METHODS.map(method => selectButton(scoringMethod === method.key, method.label, method.desc, () => {
+                  setScoringMethod(method.key);
+                  setErr("");
+                }))}
+              </div>
+
+              {scoringMethod && (
+                <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #292929"}}>
+                  {(scoringMethod === "race_to_games" || scoringMethod === "best_of_games") ? (
+                    <>
+                      <div className="form-label">{scoringMethod === "best_of_games" ? "Number of Games" : "Games Needed to Win"}</div>
+                      <input className="input" type="number" value={x} onChange={e=>setX(e.target.value)} />
+                      <div style={{fontSize:10.5,color:"#888",marginTop:4}}>
+                        {scoringMethod === "best_of_games" ? "Use an odd number such as 3, 5, or 7." : "Set the number of games needed to win the practice set."}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="form-label">Ratings</div>
+                      <div style={{fontSize:10.5,color:"#888",marginBottom:7}}>Each player races to their own rating.</div>
+                      {loadingMyRating ? <Loader/> : (
+                        <>
+                          <div className="field"><div className="form-label">Your Rating</div>
+                            <input className="input" type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
+                          </div>
+                          <div className="field"><div className="form-label">{session.opponentName}'s Rating</div>
+                            <input className="input" type="text" inputMode="numeric" value={oppRating} onChange={e=>setOppRating(e.target.value)} placeholder="Enter their rating" />
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              <div className="card" style={{marginTop:12}}>
+                <div className="card__title">Wager</div>
+                <div style={{fontSize:11,color:"#9A9A9A",marginBottom:8}}>Set the wager for each game in this practice match.</div>
+                <div style={{display:"flex",gap:8}}>
+                  <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
+                  <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>
+                </div>
+                <div className="field" style={{marginTop:10}}>
+                  <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
+                  <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$5" />
+                </div>
+                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>A DNO win doubles the value for the next game; a DNO loss resets the value to $0.</div>
+              </div>
+            </>
+          )}
+
+          {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
+          <button className="btn-primary" style={{marginTop:12}} onClick={start}>
+            {session.practiceType === "skills_drills" ? "Start Playing" : "Start Practice"}
+          </button>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          <button className="btn-secondary" style={{flex:1}} onClick={onBack}>← Back</button>
+          <button className="btn-secondary" style={{flex:1}} onClick={onCancel}>Cancel</button>
+        </div>
       </div>
     </>
   );
