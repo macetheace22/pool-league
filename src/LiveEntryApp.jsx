@@ -1199,7 +1199,7 @@ function LiveScreen({ match, activeSet, setActiveSet, onSave, pairingId, mySide,
   const { homePoints, awayPoints } = db.computeMatchPoints(match);
   const gladiatorSet = match.sets.find(set => set.isGladiator && set.complete) ?? null;
   const winnerSlot = resolveTeamMatchWinner({ homePoints, awayPoints, homeSets, awaySets, isPlayoff: !!match.isPlayoff, completedSets: completedCount, gladiatorSet });
-  const hasInProgressSet = match.sets.some(set => !set.complete && (set.racks ?? []).length > 0);
+  const hasInProgressSet = match.sets.some(set => !set.complete && ((set.racks ?? []).length > 0 || set.playerHome || set.playerAway));
   const suddenDeathCandidate = !!match.isPlayoff && !!match.schedulePairingId && match.phase === "live" &&
     !match.makeup && completedCount > 0 && completedCount < 5;
   const canEndBySuddenDeath = canOfferPostseasonSuddenDeath(match, winnerSlot);
@@ -1655,11 +1655,11 @@ function ConfirmScreen({ match, onSave }) {
           {match.unavailableHome
             ? <UnavailableCard teamName={match.teamHome.name} side="home" />
             : <ConfirmCard teamName={match.teamHome.name} side="home" confirmed={match.confirmedHome}
-                onConfirm={() => confirmSide("home")} onFlag={() => setFlagging("home")} />}
+                onConfirm={() => confirmSide("home")} onFlag={() => setFlagging("home")} confirmLabel={match.earlyFinish ? "Confirm Early Finish" : undefined} />}
           {match.unavailableAway
             ? <UnavailableCard teamName={match.teamAway.name} side="away" />
             : <ConfirmCard teamName={match.teamAway.name} side="away" confirmed={match.confirmedAway}
-                onConfirm={() => confirmSide("away")} onFlag={() => setFlagging("away")} />}
+                onConfirm={() => confirmSide("away")} onFlag={() => setFlagging("away")} confirmLabel={match.earlyFinish ? "Confirm Early Finish" : undefined} />}
         </div>
       )}
 
