@@ -38,3 +38,24 @@ export function buildPracticeOpponentShortcuts(history = [], manualOpponents = [
 
   return [...playersByNum.values(), ...manualById.values()];
 }
+
+
+// Canonical practice money aggregation for an opponent shortcut. The history
+// rows are already normalized to the current viewer's perspective, including
+// linked-account rows, so every matching completed/in-progress practice row
+// contributes my_winnings - opponent_winnings exactly once.
+export function practiceOpponentNet(history = [], opponent) {
+  if (!opponent) return 0;
+  const targetNum = opponent.type === "player" ? String(opponent.num ?? "") : "";
+  const targetId = opponent.type === "manual" ? String(opponent.id ?? "") : "";
+  return (history ?? []).reduce((total, game) => {
+    if (!game || game.practice_type === "skills_drills") return total;
+    const matches = opponent.type === "player"
+      ? (game.viewer_perspective === "linked"
+        ? String(game.owner_player_num ?? game.player_num ?? "") === targetNum
+        : String(game.opponent_player_num ?? "") === targetNum)
+      : String(game.opponent_id ?? "") === targetId;
+    if (!matches) return total;
+    return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
+  }, 0);
+}

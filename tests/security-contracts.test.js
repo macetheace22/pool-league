@@ -758,17 +758,20 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(practice).not.toContain('> · Linked</span>');
   });
 
-  it("uses linked account full names in the People you've played before shortcuts", () => {
+  it("uses the unified Practice opponent selector with shared history totals", () => {
     const practice = read("src/Practice.jsx");
     const db = read("src/db.js");
-    const sql = read("supabase-schema-section-106-practice-opponent-shortcut-names.sql");
+    expect(practice).toContain("Search your league players and previous Practice opponents together.");
+    expect(practice).toContain("Search by first or last name");
+    expect(practice).toContain('value={sortField}');
+    expect(practice).toContain("const pickPerson = (person) =>");
+    expect(practice).toContain(`sourceLabel: [
+        person.leaguePlayer ? "League Player" : null,
+        person.practiceOpponent ? "Practice Opponent" : null,
+      ]`);
+    expect(practice).toContain("practiceOpponentNet(history,");
+    expect(practice).toContain("{formatNetWinnings(person.net)}");
     expect(db).toContain('supabase.rpc("list_my_practice_opponents_with_names")');
-    expect(practice).toContain("buildPracticeOpponentShortcuts(history, myOpponents)");
-    expect(practice).toContain("{o.name}");
-    expect(practice).toContain("pickPreviousOpponent(o)");
-    expect(sql).toContain("public.list_my_practice_opponents_with_names()");
-    expect(sql).toContain("opponent.linked_profile_id = (select auth.uid())");
-    expect(sql).toContain("grant execute on function public.list_my_practice_opponents_with_names() to authenticated");
   });
 
   it("does not render empty Track a Rack or unavailable Tournament Statistics cards", () => {
@@ -781,14 +784,18 @@ describe("full-name player lookup and empty stats cards", () => {
 
 
 describe("manual Practice opponent full names", () => {
-  it("stores both entered name parts and carries the full name into the session", () => {
+  it("creates and validates a full-name manual Practice opponent", () => {
     const practice = read("src/Practice.jsx");
     const db = read("src/db.js");
-    expect(practice).toContain("db.findOrCreatePracticeOpponent(profile.id, manualFirstName, manualLastName)");
-    expect(practice).toContain("disabled={!manualFirstName.trim()||!manualLastName.trim()||saving}");
+    expect(practice).toContain("const first = manualFirstName.trim();");
+    expect(practice).toContain("const last = manualLastName.trim();");
+    expect(practice).toContain("if (!first || !last)");
+    expect(practice).toContain("const exactLeagueMatches = await db.searchPlayers");
+    expect(practice).toContain("That person is already a league player. Select them from the list above instead.");
+    expect(practice).toContain("db.findOrCreatePracticeOpponent(profile.id, first, last)");
+    expect(practice).toContain("opponentName: o.name");
     expect(db).toContain("export async function findOrCreatePracticeOpponent(profileId, firstName, lastName)");
     expect(db).toContain("const fullName = [trimmedFirstName, trimmedLastName].filter(Boolean).join(\" \")");
-    expect(practice).toContain("opponentName: o.name");
   });
 
   it("lets users correct older manual opponent names and historical Practice labels", () => {
@@ -1421,5 +1428,22 @@ describe("shared and historical completed Practice wager editing", () => {
     expect(sql).toContain("v_previous_dno");
     expect(sql).toContain("security definer");
     expect(sql.toLowerCase()).toContain("revoke all on function public.update_completed_practice_wagers(uuid,text,numeric) from public,anon");
+  });
+});
+
+
+describe("unused Practice opponent removal", () => {
+  it("exposes a caller-scoped removal RPC and only offers removal for history-free manual identities", () => {
+    const practice = read("src/Practice.jsx");
+    const db = read("src/db.js");
+    const sql = read("supabase-schema-section-119-remove-unused-practice-opponents.sql");
+    expect(db).toContain('supabase.rpc("remove_my_practice_opponent"');
+    expect(practice).toContain("!history.some(game => String(game?.opponent_id ?? \"\") === String(person.practiceOpponent.id))");
+    expect(practice).toContain("removeOpponent(person.practiceOpponent)");
+    expect(sql).toContain("created_by = (select auth.uid())");
+    expect(sql).toContain("linked_profile_id is null");
+    expect(sql).toContain("where opponent_id = p_opponent_id");
+    expect(sql).toContain("HAS_HISTORY");
+    expect(sql.toLowerCase()).toContain("revoke all on function public.remove_my_practice_opponent(uuid) from public, anon, authenticated");
   });
 });
