@@ -297,11 +297,11 @@ export default function Practice() {
 
   if (phase === "type") {
     return wrap(<PracticeTypeStep session={session} setSession={setSession}
-      onNext={(type) => changePhase(type === "skills_drills" ? "setup" : "opponent")} onCancel={cancelSession} />);
+      onNext={(type) => changePhase(type === "skills_drills" ? "config" : "opponent")} onCancel={cancelSession} />);
   }
   if (phase === "opponent") {
     return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []}
-      onNext={() => changePhase("setup")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
+      onNext={() => changePhase("config")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
   }
   if (phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
     return wrap(<PracticeSetupStep profile={profile} session={session} setSession={setSession}
