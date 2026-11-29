@@ -529,8 +529,12 @@ describe("league player identity claim onboarding", () => {
     expect(auth).toContain("redeem it later in Profile");
     expect(auth).toContain("your team captain or a league manager gives you a player-specific code");
     expect(admin).toContain("This is your league-wide player identity");
-    expect(admin).toContain("Redeem Player Invite Code");
-    expect(admin).toContain("it does not create a new player record");
+    const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
+    expect(accountSettings).toContain("Identity &amp; Connections");
+    expect(accountSettings).toContain("Connect IBA Player");
+    expect(accountSettings).toContain("it does not create a new player record");
+    expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
+    expect(accountSettings).not.toContain('<div className="card__title">Player Number</div>');
     expect(admin).toContain("account not linked");
     expect(admin).toContain("generate a player-specific invite code and share it with them");
     expect(db).toContain("Ask your captain to verify that the roster entry is correct.");
