@@ -23,6 +23,7 @@ declare
   v_winner text;
   v_previous_winner text;
   v_previous_dno numeric(12,2);
+  v_other_profile_id uuid;
   v_amount numeric(12,2);
   v_my_winnings numeric(12,2) := 0;
   v_opponent_winnings numeric(12,2) := 0;
@@ -53,10 +54,10 @@ begin
      or v_parent.completed_at is null then
     raise exception 'Only completed match-level opponent sessions can have wager history edited';
   end if;
-  if v_parent.winner not in ('me','opponent') then
+  if v_parent.winner is null or v_parent.winner not in ('me','opponent') then
     raise exception 'A wager can only be edited when the completed match has a winner';
   end if;
-  if p_bet_mode not in ('single','double_or_nothing') or p_bet_amount is null or p_bet_amount<=0 then
+  if p_bet_mode is null or p_bet_mode not in ('single','double_or_nothing') or p_bet_amount is null or p_bet_amount<=0 then
     raise exception 'Enter a valid match wager greater than $0';
   end if;
   if v_parent.scoring_method='single_game' and p_bet_mode<>'single' then
@@ -65,6 +66,9 @@ begin
 
   v_winner := case when v_is_creator then v_parent.winner
     when v_parent.winner='me' then 'opponent' else 'me' end;
+  select po.linked_profile_id into v_other_profile_id
+  from public.practice_opponents po
+  where po.id=v_parent.opponent_id and po.created_by=v_parent.created_by;
   v_amount := p_bet_amount;
 
   if p_bet_mode='double_or_nothing' then
@@ -80,13 +84,16 @@ begin
     where previous.practice_type='opponent' and previous.wager_model='match'
       and previous.completed_at is not null and previous.completed_at<v_parent.completed_at
       and (
-        (previous.created_by=(select auth.uid()) and exists (
-          select 1 from public.practice_opponents po
-          where po.id=previous.opponent_id and po.created_by=previous.created_by
-            and po.linked_profile_id=v_parent.created_by
+        (previous.created_by=(select auth.uid()) and (
+          (v_other_profile_id is not null and exists (
+            select 1 from public.practice_opponents po
+            where po.id=previous.opponent_id and po.created_by=previous.created_by
+              and po.linked_profile_id=v_other_profile_id
+          ))
+          or (v_other_profile_id is null and previous.opponent_id=v_parent.opponent_id)
         ))
         or
-        (previous.created_by=v_parent.created_by and exists (
+        (v_other_profile_id is not null and previous.created_by=v_other_profile_id and exists (
           select 1 from public.practice_opponents po
           where po.id=previous.opponent_id and po.created_by=previous.created_by
             and po.linked_profile_id=(select auth.uid())
