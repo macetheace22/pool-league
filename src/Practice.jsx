@@ -914,7 +914,6 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
-              autoFocus
             />
           </div>
 
@@ -934,9 +933,9 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
           </div>
 
           {people.length > 0 && (
-            <div className="list" style={{marginBottom:10}}>
+            <div className="list practice-opponent-list" style={{marginBottom:0}}>
               {people.map(person => (
-                <div key={person.key} className="list-row" style={{cursor:"pointer"}} onClick={() => pickPerson(person)}>
+                <div key={person.key} className="list-row practice-opponent-row" style={{cursor:"pointer"}} onClick={() => pickPerson(person)}>
                   <div className="list-row__body">
                     <div className="list-row__name">{person.name}</div>
                     <div className="list-row__sub">
@@ -997,7 +996,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
             </div>
           )}
 
-          <div style={{borderTop:"1px solid #292929",marginTop:10,paddingTop:10}}>
+          <div className="practice-opponent-add-trigger" style={{borderTop:"1px solid #292929",marginTop:6,paddingTop:6}}>
             <button
               type="button"
               className="btn-secondary"
@@ -2012,4 +2011,13 @@ export const practiceCss = `
 .play-tally__score{font-family:'JetBrains Mono',monospace;font-size:40px;font-weight:700;color:#FFF;line-height:1;}
 .play-tally__score-button{border:0;background:transparent;padding:0;cursor:pointer;line-height:1;}.play-tally__score-button:focus-visible{outline:2px solid #5FCF9E;outline-offset:5px;border-radius:4px;}.play-tally__target{font-size:10.5px;color:#6A6A6A;}
 .play-tally__btns{display:flex;gap:8px;margin-top:4px;}
+/* Keep opponent controls on the same compact row on narrow mobile screens. */
+.practice-opponent-list{display:flex;flex-direction:column;gap:0!important;margin:0!important;padding:0!important;}
+.practice-opponent-list .practice-opponent-row{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;min-width:0;padding:10px 8px;}
+.practice-opponent-list .practice-opponent-row .list-row__body{flex:1 1 auto;min-width:0;overflow:hidden;}
+.practice-opponent-list .practice-opponent-row .list-row__name,.practice-opponent-list .practice-opponent-row .list-row__sub{overflow-wrap:anywhere;}
+.practice-opponent-list .practice-opponent-row .btn-icon{display:flex;flex:0 0 36px;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;box-sizing:border-box;}
+.practice-opponent-list .practice-opponent-row>svg{flex:0 0 14px;}
+.practice-opponent-add-trigger{margin-top:6px!important;padding-top:6px!important;}
+
 `;
