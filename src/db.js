@@ -3122,6 +3122,29 @@ export async function updatePracticeGame(id, profileId, row) {
 }
 
  // Durable game/rack ledger. RPCs lock the parent and update totals atomically.
+export function subscribeToPracticeGame(practiceGameId, onChange) {
+  if (!practiceGameId || typeof onChange !== "function") return () => {};
+  const channel = supabase
+    .channel(`practice-game:${practiceGameId}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "practice_games",
+      filter: `id=eq.${practiceGameId}`,
+    }, onChange)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "practice_game_results",
+      filter: `practice_game_id=eq.${practiceGameId}`,
+    }, onChange)
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}
+
 export async function listPracticeGameResults(practiceGameId, viewerIsSharedParticipant = false) {
   if (!practiceGameId) return [];
   const { data, error } = await supabase.from("practice_game_results").select("*")

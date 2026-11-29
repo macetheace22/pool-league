@@ -1061,6 +1061,43 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
 
   const savingResultRef = useRef(false);
 
+  // Keep both players' live scoreboards synchronized. The database RPCs are
+  // already atomic; this subscription only tells the other browser to re-read
+  // the authoritative game state after either player records or undoes a game.
+  useEffect(() => {
+    if (!session.gameId || recordStatus !== "ready") return undefined;
+    let cancelled = false;
+    const refreshFromDatabase = async () => {
+      try {
+        const existing = await db.getPracticeGame(session.gameId, profile.id);
+        if (!existing || cancelled) return;
+        const viewerIsSharedParticipant = existing.created_by !== profile.id;
+        const results = await db.listPracticeGameResults(session.gameId, viewerIsSharedParticipant);
+        if (cancelled) return;
+        setSession(current => ({
+          ...current,
+          myScore: viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0),
+          opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
+          viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+          gameLog: results.map(result => ({
+            id: result.id,
+            gameNumber: result.game_number,
+            myPoints: result.my_points,
+            oppPoints: result.opponent_points,
+            winner: result.winner,
+          })),
+        }));
+      } catch {
+        // The local score remains usable if a transient realtime refresh fails.
+      }
+    };
+    const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [session.gameId, profile?.id, recordStatus]);
+
   if (showScoresheet) {
     return <Scoresheet
       practiceGame={{
