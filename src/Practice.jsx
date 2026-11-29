@@ -1137,6 +1137,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
   const [showScoresheet, setShowScoresheet] = useState(false);
   const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
+  const [showEndMatchOptions, setShowEndMatchOptions] = useState(false);
 
   const isEightBall = session.gameType === "8ball";
   const myDisplayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You";
@@ -1331,6 +1332,22 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
     onDone({ ...session, myScore, opponentScore: oppScore, winner, gameLog, completedAt: new Date().toISOString() });
   };
 
+  const endMatchAsIs = async () => {
+    if (savingResult || recordStatus !== "ready" || !session.gameId) return;
+    setSavingResult(true);
+    setErr("");
+    try {
+      const saved = await db.finishPracticeGame(session.gameId);
+      if (!saved) throw new Error("The match could not be ended. Your scores and shot history are still saved; please try again.");
+      setShowEndMatchOptions(false);
+      onDone({ ...session, myScore, opponentScore: oppScore, winner: null, gameLog, completedAt: new Date().toISOString() });
+    } catch (error) {
+      setErr(error?.message || "The match could not be ended. Please try again.");
+    } finally {
+      setSavingResult(false);
+    }
+  };
+
   return (
     <>
       <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} onBack={onReturnToPracticeHome} />
@@ -1434,6 +1451,20 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
           </div>
         )}
 
+        {session.practiceType === "opponent" && recordStatus === "ready" && !winner && (
+          <>
+            <button type="button" className="btn-secondary" style={{marginTop:8}} onClick={() => setShowEndMatchOptions(true)} disabled={savingResult}>End Match</button>
+            {showEndMatchOptions && (
+              <div className="card" role="dialog" aria-label="End practice match" style={{marginTop:8,borderColor:"#4A6B5B"}}>
+                <div className="card__title">End this match?</div>
+                <div style={{fontSize:12,color:"#A8A8A8",lineHeight:1.5,marginTop:5}}>You can save the current score without declaring a winner, or keep the match unfinished and resume it later.</div>
+                <button type="button" className="btn-primary" style={{marginTop:12}} onClick={endMatchAsIs} disabled={savingResult}>{savingResult ? "Ending…" : "End Match As Is"}</button>
+                <button type="button" className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome} disabled={savingResult}>Resume Later</button>
+                <button type="button" className="btn-secondary" style={{marginTop:8}} onClick={() => setShowEndMatchOptions(false)} disabled={savingResult}>Cancel</button>
+              </div>
+            )}
+          </>
+        )}
         <button className="btn-secondary" onClick={onBack}>← Back to Setup</button>
         <button className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome}>← Back to Practice</button>
         <button className="btn-secondary" style={{marginTop:8,color:"#F87171",borderColor:"#7F3030"}} onClick={onDiscard} disabled={savingResult || recordStatus !== "ready"}>Discard Practice</button>
