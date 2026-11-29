@@ -573,16 +573,16 @@ function RegisterScreen({ onBack }) {
         <div className="code-verified-badge"><Check size={13}/> {notice}</div>
       ) : !codeValid ? (
         <>
-          <div className="auth-screen__sub">Enter your invite code</div>
+          <div className="auth-screen__sub">Connect an IBA role or create a Practice account</div>
           <div style={{fontSize:11,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>
-            Already on an IBA team roster? Ask your team captain for a player-specific code before registering. It connects your account to your existing player number and league history—don't create a second player entry. You can also register without a code and redeem one later from Profile.
+            Already on an IBA roster? Enter the player-specific code from your captain to connect this account to your existing player number and league history—don't create a second player entry. Here for Practice only? Continue without an IBA code. You can connect your IBA player identity later in Profile → Identity &amp; Connections.
           </div>
           <div className="field"><Label>Invite Code</Label>
             <input className="input input--code" value={code} onChange={e => setCode(e.target.value)} placeholder="XXXXXX" autoCapitalize="characters" />
           </div>
           {error && <ErrorMsg>{error}</ErrorMsg>}
           <button className="btn-primary" onClick={checkCode} disabled={!code.trim()}>Verify Code</button>
-          <button className="btn-ghost" onClick={skipCode}>I don't have a code</button>
+          <button className="btn-ghost" onClick={skipCode}>Continue without an IBA code</button>
         </>
       ) : (
         <>
@@ -590,7 +590,7 @@ function RegisterScreen({ onBack }) {
             {codeValid.isBootstrap
               ? <><Check size={13}/> First account on this league — you'll be the League Manager.</>
               : codeValid.isSkipped
-              ? <><AlertCircle size={13}/> No code — you'll have read-only access until your team captain or a league manager gives you a player-specific code to redeem from Profile.</>
+              ? <><AlertCircle size={13}/> Practice account — no IBA player identity is connected yet. You can use Practice now and connect your official IBA identity later in Profile → Identity &amp; Connections.</>
               : <><Check size={13}/> Code verified — <strong>{ROLES[codeValid.role].label}</strong>{codeValid.team_name ? ` · ${codeValid.team_name}` : ""}</>}
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
@@ -603,7 +603,7 @@ function RegisterScreen({ onBack }) {
           <div className="field"><Label>Phone Number (optional)</Label>
             <input className="input" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(555) 555-5555" />
           </div>
-          <div style={{fontSize:10.5,color:"#6A6A6A",lineHeight:1.5}}>A player-specific invite code links this account to an existing IBA player record and roster membership. If you already play, get the code from your team captain. If you skipped the code, redeem it later in Profile → Redeem Invite Code.</div>
+          <div style={{fontSize:10.5,color:"#6A6A6A",lineHeight:1.5}}>A player-specific invite code links this account to your existing IBA player record and roster membership. If you already play, get the code from your team captain. You can connect it later in Profile → Identity &amp; Connections.</div>
           <div className="field"><Label>Email</Label>
             <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoCapitalize="none" />
           </div>
