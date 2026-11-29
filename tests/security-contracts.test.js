@@ -1191,3 +1191,20 @@ describe("manager access account card layout and start feedback", () => {
     expect(auth).toContain('!["read_only", "update"].includes(mode)');
   });
 });
+
+describe("shared practice identity and completion flow", () => {
+  it("consolidates manual opponent history with a matching linked player identity", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("const linkedPlayerKeyByName = new Map()");
+    expect(practice).toContain("linkedPlayerKeyByName.get(normalizeOpponentName(g.opponent_name))");
+    expect(practice).toContain("!linkedAccountNames.has(normalizeOpponentName(o.name))");
+  });
+
+  it("moves the other participant out of a shared match when it is completed", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("if (existing.completed_at)");
+    expect(practice).toContain("alreadyCompleted: true");
+    expect(practice).toContain("if (session.alreadyCompleted)");
+    expect(practice).toContain("onSaved();");
+  });
+});
