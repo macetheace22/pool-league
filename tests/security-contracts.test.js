@@ -1417,7 +1417,7 @@ describe("shared and historical completed Practice wager editing", () => {
     expect(sql).toContain("g.created_by=(select auth.uid())");
     expect(sql).toContain("g.shared_with_profile_id=(select auth.uid())");
     expect(sql).toContain("po.linked_profile_id=(select auth.uid())");
-    expect(sql).toContain("v_viewer_is_creator");
+    expect(sql).toContain("v_is_creator");
     expect(sql).toContain("v_previous_dno");
     expect(sql).toContain("security definer");
     expect(sql).toContain("revoke all on function public.update_completed_practice_wagers(uuid, text, numeric) from public, anon");
