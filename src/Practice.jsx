@@ -709,6 +709,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
   const [editFirstName, setEditFirstName] = useState("");
   const [editLastName, setEditLastName] = useState("");
   const [editMessage, setEditMessage] = useState("");
+  const [removeMessage, setRemoveMessage] = useState("");
   const [createMessage, setCreateMessage] = useState("");
 
   const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
@@ -771,7 +772,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
       // opponent was later linked to a league account). Prefer the league
       // identity's aggregate so the same practice history is never counted twice.
       net: person.leaguePlayer
-        ? practiceOpponentNet(history, { type: "player", num: person.leaguePlayer.num, id: person.practiceOpponent?.id })
+        ? practiceOpponentNet(history, { type: "player", num: person.leaguePlayer.num, id: person.practiceOpponent?.id, linked_profile_id: person.practiceOpponent?.linked_profile_id })
         : practiceOpponentNet(history, person.practiceOpponent),
     }))
     .sort(comparePeople);
@@ -817,18 +818,20 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
     if (!confirmed) return;
     setSaving(true);
     setEditMessage("");
+    setRemoveMessage("");
     try {
       const result = await db.removeMyPracticeOpponent(opponent.id);
       if (!result.ok) {
-        if (result.reason === "HAS_HISTORY") setEditMessage("This opponent has Practice history and cannot be removed.");
-        else if (result.reason === "NOT_FOUND_OR_LINKED") setEditMessage("This opponent can no longer be removed.");
-        else setEditMessage("The practice opponent could not be removed. Please try again.");
+        if (result.reason === "HAS_HISTORY") setRemoveMessage("This opponent has Practice history and cannot be removed.");
+        else if (result.reason === "NOT_FOUND_OR_LINKED") setRemoveMessage("This opponent can no longer be removed.");
+        else setRemoveMessage("The opponent was not deleted. The database removal function may not be installed yet. Please try again after the Practice opponent SQL is applied.");
         return;
       }
       setMyOpponents(current => current.filter(item => String(item.id) !== String(opponent.id)));
+      setRemoveMessage("");
       setEditingOpponentId(current => String(current) === String(opponent.id) ? null : current);
     } catch (error) {
-      setEditMessage(error?.message || "The practice opponent could not be removed. Please try again.");
+      setRemoveMessage(error?.message || "The opponent was not deleted. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -971,6 +974,10 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
                 </div>
               ))}
             </div>
+          )}
+
+          {removeMessage && (
+            <div className="error-msg" role="alert" style={{marginTop:8}}>{removeMessage}</div>
           )}
 
           {query.trim().length >= 2 && people.length === 0 && (
