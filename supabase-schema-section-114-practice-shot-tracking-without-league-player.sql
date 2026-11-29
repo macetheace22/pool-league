@@ -78,7 +78,7 @@ with check (
     or (
       team_id is null
       and context_type = 'practice_game'
-      and public.can_write_practice_shot_event(context_id, player_num)
+      and public.can_write_practice_shot_event(context_id, player_num, profile_id)
     )
   )
   and (
