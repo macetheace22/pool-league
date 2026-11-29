@@ -524,7 +524,11 @@ describe("league player identity claim onboarding", () => {
     const auth = read("src/AuthContext.jsx");
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
-    expect(auth).toContain("Ask your team captain for a player-specific code before registering.");
+    expect(auth).toContain("Enter the player-specific code from your captain");
+    expect(auth).toContain("Continue without an IBA code");
+    expect(auth).toContain("Practice account — no IBA player identity is connected yet.");
+    expect(auth).toContain("Profile → Identity &amp; Connections");
+    expect(auth).not.toContain("you'll have read-only access until");
     expect(auth).toContain("don't create a second player entry");
     expect(auth).toContain("redeem it later in Profile");
     expect(auth).toContain("your team captain or a league manager gives you a player-specific code");
