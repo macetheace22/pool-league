@@ -706,7 +706,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
                     <td>{result.my_points ?? (result.winner === "me" ? "Win" : "—")}</td>
                     <td>{result.opponent_points ?? (result.winner === "opponent" ? "Win" : "—")}</td>
                     <td>{result.winner === "me" ? "You" : game.opponent_name || "Opponent"}</td>
-                    <td>{result.bet_mode ? `${result.bet_mode === "double_or_nothing" ? "DNO" : "Single"} · ${Number(result.bet_amount_override ?? result.bet_amount ?? 0).toFixed(2)}` : "—"}</td>
+                    <td>{result.bet_mode ? `${result.bet_mode === "double_or_nothing" ? "DNO" : "Single"} · ${Number(result.bet_amount_override ?? (result.bet_mode === "double_or_nothing" ? Math.max(Number(result.my_dno_value_after ?? 0), Number(result.opponent_dno_value_after ?? 0), Number(result.bet_amount ?? 0)) : result.bet_amount) ?? 0).toFixed(2)}` : "—"}</td>
                   </tr>
                 ))}</tbody>
               </table>
