@@ -3022,6 +3022,15 @@ export async function getPlayerRating(playerNum) {
   return data?.rating ?? null;
 }
 
+// Resolve a Practice participant profile to their app and IBA identity.
+export async function getPracticeProfileIdentity(profileId) {
+  if (!profileId) return null;
+  const { data, error } = await supabase.from("profiles")
+    .select("id,player_num,first_name,last_name").eq("id", profileId).maybeSingle();
+  if (error || !data) return null;
+  return { profileId: data.id, playerNum: data.player_num ?? null, name: [data.first_name, data.last_name].filter(Boolean).join(" ") };
+}
+
 // Resolve a saved Practice opponent to their linked app identity, when one exists.
 export async function getPracticeOpponentIdentity(opponentId) {
   if (!opponentId) return null;
