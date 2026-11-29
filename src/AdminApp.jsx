@@ -5470,17 +5470,16 @@ function AccountsTab({ currentUserId, subTab, onCounts }) {
                     <div style={{display:"flex",alignItems:"center",gap:7}}>
                       <span className="list-row__name">{displayName}</span>
                     </div>
-                    <SearchableOptionSelect
-                      options={[
-                        {value:"player",label:"Player"},
-                        {value:"captain",label:"Team Captain"},
-                        {value:"manager",label:"League Manager"},
-                      ]}
-                      value={editRole}
-                      onChange={value=>{setEditRole(value);setRoleErr("");}}
-                      placeholder="Select a role…" ariaLabel="Edit user role"
+                    <select
                       className="input input--select"
-                    />
+                      value={editRole}
+                      aria-label="Edit user role"
+                      onChange={event=>{setEditRole(event.target.value);setRoleErr("");}}
+                    >
+                      <option value="player">Player</option>
+                      <option value="captain">Team Captain</option>
+                      <option value="manager">League Manager</option>
+                    </select>
                     {editRole==="captain" && (
                       <div className="field" style={{margin:0}}>
                         <SearchableTeamSelect teams={[...activePickableTeams, ...allTeams.filter(t=>t.id===editTeamId && !activePickableTeams.some(a=>a.id===t.id)).map(t=>({...t, context:`${t.context ? `${t.context} — ` : ""}current assignment`}))]} value={editTeamId} onChange={setEditTeamId} search={editTeamSearch} onSearch={setEditTeamSearch} placeholder="Select a team…" ariaLabel="Search teams for captain assignment" />
