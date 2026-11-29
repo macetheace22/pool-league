@@ -1340,6 +1340,6 @@ describe("account type dropdown in Manage App Access", () => {
     expect(accounts).toContain('<option value="manager">League Manager</option>');
     expect(accounts).toContain('editRole==="captain"');
     expect(accounts).toContain("SearchableTeamSelect");
-    expect(accounts).toContain("setEditRole(value)");
+    expect(accounts).toContain("setEditRole(event.target.value)");
   });
 });
