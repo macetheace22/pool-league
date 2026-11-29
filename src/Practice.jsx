@@ -349,7 +349,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   // If a previously manual opponent has the same exact name as a linked
   // player identity, fold its history into the linked identity instead of
   // presenting two entries for the same person.
-  const normalizeOpponentName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+  const normalizeOpponentName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
   const linkedAccountNames = new Set([
     ...(rawOpponents ?? []).filter(o => o.linked_profile_id).map(o => normalizeOpponentName(o.display_name || o.name)),
     ...(history ?? []).filter(g => g.opponent_player_num).map(g => normalizeOpponentName(g.opponent_name)),
