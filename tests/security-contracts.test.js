@@ -1340,7 +1340,11 @@ describe("completed Practice match wager editing", () => {
     expect(sql).toContain("previous.winner = 'me'");
     expect(sql).toContain("wager_settled = true");
     expect(sql).toContain("created_by = (select auth.uid())");
+    expect(sql).toContain("revoke all on function public.record_practice_game_result(uuid, integer, integer, text, text, numeric) from public, anon");
+    expect(sql).toContain("revoke all on function public.update_completed_practice_wagers(uuid, text, numeric) from public, anon");
     expect(sql).toContain("grant execute on function public.update_completed_practice_wagers(uuid, text, numeric) to authenticated");
+    expect(db).not.toContain("p_bet_mode: betMode");
+    expect(db).not.toContain("p_bet_amount: betAmount");
   });
 });
 describe("Single Game practice scoring", () => {
