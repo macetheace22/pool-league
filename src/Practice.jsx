@@ -40,6 +40,27 @@ function practiceSessionSnapshot(session) {
   return setupAndIdentity;
 }
 
+function usePracticeShotPlayerNames(profile, opponentNum = null, opponentFallback = "") {
+  const [playerNames, setPlayerNames] = useState({});
+  useEffect(() => {
+    let active = true;
+    const nums = [profile?.player_num, opponentNum].filter(Boolean);
+    if (!nums.length) {
+      setPlayerNames({});
+      return () => { active = false; };
+    }
+    db.getPlayerNameMap(nums)
+      .then(names => { if (active) setPlayerNames(names); })
+      .catch(() => { if (active) setPlayerNames({}); });
+    return () => { active = false; };
+  }, [profile?.player_num, opponentNum]);
+
+  const profileName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ").trim();
+  const myName = (profile?.player_num && playerNames[profile.player_num]?.name) || profileName || "You";
+  const opponentName = (opponentNum && playerNames[opponentNum]?.name) || opponentFallback || "Opponent";
+  return { myName, opponentName };
+}
+
 function practiceGameRow(profile, session) {
   return {
     created_by: profile.id,
@@ -972,6 +993,7 @@ function ConfigStep({ profile, session, setSession, onNext, onBack, onCancel }) 
 
 // ─── Skills & Drills play ─────────────────────────────────────────────────
 function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
+  const { myName } = usePracticeShotPlayerNames(profile);
   const [recordStatus, setRecordStatus] = useState("checking");
   const [recordError, setRecordError] = useState("");
   const [recordAttempt, setRecordAttempt] = useState(0);
@@ -1006,7 +1028,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
         {recordStatus === "error" && <div className="card"><div className="error-msg">{recordError}</div><button className="btn-secondary" style={{marginTop:10}} onClick={() => { setRecordStatus("checking"); setRecordAttempt(n => n + 1); }}>Retry</button></div>}
         {recordStatus === "ready" && <div className="card">
           <div className="card__title">Track a Rack</div>
-          <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile?.player_num ?? null, name: profile?.username || "You" }} opponentNum={null} gameType={session.gameType} />
+          <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile?.player_num ?? null, name: myName }} opponentNum={null} gameType={session.gameType} />
           <button className="btn-primary" style={{marginTop:12}} onClick={finish}>Finish Practice</button>
           <button className="btn-secondary" style={{marginTop:8,color:"#F87171",borderColor:"#7F3030"}} onClick={onDiscard} disabled={recordStatus !== "ready"}>Discard Practice</button>
         </div>}
@@ -1087,9 +1109,11 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
 
   const isEightBall = session.gameType === "8ball";
-  const myPlayer = profile?.id ? { num: profile.player_num ?? null, name: profile.username || "You" } : null;
-  const opponentPlayer = session.opponentType === "player" && session.opponentPlayerNum
-    ? { num: session.opponentPlayerNum, name: session.opponentName }
+  const trackedOpponentNum = session.opponentType === "player" ? session.opponentPlayerNum : null;
+  const { myName, opponentName } = usePracticeShotPlayerNames(profile, trackedOpponentNum, session.opponentName);
+  const myPlayer = profile?.id ? { num: profile.player_num ?? null, name: myName } : null;
+  const opponentPlayer = trackedOpponentNum
+    ? { num: trackedOpponentNum, name: opponentName }
     : null;
 
   const gameWinTarget = session.scoringMethod === "best_of_games" ? Math.floor(session.x / 2) + 1 : session.x;
