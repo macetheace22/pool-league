@@ -1186,6 +1186,10 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
       }
     };
     const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);
+    // Read once immediately as well as subscribing: if the other participant
+    // completed the match before this screen mounted, the realtime event has
+    // already happened and this device would otherwise keep offering Finish.
+    void refreshFromDatabase();
     return () => {
       cancelled = true;
       unsubscribe();
@@ -1378,7 +1382,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
           <div className="card" style={{textAlign:"center",borderColor:"#1F6B4A",background:"#0F2D1F"}}>
             <Trophy size={22} color="#5FCF9E" style={{margin:"0 auto 8px"}}/>
             <div className="card__title" style={{color:"#5FCF9E"}}>{winner === "me" ? "You win!" : `${session.opponentName} wins!`}</div>
-            <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Save Game</button>
+            <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
             {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8}} onClick={undoLastGame} disabled={savingResult}>Undo Last Game</button>}
           </div>
         )}
