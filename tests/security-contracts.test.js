@@ -531,7 +531,7 @@ describe("league player identity claim onboarding", () => {
     expect(auth).not.toContain("you'll have read-only access until");
     expect(auth).toContain("don't create a second player entry");
     expect(auth).toContain("You can connect it later in Profile → Identity &amp; Connections.");
-    expect(auth).toContain("your team captain or a league manager gives you a player-specific code");
+    expect(auth).toContain("If you already play, get the code from your team captain.");
     expect(admin).toContain("This is your league-wide player identity");
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).toContain("Identity &amp; Connections");
