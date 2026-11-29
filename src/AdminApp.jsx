@@ -4383,8 +4383,10 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
-          Manage requests to connect practice histories with another account. Both players must confirm the identity link.
+          Your account is your permanent identity. Connect your Practice history and, if you play in the IBA league, your official league player identity here. These connections are independent—an IBA player number is not required to use Practice.
         </div>
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice identity</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>{actionablePracticeLinkRequests.some(request => request.link_type === "claim" && request.direction === "outgoing") ? "Practice identity claim awaiting approval" : "Connect a manual Practice opponent entry to this account using its claim code."}</div>
         <div className="field">
           <Label>Claim a Practice Identity</Label>
           <div style={{display:"flex",gap:8}}>
@@ -4431,6 +4433,29 @@ function AccountSettings({ profile, onProfileRefresh }) {
         ) : (
           <div className="dash-empty" style={{marginTop:8}}>No pending Practice identity requests.</div>
         )}
+        <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>IBA league identity</div>
+        {profile.player_num ? (
+          <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
+            <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · Official IBA player number <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity, including when you play on multiple teams.
+            {profile.role !== "manager" && " If it is incorrect, ask your captain to verify the roster entry; a league manager can resolve an incorrect existing account link."}
+          </div>
+        ) : (
+          <>
+            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:7}}>
+              <span style={{color:"#D6A85C",fontWeight:700}}>Not connected</span> · Already on an IBA roster? Ask your team captain for a player-specific invite code. Connecting it links your existing player number, roster membership, and league history; it does not create a new player record. Practice-only users can leave this blank.
+            </div>
+            <div className="field"><input className="input input--code" value={claimCode} onChange={e=>setClaimCode(e.target.value)} placeholder="Player invite code" autoCapitalize="characters"/></div>
+            <button className="btn-secondary" onClick={redeemCode} disabled={!claimCode.trim()||claiming}>{claiming?"Checking…":"Connect IBA Player"}</button>
+          </>
+        )}
+        {profile.role === "manager" && (
+          <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
+            <div style={{fontSize:10.5,color:"#6A6A6A",marginBottom:6}}>Manager-only correction for your own player-number link.</div>
+            <div className="field"><input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number"/></div>
+            <button className="btn-secondary" onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+          </div>
+        )}
       </div>
       <div className="card">
         <div className="card__title">Username</div>
@@ -4441,22 +4466,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
         <div className="card__title">Phone Number</div>
         <div className="field"><input className="input" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="(555) 555-5555"/></div>
         <button className="btn-secondary" onClick={savePhone} disabled={phone.trim()===(profile.phone_number ?? "")}>Save Phone Number</button>
-      </div>
-      <div className="card">
-        <div className="card__title">Player Number</div>
-        {profile.role === "manager" ? (
-          <>
-            <div style={{fontSize:10.5,color:"#6A6A6A",marginBottom:6}}>Manager-only correction for your own player-number link.</div>
-            <div className="field"><input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number"/></div>
-            <button className="btn-secondary" onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
-          </>
-        ) : (
-          <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-            {profile.player_num
-              ? <>Your linked league player number is <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity, including when you play on multiple teams. If it is incorrect, ask your captain to verify the roster entry; a league manager can resolve an incorrect existing account link.</>
-              : "Already on an IBA roster? Ask your team captain for a player-specific invite code. Redeem it here to connect your account to your existing player number, roster membership, and league history. You can redeem it after creating your account—no need to register again."}
-          </div>
-        )}
       </div>
       <div className="card">
         <div className="card__title">My Teams</div>
@@ -4529,14 +4538,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
           </div>
         </div>
         <button className="btn-secondary" onClick={savePassword} disabled={!newPassword||!newPassword2}>Update Password</button>
-      </div>
-      <div className="card">
-        <div className="card__title">Redeem Player Invite Code</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-          If you already play in the league, enter the player-specific code from your team captain. It connects this account to your existing IBA player identity and roster membership. This works for existing accounts too; it does not create a new player record.
-        </div>
-        <div className="field"><input className="input input--code" value={claimCode} onChange={e=>setClaimCode(e.target.value)} placeholder="XXXXXX" autoCapitalize="characters"/></div>
-        <button className="btn-secondary" onClick={redeemCode} disabled={!claimCode.trim()||claiming}>{claiming?"Checking…":"Redeem Code"}</button>
       </div>
       {error   && <ErrorMsg>{error}</ErrorMsg>}
       {success && <div className="success-msg"><Check size={12}/> {success}</div>}
