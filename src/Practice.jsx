@@ -472,7 +472,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         <div style={{flex:1}}>
                           <div className="list-row__name">{o.name}</div>
                           <div className="list-row__sub">
-                            {o.wins}W – {o.losses}L{Number(o.netWinnings ?? 0) !== 0 ? <> · <span style={{color:o.netWinnings > 0 ? "#5FCF9E" : "#F87171",fontWeight:700}}>{o.netWinnings > 0 ? "+" : "−"}${Math.abs(o.netWinnings).toFixed(2)}</span></> : ""}
+                            {o.wins}W – {o.losses}L · <span style={{color:Number(o.netWinnings ?? 0) > 0 ? "#5FCF9E" : Number(o.netWinnings ?? 0) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{opponentNetLabel(o.key)}</span>
                 
                           </div>
                         </div>
@@ -527,7 +527,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       {gameTypeLabel(g.game_type)}
                       {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
                       {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
-                        {g.practice_type !== "skills_drills" && Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0) !== 0 ? <> · <span style={{color:(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "#5FCF9E" : "#F87171",fontWeight:700}}>{(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</span></> : ""}
+                        {g.practice_type !== "skills_drills" ? <> · <span style={{color:(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "#5FCF9E" : (Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "+$" : (Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) < 0 ? "−$" : "$"}{Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</span></> : ""}
                       {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
                     </span>
                   </span>
