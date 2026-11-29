@@ -461,7 +461,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             <Plus size={16} /><span>New Practice Session</span>
             <ChevronRight size={14} style={{marginLeft:"auto"}} color="#6A6A6A" />
           </button>
-          <button type="button" onClick={() => { setShowAllSessions(true); sessionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="office-list-item" aria-controls="practice-sessions">
+          <button type="button" onClick={() => { setFilterOpponent(null); setSelectedGameId(null); setShowAllSessions(true); }} className="office-list-item" aria-controls="practice-sessions">
             <Trophy size={16} /><span>My Practice Sessions</span>
             <ChevronRight size={14} style={{marginLeft:"auto"}} color="#6A6A6A" />
           </button>
@@ -565,6 +565,53 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
         </div>
       </div>
+      {showAllSessions && (
+        <div role="dialog" aria-modal="true" aria-label="My Practice Sessions"
+          style={{position:"fixed",inset:0,zIndex:2000,background:"#0B0B0B",overflowY:"auto",paddingBottom:"calc(24px + env(safe-area-inset-bottom))"}}>
+          <div style={{position:"sticky",top:0,zIndex:2,background:"#101010",borderBottom:"1px solid #292929",padding:"max(14px, env(safe-area-inset-top)) 16px 12px",display:"flex",alignItems:"center",gap:12}}>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontSize:17,fontWeight:800,color:"#F5F5F5"}}>My Practice Sessions</div>
+              <div style={{fontSize:11,color:"#929292",marginTop:3}}>{history === undefined ? "Loading your history…" : `${history.length} saved ${history.length === 1 ? "session" : "sessions"}`}</div>
+            </div>
+            <button type="button" className="btn-icon" aria-label="Close practice session history" onClick={() => { setShowAllSessions(false); setSelectedGameId(null); }} style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center"}}><X size={19}/></button>
+          </div>
+          <div style={{maxWidth:760,margin:"0 auto",padding:"14px 16px"}}>
+            <div style={{fontSize:11,color:"#929292",marginBottom:12}}>Select a session to view its saved game results and Track a Rack history.</div>
+            {history === undefined && <Loader />}
+            {history && history.length === 0 && <div className="card" style={{textAlign:"center",padding:"28px 18px"}}>
+              <div style={{fontSize:14,fontWeight:700,marginBottom:6}}>No practice sessions yet</div>
+              <div style={{fontSize:11,color:"#929292",lineHeight:1.5}}>Completed practice sessions will appear here. Start a new practice session whenever you're ready.</div>
+            </div>}
+            {history && history.map(g => (
+              <div key={g.id} style={{borderBottom:"1px solid #242424"}}>
+                <div style={{display:"flex",alignItems:"stretch",gap:6}}>
+                  <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === g.id}
+                    onClick={() => setSelectedGameId(current => current === g.id ? null : g.id)} style={{flex:1,minWidth:0}}>
+                    <span style={{flex:1,minWidth:0,textAlign:"left"}}>
+                      <span className="match-row__opponent" style={{display:"block"}}>
+                        {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
+                        {g.practice_type !== "skills_drills" && <span style={{color:g.winner === "me" ? "#5FCF9E" : g.winner === "opponent" ? "#F87171" : "#A3A3A3",fontWeight:700,marginLeft:6}}>
+                          {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
+                        </span>}
+                      </span>
+                      <span className="match-row__meta" style={{display:"block"}}>
+                        {gameTypeLabel(g.game_type)}{g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
+                        {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
+                        {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
+                      </span>
+                    </span>
+                    <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
+                  </button>
+                  {g.viewer_perspective === "creator" && g.winner == null && <button type="button" aria-label="Delete incomplete practice match" title="Delete incomplete practice match" className="btn-icon"
+                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); onDeleteIncomplete(g); }}
+                    style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}><Trash2 size={15}/></button>}
+                </div>
+                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }
