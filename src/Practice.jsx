@@ -771,7 +771,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
       // opponent was later linked to a league account). Prefer the league
       // identity's aggregate so the same practice history is never counted twice.
       net: person.leaguePlayer
-        ? practiceOpponentNet(history, { type: "player", num: person.leaguePlayer.num })
+        ? practiceOpponentNet(history, { type: "player", num: person.leaguePlayer.num, id: person.practiceOpponent?.id })
         : practiceOpponentNet(history, person.practiceOpponent),
     }))
     .sort(comparePeople);
