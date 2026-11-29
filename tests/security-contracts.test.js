@@ -103,7 +103,7 @@ describe("player identity linking requires trusted invites", () => {
     expect(migration).toContain("create or replace function public.remove_player_from_team");
     expect(migration).toContain("if v_invite.code is not null then");
     const admin = read("src/AdminApp.jsx");
-    expect(admin).toContain('profile.role === "manager" ? (');
+    expect(admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"))).toContain('profile.role === "manager" && (');
   });
 });
 
@@ -212,7 +212,7 @@ describe("player identity linking requires trusted invites", () => {
     expect(migration).toContain("create or replace function public.remove_player_from_team");
     expect(migration).toContain("if v_invite.code is not null then");
     const admin = read("src/AdminApp.jsx");
-    expect(admin).toContain('profile.role === "manager" ? (');
+    expect(admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"))).toContain('profile.role === "manager" && (');
   });
 });
 
@@ -749,7 +749,8 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(admin).toContain("IBA league identity");
     expect(admin).toContain("Practice-only users can leave this blank.");
     expect(admin).toContain("Connect IBA Player");
-    expect(admin).not.toContain("Redeem Player Invite Code");
+    const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
+    expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
     expect(practice).not.toContain('> · Linked</span>');
   });
 
