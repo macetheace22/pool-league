@@ -934,7 +934,15 @@ describe("unfinished Practice session recovery query", () => {
 });
 
 
-describe("Section 108 shared Practice sessions", () => {
+
+
+  it("refreshes unfinished practice sessions while the Practice landing page remains open", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("refreshSharedSessions");
+    expect(practice).toContain("setInterval(refreshSharedSessions, 10000)");
+    expect(practice).toContain('window.addEventListener("focus", refreshSharedSessions)');
+    expect(practice).toContain('document.addEventListener("visibilitychange", refreshSharedSessions)');
+  });describe("Section 108 shared Practice sessions", () => {
   it("shares only newly created opponent sessions with a confirmed linked account", () => {
     const sql = read("supabase-schema-section-108-shared-practice-sessions.sql");
     expect(sql).toContain("add column if not exists shared_with_profile_id");
