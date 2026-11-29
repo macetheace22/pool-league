@@ -677,7 +677,7 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card__title">Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {GAME_TYPES.map(g => (
-              <button key={g.key} className={`seg-btn practice-choice-btn ${session.gameType===g.key?"seg-btn--active":""}`}>
+              <button key={g.key} className={`seg-btn practice-choice-btn ${session.gameType===g.key?"seg-btn--active":""}`}
                 onClick={() => { setSession(s => ({ ...s, gameType: g.key })); onNext(); }}>
                 <div className="practice-choice-btn__label">{g.label}</div>
                 <div className="practice-choice-btn__desc">{g.desc}</div>
@@ -743,7 +743,7 @@ function ScoringMethodStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card__title">Scoring Method</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {SCORING_METHODS.map(method => (
-              <button key={method.key} className={`seg-btn practice-choice-btn ${session.scoringMethod===method.key?"seg-btn--active":""}`}>
+              <button key={method.key} className={`seg-btn practice-choice-btn ${session.scoringMethod===method.key?"seg-btn--active":""}`}
                 onClick={() => {
                   const format = method.key === "race_to_points" ? "match"
                     : method.key === "best_of_games" ? "bestof"
