@@ -923,6 +923,10 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
         next.myRating = my;
         next.opponentRating = opp;
       }
+      if (betMode === "double_or_nothing" && history === undefined) {
+        setErr("Your completed match history is still loading. Please try again in a moment.");
+        return;
+      }
       const wager = Number(betAmount);
       if (!Number.isFinite(wager) || wager <= 0) { setErr("Enter a wager amount greater than $0."); return; }
       next.betAmount = wager;
