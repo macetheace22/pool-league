@@ -1423,3 +1423,20 @@ describe("shared and historical completed Practice wager editing", () => {
     expect(sql.toLowerCase()).toContain("revoke all on function public.update_completed_practice_wagers(uuid,text,numeric) from public,anon");
   });
 });
+
+
+describe("unused Practice opponent removal", () => {
+  it("exposes a caller-scoped removal RPC and only offers removal for history-free manual identities", () => {
+    const practice = read("src/Practice.jsx");
+    const db = read("src/db.js");
+    const sql = read("supabase-schema-section-119-remove-unused-practice-opponents.sql");
+    expect(db).toContain('supabase.rpc("remove_my_practice_opponent"');
+    expect(practice).toContain("!history.some(game => String(game?.opponent_id ?? \"\") === String(person.practiceOpponent.id))");
+    expect(practice).toContain("removeOpponent(person.practiceOpponent)");
+    expect(sql).toContain("created_by = (select auth.uid())");
+    expect(sql).toContain("linked_profile_id is null");
+    expect(sql).toContain("where opponent_id = p_opponent_id");
+    expect(sql).toContain("HAS_HISTORY");
+    expect(sql.toLowerCase()).toContain("revoke all on function public.remove_my_practice_opponent(uuid) from public, anon, authenticated");
+  });
+});
