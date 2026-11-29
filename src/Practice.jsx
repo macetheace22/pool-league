@@ -107,7 +107,33 @@ export default function Practice() {
     setOpponents(undefined);
     db.listMyPracticeOpponents(profile.id).then(setOpponents).catch(() => setOpponents([]));
   };
-  useEffect(() => { refreshHistory(); refreshUnfinishedGames(); refreshOpponents(); }, [profile?.id]);
+  useEffect(() => {
+    refreshHistory();
+    refreshUnfinishedGames();
+    refreshOpponents();
+  }, [profile?.id]);
+
+  // A practice session can be shared to this profile while the Practice page
+  // is already open on another device. Refresh the unfinished-session list
+  // when the page becomes active again and periodically while it remains open.
+  useEffect(() => {
+    if (!profile?.id || phase !== "landing") return undefined;
+
+    const refreshSharedSessions = () => {
+      if (document.visibilityState === "visible") {
+        refreshUnfinishedGames();
+      }
+    };
+    const intervalId = window.setInterval(refreshSharedSessions, 10000);
+    window.addEventListener("focus", refreshSharedSessions);
+    document.addEventListener("visibilitychange", refreshSharedSessions);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshSharedSessions);
+      document.removeEventListener("visibilitychange", refreshSharedSessions);
+    };
+  }, [profile?.id, phase]);
 
   const resumeUnfinishedGame = (game) => {
     const practiceType = game.practice_type ?? "opponent";
