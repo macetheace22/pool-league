@@ -43,6 +43,18 @@ begin
       and opponent.linked_profile_id <> new.created_by;
   end if;
 
+  -- A roster player selected directly in Practice setup does not have a
+  -- practice_opponents row. If that player has a linked account, use the
+  -- canonical player number to establish the same shared session access.
+  if v_opponent_profile_id is null and new.opponent_player_num is not null then
+    select profile.id, profile.player_num
+      into v_opponent_profile_id, v_opponent_player_num
+    from public.profiles profile
+    where profile.player_num = new.opponent_player_num
+      and profile.id <> new.created_by
+    limit 1;
+  end if;
+
   if v_opponent_profile_id is not null then
     new.shared_with_profile_id := v_opponent_profile_id;
     if new.opponent_player_num is null then
