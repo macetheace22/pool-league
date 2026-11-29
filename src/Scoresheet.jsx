@@ -662,7 +662,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
           <div><strong>{game.opponent_name || "Practice"}</strong><b>{game.opponent_score ?? 0}</b></div>
         </div>
         <div className="practice-scoresheet__meta">
-          {practiceGameTypeLabel(game.game_type)} · {game.practice_type === "skills_drills" ? "Skills & Drills" : practiceScoringMethodLabel(game.scoring_method)}{game.bet_mode ? " · " + (game.bet_mode === "double_or_nothing" ? "Double or Nothing" : "Single Wager") + " $" + Number(game.bet_amount ?? 0).toFixed(2) : ""}
+          {practiceGameTypeLabel(game.game_type)} · {game.practice_type === "skills_drills" ? "Skills & Drills" : practiceScoringMethodLabel(game.scoring_method)}{game.bet_mode ? " · " + (game.bet_mode === "double_or_nothing" ? "Double or Nothing" : "Single Wager") + " $" + Math.max(Number(game.bet_amount ?? 0), Number(game.my_winnings ?? 0), Number(game.opponent_winnings ?? 0)).toFixed(2) : ""}
           {game.table_size_feet ? ` · ${game.table_size_feet}-ft table` : ""}
         </div>
       </div>
