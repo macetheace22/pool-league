@@ -1249,7 +1249,7 @@ describe("shared practice identity and completion flow", () => {
   it("lets an unfinished opponent match end without a winner or remain resumable", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain('aria-label="End practice match"');
-    expect(practice).toContain(">End Match As Is</button>");
+    expect(practice).toContain('"End Match As Is"</button>');
     expect(practice).toContain(">Resume Later</button>");
     expect(practice).toContain("winner: null, gameLog");
     expect(practice).toContain("await db.finishPracticeGame(session.gameId)");
