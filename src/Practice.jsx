@@ -101,7 +101,7 @@ export default function Practice() {
     if (!profile) { setUnfinishedGames([]); return; }
     // Keep the existing list on screen during background polling. Only the
     // initial/manual load should switch to the loading state.
-    if (!silent) setUnfinishedGames(current => current === undefined ? undefined : current);
+    if (!silent) setUnfinishedGames(undefined);
     db.listMyUnfinishedPracticeGames(profile.id)
       .then(setUnfinishedGames)
       .catch(() => {
