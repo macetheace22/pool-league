@@ -1254,7 +1254,6 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
     <>
       <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} onBack={onReturnToPracticeHome} />
       <div className="tab-content">
-        <button type="button" className="btn-secondary" style={{width:"100%",marginBottom:10}} onClick={onReturnToPracticeHome}>← Back to Practice</button>
         <div style={{fontSize:12,color:"#9FC4B4",marginBottom:10}}>Your match stays active and saved as you go. Return to Practice to view your sessions and other Practice features; resume this match whenever you're ready.</div>
         {recordStatus === "checking" && <div className="card"><Loader /><div className="card__title">Preparing your practice game…</div></div>}
         {recordStatus === "error" && (
@@ -1355,6 +1354,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
         )}
 
         <button className="btn-secondary" onClick={onBack}>← Back to Setup</button>
+        <button className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome}>← Back to Practice</button>
         <button className="btn-secondary" style={{marginTop:8,color:"#F87171",borderColor:"#7F3030"}} onClick={onDiscard} disabled={savingResult || recordStatus !== "ready"}>Discard Practice</button>
       </div>
     </>
