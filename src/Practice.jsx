@@ -74,6 +74,13 @@ export default function Practice() {
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
   const [phase, setPhase] = useState(restoredPractice?.phase ?? "landing"); // landing | type | opponent | gametype | scoring | config | play | skillsplay | done
   const [session, setSessionState] = useState(restoredPractice?.session ?? null);
+  const scrollScoreInputIntoView = (event) => {
+    const input = event.currentTarget;
+    window.setTimeout(() => {
+      input.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 250);
+  };
+
   const setSession = (next) => setSessionState((current) =>
     typeof next === "function" ? next(current) : next
   );
@@ -1127,10 +1134,10 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
             <div className="card__title">Record This Game's Score</div>
             <div className="practice-score-entry">
               <div className="field practice-score-entry__field"><div className="form-label">You</div>
-                <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" value={myPts} onChange={e=>setSession(s=>({...s,myPts:e.target.value}))} placeholder="Enter score" /></div>
+                <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" value={myPts} onChange={e=>setSession(s=>({...s,myPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
               <div className="practice-score-entry__separator">–</div>
               <div className="field practice-score-entry__field"><div className="form-label">{session.opponentName}</div>
-                <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" value={oppPts} onChange={e=>setSession(s=>({...s,oppPts:e.target.value}))} placeholder="Enter score" /></div>
+                <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" value={oppPts} onChange={e=>setSession(s=>({...s,oppPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
             </div>
             {err && <div className="error-msg" style={{marginTop:8}}>{err}</div>}
             <button className="btn-primary" style={{marginTop:10}} onClick={recordGame} disabled={savingResult || recordStatus !== "ready"}>{savingResult ? "Saving…" : "Submit Game Score"}</button>
@@ -1195,7 +1202,7 @@ function DoneStep({ profile, session, onSaved }) {
 }
 
 export const practiceCss = `
-.practice-choice-btn{width:100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:3px;}\n.practice-choice-btn__label{font-size:13px;font-weight:700;line-height:1.25;color:#E0E0E0;}\n.practice-choice-btn__desc{font-size:10.5px;color:#9A9A9A;font-weight:500;line-height:1.35;overflow-wrap:anywhere;}\n.practice-identity-profile-link{font-size:11px;color:#8A8A8A;margin:0 0 14px;padding:9px 11px;border:1px solid #292929;border-radius:8px;background:#171717;}.practice-identity-profile-link a{color:#9FC4B4;text-decoration:underline;text-underline-offset:2px;}
+.practice-choice-btn{width:100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:3px;padding:14px 18px;box-sizing:border-box;}\n.practice-choice-btn__label{font-size:13px;font-weight:700;line-height:1.25;color:#E0E0E0;}\n.practice-choice-btn__desc{font-size:10.5px;color:#9A9A9A;font-weight:500;line-height:1.35;overflow-wrap:anywhere;}\n.practice-identity-profile-link{font-size:11px;color:#8A8A8A;margin:0 0 14px;padding:9px 11px;border:1px solid #292929;border-radius:8px;background:#171717;}.practice-identity-profile-link a{color:#9FC4B4;text-decoration:underline;text-underline-offset:2px;}
 .practice-score-entry{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin-top:6px;}
 .practice-score-entry__field{min-width:0;}
 .practice-score-entry__input{min-height:44px;font-size:16px;}
