@@ -29,6 +29,10 @@ const SCORING_METHODS = [
 ];
 
 function scoringMethodLabel(key) { return SCORING_METHODS.find(f => f.key === key)?.label ?? key; }
+function formatNetWinnings(value) {
+  const net = Number(value ?? 0);
+  return net > 0 ? `+${net.toFixed(2)}` : net < 0 ? `−${Math.abs(net).toFixed(2)}` : "$0.00";
+}
 
 function gameTypeLabel(key) { return GAME_TYPES.find(g => g.key === key)?.label ?? key; }
 
@@ -472,7 +476,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         <div style={{flex:1}}>
                           <div className="list-row__name">{o.name}</div>
                           <div className="list-row__sub">
-                            {o.wins}W – {o.losses}L · <span style={{color:Number(o.netWinnings ?? 0) > 0 ? "#5FCF9E" : Number(o.netWinnings ?? 0) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{opponentNetLabel(o.key)}</span>
+                            {o.wins}W – {o.losses}L · <span style={{color:Number(o.netWinnings ?? 0) > 0 ? "#5FCF9E" : Number(o.netWinnings ?? 0) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{formatNetWinnings(o.netWinnings)}</span>
                 
                           </div>
                         </div>
@@ -714,10 +718,6 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
     const net = Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0);
     opponentNetByKey.set(key, (opponentNetByKey.get(key) ?? 0) + net);
   });
-  const opponentNetLabel = (key) => {
-    const net = Number(opponentNetByKey.get(key) ?? 0);
-    return net > 0 ? `+${net.toFixed(2)}` : net < 0 ? `−${Math.abs(net).toFixed(2)}` : "$0.00";
-  };
 
   useEffect(() => { if (profile) db.listMyPracticeOpponents(profile.id).then(setMyOpponents); }, [profile?.id]);
   useEffect(() => {
@@ -789,7 +789,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
                 <div className="list-row__body">
                   <div style={{flex:1}}>
                     <div className="list-row__name">{p.name}</div>
-                    <div className="list-row__sub">{p.rating != null ? `Rating: ${p.rating}` : "No current rating"} · Net {opponentNetLabel(`player:${p.num}`)}</div>
+                    <div className="list-row__sub">{p.rating != null ? `Rating: ${p.rating}` : "No current rating"} · Net {formatNetWinnings(opponentNetByKey.get(`player:${p.num}`))}</div>
                   </div>
                   <ChevronRight size={14} color="#6A6A6A" />
                 </div>
@@ -815,7 +815,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
                 <div key={o.key} style={{display:"flex",alignItems:"center",gap:5}}>
                   <button className="chip" onClick={() => pickPreviousOpponent(o)}>
                     <span>{o.name}</span>
-                    <span style={{marginLeft:4,color:opponentNetByKey.has(o.key) && Number(opponentNetByKey.get(o.key)) !== 0 ? (Number(opponentNetByKey.get(o.key)) > 0 ? "#5FCF9E" : "#F87171") : "#8A8A8A",fontWeight:700}}>{opponentNetLabel(o.key)}</span>
+                    <span style={{marginLeft:4,color:opponentNetByKey.has(o.key) && Number(opponentNetByKey.get(o.key)) !== 0 ? (Number(opponentNetByKey.get(o.key)) > 0 ? "#5FCF9E" : "#F87171") : "#8A8A8A",fontWeight:700}}>{formatNetWinnings(opponentNetByKey.get(o.key))}</span>
                   </button>
                   {o.type === "manual" && !o.linked_profile_id && (
                     <button className="btn-icon" aria-label={`Edit ${o.name}`} onClick={() => beginEditOpponent(o)}><Pencil size={12}/></button>
