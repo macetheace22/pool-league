@@ -1031,6 +1031,25 @@ describe("Section 108 shared Practice sessions", () => {
 
 });
 
+
+describe("Section 112 live Practice session sharing", () => {
+  it("backfills unfinished live sessions when a claimed guest identity is accepted", () => {
+    const sql = read("supabase-schema-section-112-share-live-practice-after-claim.sql");
+    expect(sql).toContain("update public.practice_games");
+    expect(sql).toContain("shared_with_profile_id = v_request.link_profile_id");
+    expect(sql).toContain("opponent_id = v_opponent_id");
+    expect(sql).toContain("completed_at is null");
+    expect(sql).toContain("winner is null");
+  });
+
+  it("allows only the confirmed opponent identity to receive the live session", () => {
+    const sql = read("supabase-schema-section-112-share-live-practice-after-claim.sql");
+    expect(sql).toContain("v_linked_profile is distinct from new.shared_with_profile_id");
+    expect(sql).toContain("Only unfinished opponent sessions can become shared");
+    expect(sql).toContain("grant execute on function public.respond_practice_opponent_link(uuid, boolean) to authenticated");
+  });
+});
+
 describe("Section 111 manager impersonation OTP hook", () => {
   it("accepts Supabase OTP verification only when a matching one-time pending impersonation exists", () => {
     const sql = read("supabase-schema-section-111-manager-impersonation-otp-hook.sql");
