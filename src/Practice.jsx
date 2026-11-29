@@ -569,24 +569,24 @@ function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
   };
 
   return (
-    <div className="card" style={{marginTop:6,marginBottom:6}}>
-      <div className="form-label" style={{marginBottom:6}}>Request an identity link</div>
-      <div style={{fontSize:11,color:"#999",marginBottom:8}}>Search by username or full name. Check the full name before sending; they must confirm before your practice history is linked.</div>
-      <input className="input" value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);}} placeholder="Search by username…" autoFocus />
+    <div className="practice-link-panel">
+      <div className="form-label practice-link-panel__title">Request an identity link</div>
+      <div className="practice-link-panel__help">Search by username or full name. Check the full name before sending; they must confirm before your practice history is linked.</div>
+      <input className="input practice-link-panel__input" value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);}} placeholder="Search by username…" autoFocus />
       {results.length > 0 && (
-        <div className="list" style={{marginTop:8}}>
+        <div className="list practice-link-panel__results">
           {results.map(p => (
-            <button type="button" key={p.id} className="list-row" style={{width:"100%",textAlign:"left",background:selected?.id===p.id?"#202A25":undefined}} onClick={() => {setSelected(p);setMessage("");}}>
+            <button type="button" key={p.id} className="list-row practice-link-panel__result" style={{background:selected?.id===p.id?"#202A25":undefined}} onClick={() => {setSelected(p);setMessage("");}}>
               <div className="list-row__body"><div className="list-row__name">{p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ")}</div><div className="list-row__sub">@{p.username}</div></div>
-              {selected?.id===p.id && <Check size={15}/>}
+              {selected?.id===p.id && <Check size={15} aria-hidden="true"/>}
             </button>
           ))}
         </div>
       )}
-      {message && <div className="error-msg" style={{marginTop:8}}>{message}</div>}
-      <div style={{display:"flex",gap:8,marginTop:8}}>
-        <button className="btn-primary" onClick={sendRequest} disabled={!selected||sending}>{sending?"Sending…":"Send Request"}</button>
-        <button className="btn-secondary" onClick={onCancel} disabled={sending}>Cancel</button>
+      {message && <div className="error-msg practice-link-panel__message">{message}</div>}
+      <div className="practice-link-panel__actions">
+        <button type="button" className="btn-primary" onClick={sendRequest} disabled={!selected||sending}>{sending?"Sending…":"Send Request"}</button>
+        <button type="button" className="btn-secondary" onClick={onCancel} disabled={sending}>Cancel</button>
       </div>
     </div>
   );
@@ -1338,6 +1338,18 @@ function DoneStep({ profile, session, onSaved }) {
 
 export const practiceCss = `
 .practice-choice-btn{width:100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:3px;padding:14px 18px;box-sizing:border-box;}\n.practice-choice-btn__label{font-size:13px;font-weight:700;line-height:1.25;color:#E0E0E0;}\n.practice-choice-btn__desc{font-size:10.5px;color:#9A9A9A;font-weight:500;line-height:1.35;overflow-wrap:anywhere;}\n.practice-identity-profile-link{font-size:11px;color:#8A8A8A;margin:0 0 14px;padding:9px 11px;border:1px solid #292929;border-radius:8px;background:#171717;}.practice-identity-profile-link a{color:#9FC4B4;text-decoration:underline;text-underline-offset:2px;}
+.practice-link-panel{width:100%;min-width:0;box-sizing:border-box;margin:8px 0 6px;padding:12px;border:1px solid #343B37;border-radius:10px;background:#151A17;display:flex;flex-direction:column;gap:8px;overflow:hidden;}
+.practice-link-panel__title{margin:0;line-height:1.35;}
+.practice-link-panel__help{font-size:11px;line-height:1.5;color:#A7B1AB;overflow-wrap:anywhere;}
+.practice-link-panel__input{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;}
+.practice-link-panel__results{width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin:0;overflow:hidden;border:1px solid #343B37;border-radius:8px;}
+.practice-link-panel__result{display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box;align-items:center;gap:8px;padding:10px 12px;text-align:left;white-space:normal;}
+.practice-link-panel__result .list-row__body{flex:1;min-width:0;overflow:hidden;}
+.practice-link-panel__result .list-row__name,.practice-link-panel__result .list-row__sub{overflow-wrap:anywhere;word-break:break-word;}
+.practice-link-panel__message{margin:0;line-height:1.45;overflow-wrap:anywhere;}
+.practice-link-panel__actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;min-width:0;margin-top:2px;}
+.practice-link-panel__actions button{width:100%;min-width:0;box-sizing:border-box;padding:10px 8px;white-space:normal;line-height:1.25;}
+@media(max-width:360px){.practice-link-panel{padding:10px;}.practice-link-panel__actions{gap:6px;}.practice-link-panel__actions button{font-size:11px;padding:9px 5px;}}
 .practice-score-entry{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin-top:6px;}
 .practice-score-entry__field{min-width:0;}
 .practice-score-entry__input{min-height:44px;font-size:16px;}
