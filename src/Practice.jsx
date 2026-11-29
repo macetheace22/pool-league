@@ -445,9 +445,9 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                           </div>
                         </div>
                         {isManual && !linked && !linkedAccountNames.has(normalizeOpponentName(o.name)) && (
-                          <div style={{display:"flex",gap:5}}>
-                            <button className="btn-icon" onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
-                            <button className="btn-icon" onClick={async (e)=>{e.stopPropagation(); await generateClaimCode(o.opponentId);}} disabled={generatingClaimCodeFor===o.opponentId}>
+                          <div style={{display:"flex",flex:"0 0 156px",justifyContent:"flex-end",gap:6,minWidth:0}}>
+                            <button className="btn-icon" style={{boxSizing:"border-box",width:75,minWidth:75,minHeight:36,padding:"7px 6px",fontSize:12,lineHeight:1.15,whiteSpace:"normal",overflowWrap:"anywhere",textAlign:"center"}} onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
+                            <button className="btn-icon" style={{boxSizing:"border-box",width:75,minWidth:75,minHeight:36,padding:"7px 6px",fontSize:12,lineHeight:1.15,whiteSpace:"normal",overflowWrap:"anywhere",textAlign:"center"}} onClick={async (e)=>{e.stopPropagation(); await generateClaimCode(o.opponentId);}} disabled={generatingClaimCodeFor===o.opponentId}>
                               {generatingClaimCodeFor===o.opponentId?"…":"Claim Code"}
                             </button>
                           </div>
