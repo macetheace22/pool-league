@@ -728,9 +728,9 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
     return () => clearTimeout(t);
   }, [query]);
 
-  const normalizeName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+  const normalizeName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
   const nameParts = (name) => {
-    const parts = String(name ?? "").trim().split(/\\s+/).filter(Boolean);
+    const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
     return { first: parts[0] ?? "", last: parts.slice(1).join(" ") };
   };
   const matchesQuery = (name) => !query.trim() || normalizeName(name).includes(normalizeName(query));
@@ -918,13 +918,13 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
           </div>
 
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
-            <label className="form-label" style={{display:"flex",alignItems:"center",gap:6,margin:0}}>
+            <label className="form-label" style={{display:"flex",alignItems:"center",gap:6,margin:0,fontWeight:500,color:"#929292",fontSize:11,textTransform:"none"}}>
               Sort by
               <select
                 className="input"
                 value={sortField}
                 onChange={e => setSortField(e.target.value)}
-                style={{width:"auto",minWidth:130,padding:"7px 28px 7px 9px"}}
+                style={{width:"auto",minWidth:130,padding:"7px 28px 7px 9px",fontWeight:400}}
               >
                 <option value="first">First Name</option>
                 <option value="last">Last Name</option>
