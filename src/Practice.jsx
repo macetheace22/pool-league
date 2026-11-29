@@ -1006,7 +1006,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
         {recordStatus === "error" && <div className="card"><div className="error-msg">{recordError}</div><button className="btn-secondary" style={{marginTop:10}} onClick={() => { setRecordStatus("checking"); setRecordAttempt(n => n + 1); }}>Retry</button></div>}
         {recordStatus === "ready" && <div className="card">
           <div className="card__title">Track a Rack</div>
-          <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile?.player_num ?? null, name: profile?.username || "You" }} opponentNum={null} gameType={session.gameType} />
+          <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile?.player_num ?? null, profileId: profile?.id ?? null, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You" }} opponentNum={null} gameType={session.gameType} />
           <button className="btn-primary" style={{marginTop:12}} onClick={finish}>Finish Practice</button>
           <button className="btn-secondary" style={{marginTop:8,color:"#F87171",borderColor:"#7F3030"}} onClick={onDiscard} disabled={recordStatus !== "ready"}>Discard Practice</button>
         </div>}
@@ -1056,6 +1056,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
             myScore: viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0),
             opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
             viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+            practiceCreatorProfileId: existing.created_by,
             opponentType: !viewerIsSharedParticipant && existing.shared_with_profile_id && existing.opponent_player_num ? "player" : current.opponentType,
             opponentPlayerNum: current.viewerPerspective === "shared" ? current.opponentPlayerNum : (existing.opponent_player_num ?? current.opponentPlayerNum),
             gameLog: results.map(result => ({
@@ -1087,10 +1088,30 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
 
   const isEightBall = session.gameType === "8ball";
-  const myPlayer = profile?.id ? { num: profile.player_num ?? null, name: profile.username || "You" } : null;
-  const opponentPlayer = session.opponentType === "player" && session.opponentPlayerNum
-    ? { num: session.opponentPlayerNum, name: session.opponentName }
-    : null;
+  const myDisplayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You";
+  const myPlayer = profile?.id ? { num: profile.player_num ?? null, profileId: profile.id, name: myDisplayName } : null;
+  const [linkedOpponentIdentity, setLinkedOpponentIdentity] = useState(null);
+  const [creatorIdentity, setCreatorIdentity] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (session.opponentId) db.getPracticeOpponentIdentity(session.opponentId).then(value => { if (!cancelled) setLinkedOpponentIdentity(value); });
+    else setLinkedOpponentIdentity(null);
+    return () => { cancelled = true; };
+  }, [session.opponentId]);
+  useEffect(() => {
+    let cancelled = false;
+    if (session.viewerPerspective === "shared" && session.practiceCreatorProfileId) {
+      db.getPracticeProfileIdentity(session.practiceCreatorProfileId).then(value => { if (!cancelled) setCreatorIdentity(value); });
+    } else setCreatorIdentity(null);
+    return () => { cancelled = true; };
+  }, [session.viewerPerspective, session.practiceCreatorProfileId]);
+  const opponentPlayer = session.viewerPerspective === "shared"
+    ? (creatorIdentity ? { num: creatorIdentity.playerNum, profileId: creatorIdentity.profileId, name: creatorIdentity.name || "Opponent" } : null)
+    : session.opponentType === "player" && session.opponentPlayerNum
+      ? { num: session.opponentPlayerNum, name: session.opponentName }
+      : linkedOpponentIdentity?.profileId
+        ? { num: linkedOpponentIdentity.playerNum, profileId: linkedOpponentIdentity.profileId, name: linkedOpponentIdentity.name || session.opponentName }
+        : null;
 
   const gameWinTarget = session.scoringMethod === "best_of_games" ? Math.floor(session.x / 2) + 1 : session.x;
   const oppTarget = session.scoringMethod === "race_to_points" ? session.opponentRating : gameWinTarget;
@@ -1312,8 +1333,8 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
               <ShotTracker contextType="practice_game" contextId={session.gameId} player={opponentPlayer}
                 opponentNum={myPlayer?.num ?? null} gameType={session.gameType} />
             )}
-            {session.opponentType === "manual" && (
-              <div className="dash-empty" style={{marginTop:6}}>Your shots are tracked normally. Opponent shot tracking is available when you select a league player.</div>
+            {session.opponentType === "manual" && !opponentPlayer && (
+              <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
             )}
           </div>
         )}

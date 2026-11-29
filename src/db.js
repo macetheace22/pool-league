@@ -3022,6 +3022,31 @@ export async function getPlayerRating(playerNum) {
   return data?.rating ?? null;
 }
 
+// Resolve a Practice participant profile to their app and IBA identity.
+export async function getPracticeProfileIdentity(profileId) {
+  if (!profileId) return null;
+  const { data, error } = await supabase.from("profiles")
+    .select("id,player_num,first_name,last_name").eq("id", profileId).maybeSingle();
+  if (error || !data) return null;
+  return { profileId: data.id, playerNum: data.player_num ?? null, name: [data.first_name, data.last_name].filter(Boolean).join(" ") };
+}
+
+// Resolve a saved Practice opponent to their linked app identity, when one exists.
+export async function getPracticeOpponentIdentity(opponentId) {
+  if (!opponentId) return null;
+  const { data: opponent, error } = await supabase.from("practice_opponents")
+    .select("linked_profile_id,first_name,last_name,name").eq("id", opponentId).maybeSingle();
+  if (error || !opponent) return null;
+  if (!opponent.linked_profile_id) return { profileId: null, playerNum: null, name: [opponent.first_name, opponent.last_name].filter(Boolean).join(" ") || opponent.name || "" };
+  const { data: linked } = await supabase.from("profiles")
+    .select("id,player_num,first_name,last_name").eq("id", opponent.linked_profile_id).maybeSingle();
+  return {
+    profileId: linked?.id ?? opponent.linked_profile_id,
+    playerNum: linked?.player_num ?? null,
+    name: [linked?.first_name, linked?.last_name].filter(Boolean).join(" ") || [opponent.first_name, opponent.last_name].filter(Boolean).join(" ") || opponent.name || "",
+  };
+}
+
 // Previously-typed-in (no-login) opponents, most recently created first --
 // so a name doesn't have to be retyped every session.
 export async function listMyPracticeOpponents(profileId) {

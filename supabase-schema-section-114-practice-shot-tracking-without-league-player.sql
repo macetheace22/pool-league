@@ -22,7 +22,8 @@ comment on column public.shot_events.profile_id is
 
 create or replace function public.can_write_practice_shot_event(
   p_context_id uuid,
-  p_player_num text
+  p_player_num text,
+  p_profile_id uuid default null
 )
 returns boolean
 language sql
@@ -33,23 +34,16 @@ as $function$
     select 1
     from public.practice_games pg
     left join public.profiles creator on creator.id = pg.created_by
-    left join public.profiles me on me.id = (select auth.uid())
     where pg.id = p_context_id
+      and (pg.created_by = (select auth.uid()) or pg.shared_with_profile_id = (select auth.uid()))
       and (
-        (
-          p_player_num is null
-          and (
-            pg.created_by = (select auth.uid())
-            or pg.shared_with_profile_id = (select auth.uid())
-          )
-        )
+        (p_player_num is not null and p_player_num in (creator.player_num, pg.opponent_player_num))
         or
-        (
-          p_player_num is not null
-          and me.player_num is not null
-          and me.player_num in (creator.player_num, pg.opponent_player_num)
-          and p_player_num in (creator.player_num, pg.opponent_player_num)
-        )
+        (p_profile_id is not null and p_profile_id in (pg.created_by, pg.shared_with_profile_id))
+      )
+      and (
+        p_player_num is null
+        or p_player_num in (creator.player_num, pg.opponent_player_num)
       )
   );
 $function$;
@@ -69,7 +63,7 @@ using (
       or (
         team_id is null
         and context_type = 'practice_game'
-        and public.can_write_practice_shot_event(context_id, player_num)
+        and public.can_write_practice_shot_event(context_id, player_num, profile_id)
       )
     )
   )
@@ -82,13 +76,16 @@ with check (
     or (
       team_id is null
       and context_type = 'practice_game'
-      and public.can_write_practice_shot_event(context_id, player_num)
+      and public.can_write_practice_shot_event(context_id, player_num, profile_id)
     )
   )
   and (
     player_num is not null
-    or (context_type = 'practice_game' and profile_id = (select auth.uid()))
+    or (context_type = 'practice_game' and profile_id is not null)
   )
 );
+
+revoke all on function public.can_write_practice_shot_event(uuid, text, uuid) from public, anon;
+grant execute on function public.can_write_practice_shot_event(uuid, text, uuid) to authenticated;
 
 grant select, insert, update, delete on table public.shot_events to authenticated;
