@@ -53,11 +53,11 @@ export function practiceOpponentNet(history = [], opponent) {
   // history total; OR matching ensures a row is never counted twice.
   const targetId = String(opponent.id ?? "");
   const targetProfileId = String(opponent.linked_profile_id ?? "");
-  const matchesLinkedProfile = targetProfileId
-    && game.viewer_perspective === "linked"
-    && String(game.owner_profile_id ?? "") === targetProfileId;
   return (history ?? []).reduce((total, game) => {
     if (!game || game.practice_type === "skills_drills") return total;
+    const matchesLinkedProfile = targetProfileId
+      && game.viewer_perspective === "linked"
+      && String(game.owner_profile_id ?? "") === targetProfileId;
     const matches = opponent.type === "player"
       ? ((game.viewer_perspective === "linked"
         ? String(game.owner_player_num ?? game.player_num ?? "") === targetNum
