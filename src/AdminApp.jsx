@@ -1757,7 +1757,7 @@ function MyStatsPage({ profile }) {
         {profile?.id && (
           <div className="card">
             <div style={{fontSize:16,fontWeight:700,color:"#E0E0E0"}}>
-              {playerHeading?.name ?? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username || "My Stats"}
+              {playerHeading?.name ?? ([profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username || "My Stats")}
               {playerHeading?.nickname ? <span style={{color:"#6A6A6A",fontWeight:500}}> "{playerHeading.nickname}"</span> : ""}
             </div>
             {profile.player_num && <div style={{fontSize:10.5,color:"#8A8A8A",marginTop:2}}>IBA Player Number: {profile.player_num}</div>}
