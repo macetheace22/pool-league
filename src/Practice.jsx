@@ -354,15 +354,27 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     ...(rawOpponents ?? []).filter(o => o.linked_profile_id).map(o => normalizeOpponentName(o.display_name || o.name)),
     ...(history ?? []).filter(g => g.opponent_player_num).map(g => normalizeOpponentName(g.opponent_name)),
   ].filter(Boolean));
+  const rawById = Object.fromEntries((rawOpponents ?? []).map(o => [o.id, o]));
   const linkedPlayerKeyByName = new Map();
+  const linkedPlayerKeyByOpponentId = new Map();
+  // The link is stored on the durable practice_opponents row, not necessarily
+  // on every historical game. Use that row to unify old manual sessions too.
+  (rawOpponents ?? []).filter(o => o.linked_profile_id).forEach(o => {
+    const key = `profile:${o.linked_profile_id}`;
+    const name = normalizeOpponentName(o.display_name || o.name);
+    if (name && !linkedPlayerKeyByName.has(name)) linkedPlayerKeyByName.set(name, key);
+    linkedPlayerKeyByOpponentId.set(o.id, key);
+  });
   (history ?? []).filter(g => g.opponent_player_num).forEach(g => {
     const name = normalizeOpponentName(g.opponent_name);
     if (name && !linkedPlayerKeyByName.has(name)) linkedPlayerKeyByName.set(name, `p:${g.opponent_player_num}`);
   });
   const opponentKey = (g) => {
+    const linkedKey = linkedPlayerKeyByOpponentId.get(g.opponent_id)
+      || linkedPlayerKeyByName.get(normalizeOpponentName(g.opponent_name));
+    if (linkedKey) return linkedKey;
     if (g.opponent_player_num) return `p:${g.opponent_player_num}`;
-    const linkedKey = linkedPlayerKeyByName.get(normalizeOpponentName(g.opponent_name));
-    return linkedKey || `o:${g.opponent_id}`;
+    return `o:${g.opponent_id}`;
   };
   const byOpponent = {};
   (history ?? []).filter(g => g.practice_type !== "skills_drills").forEach(g => {
@@ -380,8 +392,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
       requestedGameOpenedRef.current = true;
     }
   }, [requestedGameId, history]);
-  const rawById = Object.fromEntries((rawOpponents ?? []).map(o => [o.id, o]));
-
   return (
     <>
       <PageHeader title="Practice" />
