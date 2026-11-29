@@ -528,13 +528,14 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
                       {g.practice_type !== "skills_drills" && <span style={{color: g.winner === "me" ? "#5FCF9E" : "#F87171", fontWeight:700, marginLeft:6}}>
                         {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "—"}
+                        {g.winner != null && <> {g.winner === "me" ? "+" : "−"}\${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>}
                       </span>}
                     </span>
                     <span className="match-row__meta" style={{display:"block"}}>
                       {gameTypeLabel(g.game_type)}
                       {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
                       {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
-                        {g.practice_type !== "skills_drills" ? <> · <span style={{color:(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "#5FCF9E" : (Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "+$" : (Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) < 0 ? "−$" : "$"}{Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</span></> : ""}
+
                       {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
                     </span>
                   </span>
@@ -590,6 +591,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
                         {g.practice_type !== "skills_drills" && <span style={{color:g.winner === "me" ? "#5FCF9E" : g.winner === "opponent" ? "#F87171" : "#A3A3A3",fontWeight:700,marginLeft:6}}>
                           {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
+                          {g.winner != null && <> {g.winner === "me" ? "+" : "−"}\${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>}
                         </span>}
                       </span>
                       <span className="match-row__meta" style={{display:"block"}}>
