@@ -623,7 +623,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
     return `Player #${num}`;
   };
   const beginWagerEdit = () => {
-    setWagerDraft({ betMode: game.bet_mode || "single", betAmount: game.bet_amount == null ? "" : String(game.bet_amount) });
+    setWagerDraft({ betMode: game.scoring_method === "single_game" ? "single" : (game.bet_mode || "single"), betAmount: game.bet_amount == null ? "" : String(game.bet_amount) });
     setWagerError("");
     setEditingWagers(true);
   };
@@ -704,7 +704,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
                 <label>Starting wager ($)
                   <input type="number" min="0.01" step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="5.00"/>
                 </label>
-              </div>       ))}
+              </div>
               {wagerError && <div className="error-msg">{wagerError}</div>}
               <div style={{display:"flex",gap:8}}>
                 <button type="button" className="btn-primary" disabled={savingWagers} onClick={saveWagerEdit}>{savingWagers ? "Saving…" : "Save Wager Changes"}</button>
