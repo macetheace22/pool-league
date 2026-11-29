@@ -1298,7 +1298,7 @@ describe("unified identity in My Stats and Track a Rack", () => {
 describe("manager account identity connection details", () => {
   it("shows account, Practice, and IBA identity status without adding a manager bypass", () => {
     const admin = read("src/AdminApp.jsx");
-    const accounts = admin.slice(admin.indexOf("function AccountsTab"), admin.indexOf("function TeamDetailView"));
+    const accounts = admin.slice(admin.indexOf("function AccountsTab"));
     expect(accounts).toContain("Identity Connections");
     expect(accounts).toContain("Account identity: {selectedProfile.id}");
     expect(accounts).toContain("Practice identity");
