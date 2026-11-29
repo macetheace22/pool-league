@@ -66,9 +66,13 @@ begin
 
   v_winner := case when v_is_creator then v_parent.winner
     when v_parent.winner='me' then 'opponent' else 'me' end;
-  select po.linked_profile_id into v_other_profile_id
-  from public.practice_opponents po
-  where po.id=v_parent.opponent_id and po.created_by=v_parent.created_by;
+  if v_is_creator then
+    select po.linked_profile_id into v_other_profile_id
+    from public.practice_opponents po
+    where po.id=v_parent.opponent_id and po.created_by=v_parent.created_by;
+  else
+    v_other_profile_id := v_parent.created_by;
+  end if;
   v_amount := p_bet_amount;
 
   if p_bet_mode='double_or_nothing' then
