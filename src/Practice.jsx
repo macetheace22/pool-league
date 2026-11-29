@@ -415,6 +415,8 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     const key = opponentKey(g);
     if (!byOpponent[key]) byOpponent[key] = { key, name: g.opponent_name, wins: 0, losses: 0, opponentId: g.opponent_id ?? null };
     if (g.winner === "me") byOpponent[key].wins++; else if (g.winner === "opponent") byOpponent[key].losses++;
+    byOpponent[key].netWinnings = (byOpponent[key].netWinnings ?? 0)
+      + Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0);
   });
   const opponents = Object.values(byOpponent).sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses));
   const visibleGames = filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : showAllSessions ? (history ?? []) : (history ?? []).slice(0, 10);
@@ -486,7 +488,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         <div style={{flex:1}}>
                           <div className="list-row__name">{o.name}</div>
                           <div className="list-row__sub">
-                            {o.wins}W – {o.losses}L
+                            {o.wins}W – {o.losses}L{Number(o.netWinnings ?? 0) !== 0 ? <> · <span style={{color:o.netWinnings > 0 ? "#5FCF9E" : "#F87171",fontWeight:700}}>{o.netWinnings > 0 ? "+" : "−"}${Math.abs(o.netWinnings).toFixed(2)}</span></> : ""}
                 
                           </div>
                         </div>
@@ -541,6 +543,8 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       {gameTypeLabel(g.game_type)}
                       {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
                       {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
+                        {g.practice_type !== "skills_drills" && Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0) !== 0 ? <> · <span style={{color:(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "#5FCF9E" : "#F87171",fontWeight:700}}>{(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</span></> : ""}
+                        {g.practice_type !== "skills_drills" && Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0) !== 0 ? <> · <span style={{color:(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "#5FCF9E" : "#F87171",fontWeight:700}}>{(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)) > 0 ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</span></> : ""}
                       {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
                     </span>
                   </span>
