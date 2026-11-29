@@ -79,7 +79,7 @@ describe("practiceOpponentNet linked profiles", () => {
       { practice_type: "opponent", owner_profile_id: "mike-profile", owner_player_num: null, my_winnings: 0, opponent_winnings: 20, viewer_perspective: "linked" },
     ];
     expect(practiceOpponentNet(history, {
-      type: "player", num: "some-roster-num", id: "guest-1", linked_profile_id: "mike-profile",
+      type: "manual", id: "guest-1", linked_profile_id: "mike-profile",
     })).toBe(0);
   });
 });
