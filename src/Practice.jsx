@@ -1651,9 +1651,8 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
           <div className="card" style={{marginBottom:10}}>
             <div className="card__title">Match Wager</div>
             <div style={{fontSize:11,color:"#9A9A9A",marginTop:4}}>One wager is settled when the match is completed, not after each game.</div>
-            <div className="field" style={{marginTop:8}}>
-              <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
-              <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e => setBetAmount(e.target.value)} placeholder="$5" />
+            <div style={{fontSize:13,fontWeight:700,color:"#F5F5F5",marginTop:10}}>
+              {betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(betAmount || 0).toFixed(2)}
             </div>
             {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
             <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game" ? "Single Game supports Single Wager only." : "Double or Nothing carries forward only after a win against this opponent; a loss resets the next wager to its starting amount."}</div>
