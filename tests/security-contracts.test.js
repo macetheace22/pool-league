@@ -1245,6 +1245,16 @@ describe("shared practice identity and completion flow", () => {
     expect(practice).toContain("if (session.alreadyCompleted)");
     expect(practice).toContain("onSaved();");
   });
+
+  it("lets an unfinished opponent match end without a winner or remain resumable", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain('aria-label="End practice match"');
+    expect(practice).toContain(">End Match As Is</button>");
+    expect(practice).toContain(">Resume Later</button>");
+    expect(practice).toContain("winner: null, gameLog");
+    expect(practice).toContain("await db.finishPracticeGame(session.gameId)");
+    expect(practice).toContain("onReturnToPracticeHome} disabled={savingResult}>Resume Later</button>");
+  });
 });
 
 
