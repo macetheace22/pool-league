@@ -1210,3 +1210,20 @@ describe("shared practice identity and completion flow", () => {
     expect(practice).toContain("onSaved();");
   });
 });
+
+
+describe("practice Track a Rack for app users without league player identities", () => {
+  it("stores profile-owned practice shot events separately from league player numbers", () => {
+    const tracker = read("src/ShotTracker.jsx");
+    const practice = read("src/Practice.jsx");
+    const sql = read("supabase-schema-section-114-practice-shot-tracking-without-league-player.sql");
+    expect(tracker).toContain('player.num ? e.player_num === player.num : e.profile_id === profile?.id');
+    expect(tracker).toContain('profile_id: player.num ? null : (profile?.id ?? null)');
+    expect(practice).toContain('num: profile?.player_num ?? null');
+    expect(practice).not.toContain('shot tracking is unavailable for your account');
+    expect(sql).toContain('alter column player_num drop not null');
+    expect(sql).toContain('add column if not exists profile_id uuid references public.profiles(id)');
+    expect(sql).toContain('pg.created_by = (select auth.uid())');
+    expect(sql).toContain('pg.shared_with_profile_id = (select auth.uid())');
+  });
+});
