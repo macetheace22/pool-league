@@ -20,7 +20,7 @@ update public.practice_games
 set wager_settled = true
 where completed_at is not null and bet_mode is not null;
 
-drop function if exists public.record_practice_game_result(uuid, integer, integer, text);
+drop function if exists public.record_practice_game_result(uuid, integer, integer, text, text, numeric);
 create or replace function public.record_practice_game_result(
   p_practice_game_id uuid,
   p_my_points integer default null,
