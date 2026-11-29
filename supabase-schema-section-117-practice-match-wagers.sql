@@ -71,16 +71,16 @@ begin
     raise exception 'This practice session is not open for scoring';
   end if;
 
-  if p_bet_mode not in ('single','double_or_nothing') then
-    raise exception 'A valid betting option is required';
+  -- Wager configuration belongs to the parent match, not an individual
+  -- game submission. Shared participants cannot overwrite it while scoring.
+  if v_parent.bet_mode not in ('single','double_or_nothing') then
+    raise exception 'A valid match wager is required';
   end if;
-
-  if v_parent.scoring_method = 'single_game' and p_bet_mode <> 'single' then
+  if v_parent.scoring_method = 'single_game' and v_parent.bet_mode <> 'single' then
     raise exception 'Single Game supports Single Wager only';
   end if;
-
-  if p_bet_amount is null or p_bet_amount <= 0 then
-    raise exception 'A wager amount greater than $0 is required';
+  if v_parent.bet_amount is null or v_parent.bet_amount <= 0 then
+    raise exception 'A match wager greater than $0 is required';
   end if;
 
   if v_parent.game_type = '8ball' then
@@ -123,7 +123,7 @@ begin
      my_dno_value_after, opponent_dno_value_after)
   select p_practice_game_id, coalesce(max(game_number), 0) + 1,
          v_my_points, v_opponent_points, v_winner,
-         p_bet_mode, p_bet_amount, v_my_winnings_after, v_opponent_winnings_after,
+         v_parent.bet_mode, v_parent.bet_amount, v_my_winnings_after, v_opponent_winnings_after,
          v_my_dno_after, v_opponent_dno_after
   from public.practice_game_results
   where practice_game_id = p_practice_game_id
@@ -131,9 +131,7 @@ begin
 
   update public.practice_games
   set my_score = coalesce(my_score, 0) + v_my_add,
-      opponent_score = coalesce(opponent_score, 0) + v_opponent_add,
-      bet_mode = p_bet_mode,
-      bet_amount = p_bet_amount
+      opponent_score = coalesce(opponent_score, 0) + v_opponent_add
   where id = p_practice_game_id;
 
   if v_is_shared_viewer then
@@ -167,6 +165,7 @@ begin
   );
 end;
 $function$;
+revoke all on function public.record_practice_game_result(uuid, integer, integer, text, text, numeric) from public, anon;
 grant execute on function public.record_practice_game_result(uuid, integer, integer, text, text, numeric) to authenticated;
 
 create or replace function public.finish_practice_game(p_practice_game_id uuid)
@@ -272,7 +271,7 @@ begin
       opponent_winnings = v_opponent_winnings,
       my_dno_value = v_my_dno,
       opponent_dno_value = 0,
-      wager_settled = true
+      wager_settled = (v_winner is not null)
   where id = p_practice_game_id;
 
   return jsonb_build_object(
