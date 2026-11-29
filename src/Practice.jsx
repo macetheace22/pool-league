@@ -23,6 +23,7 @@ const GAME_TYPES = [
   { key: "ultimate", label: "Ultimate Pool", desc: "Practice Ultimate Pool without affecting league scoring." },
 ];
 const SCORING_METHODS = [
+  { key: "single_game", label: "Single Game", desc: "Play one game; the winner takes the match." },
   { key: "race_to_points", label: "Race to Points", desc: "Track points earned in each game toward the player's rating target." },
   { key: "race_to_games", label: "Race to Games", desc: "Track games won toward a selected number of game wins." },
   { key: "best_of_games", label: "Best of X Games", desc: "Choose an odd number of games; first to win more than half wins the session." },
@@ -891,8 +892,11 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
       if (!scoringMethod) { setErr("Choose a scoring method."); return; }
       const format = scoringMethod === "race_to_points" ? "match"
         : scoringMethod === "best_of_games" ? "bestof" : "race";
-      const next = { ...session, gameType, tableSizeFeet: table, scoringMethod, format, betMode };
-      if (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") {
+      const next = { ...session, gameType, tableSizeFeet: table, scoringMethod, format,
+        betMode: scoringMethod === "single_game" ? "single" : betMode };
+      if (scoringMethod === "single_game") {
+        next.x = 1;
+      } else if (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") {
         const games = Number(x);
         if (!games || games < 1 || (scoringMethod === "best_of_games" && games % 2 === 0)) {
           setErr(scoringMethod === "best_of_games" ? "Best of needs an odd number (e.g. 3, 5, 7)." : "Enter a valid number of games.");
@@ -950,13 +954,16 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
               <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
                 {SCORING_METHODS.map(method => selectButton(scoringMethod === method.key, method.label, method.desc, () => {
                   setScoringMethod(method.key);
+                  if (method.key === "single_game") setBetMode("single");
                   setErr("");
                 }))}
               </div>
 
               {scoringMethod && (
                 <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #292929"}}>
-                  {(scoringMethod === "race_to_games" || scoringMethod === "best_of_games") ? (
+                  {scoringMethod === "single_game" ? (
+                    <div style={{fontSize:11,color:"#9A9A9A"}}>The match is decided by this one game.</div>
+                  ) : (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") ? (
                     <>
                       <div className="form-label">{scoringMethod === "best_of_games" ? "Number of Games" : "Games Needed to Win"}</div>
                       <input className="input" type="number" value={x} onChange={e=>setX(e.target.value)} />
@@ -985,16 +992,16 @@ function PracticeSetupStep({ profile, session, setSession, onStart, onBack, onCa
 
               <div className="card" style={{marginTop:12}}>
                 <div className="card__title">Wager</div>
-                <div style={{fontSize:11,color:"#9A9A9A",marginBottom:8}}>Set the wager for each game in this practice match.</div>
+                <div style={{fontSize:11,color:"#9A9A9A",marginBottom:8}}>Set one wager for the entire match.</div>
                 <div style={{display:"flex",gap:8}}>
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
-                  <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>
+                  {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
                 <div className="field" style={{marginTop:10}}>
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
                   <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$5" />
                 </div>
-                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>A DNO win doubles the value for the next game; a DNO loss resets the value to $0.</div>
+                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for your next completed match against this opponent; a loss resets it to the starting amount."}</div>
               </div>
             </>
           )}
