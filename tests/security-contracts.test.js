@@ -1325,3 +1325,21 @@ describe("dedicated Practice Sessions history view", () => {
     expect(landing).toContain("setShowAllSessions(false)");
   });
 });
+
+
+describe("account type dropdown in Manage App Access", () => {
+  it("uses a native role dropdown and retains captain team assignment", () => {
+    const admin = read("src/AdminApp.jsx");
+    const start = admin.indexOf("function AccountsTab");
+    const end = admin.indexOf("function ", start + 10);
+    const accounts = admin.slice(start, end > start ? end : undefined);
+    expect(accounts).toContain('<select');
+    expect(accounts).toContain('aria-label="Edit user role"');
+    expect(accounts).toContain('<option value="player">Player</option>');
+    expect(accounts).toContain('<option value="captain">Team Captain</option>');
+    expect(accounts).toContain('<option value="manager">League Manager</option>');
+    expect(accounts).toContain('editRole==="captain"');
+    expect(accounts).toContain("SearchableTeamSelect");
+    expect(accounts).toContain("setEditRole(event.target.value)");
+  });
+});
