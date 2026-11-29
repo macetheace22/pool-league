@@ -2,7 +2,7 @@
 -- Individual practice_game_results remain a score/shot-history ledger only.
 alter table public.practice_games
   add column if not exists wager_settled boolean not null default false,
-  add column if not exists wager_model text not null default 'rack';
+  add column if not exists wager_model text not null default 'match';
 
 alter table public.practice_games
   drop constraint if exists practice_games_wager_model_valid;
@@ -10,7 +10,13 @@ alter table public.practice_games
   add constraint practice_games_wager_model_valid
     check (wager_model in ('rack', 'match'));
 
--- Unfinished matches are safe to move to the new model before they are resumed.
+-- Preserve completed history as rack-level, while existing unfinished opponent
+-- matches and new rows use the match-level model. This also keeps the brief
+-- SQL-before-deploy window compatible with older app versions.
+update public.practice_games
+set wager_model = 'rack'
+where completed_at is not null or practice_type = 'skills_drills';
+
 update public.practice_games
 set wager_model = 'match'
 where practice_type = 'opponent' and completed_at is null;
@@ -170,6 +176,30 @@ end;
 $function$;
 revoke all on function public.record_practice_game_result(uuid, integer, integer, text) from public, anon;
 grant execute on function public.record_practice_game_result(uuid, integer, integer, text) to authenticated;
+
+-- Compatibility overload for app tabs that were open before the frontend deploy.
+-- The old six-argument call now records only the per-game score; its wager
+-- arguments are intentionally ignored because the parent match owns the wager.
+create or replace function public.record_practice_game_result(
+  p_practice_game_id uuid,
+  p_my_points integer,
+  p_opponent_points integer,
+  p_winner text,
+  p_bet_mode text,
+  p_bet_amount numeric
+)
+returns jsonb
+language sql
+security invoker
+set search_path = public, pg_temp
+as $function$
+  select public.record_practice_game_result(
+    p_practice_game_id, p_my_points, p_opponent_points, p_winner
+  );
+$function$;
+
+revoke all on function public.record_practice_game_result(uuid, integer, integer, text, text, numeric) from public, anon;
+grant execute on function public.record_practice_game_result(uuid, integer, integer, text, text, numeric) to authenticated;
 
 create or replace function public.finish_practice_game(p_practice_game_id uuid)
 returns jsonb
