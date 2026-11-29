@@ -5543,6 +5543,23 @@ function AccountsTab({ currentUserId, subTab, onCounts }) {
               <div className="list-row__sub">Status: {selectedProfile.is_active ? "Active" : "Deactivated"}</div>
               {selectedProfile.is_claimed === false && <div className="list-row__sub">Account has not completed role setup.</div>}
             </div>
+            <div style={{marginTop:12,paddingTop:10,borderTop:"1px solid #2A2A2A",display:"flex",flexDirection:"column",gap:7}}>
+              <div className="card__title" style={{fontSize:13,marginBottom:0}}>Identity Connections</div>
+              <div className="list-row__sub">Account identity: {selectedProfile.id}</div>
+              <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}>
+                <span className="list-row__sub">Practice identity</span>
+                <span style={{fontSize:11,color:"#5FCF9E",fontWeight:700}}>Uses this account</span>
+              </div>
+              <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}>
+                <span className="list-row__sub">IBA player identity</span>
+                {selectedProfile.player_num
+                  ? <span style={{fontSize:11,color:"#5FCF9E",fontWeight:700}}>Connected · {selectedProfile.player_num}</span>
+                  : <span style={{fontSize:11,color:"#A3A3A3",fontWeight:600}}>Not connected</span>}
+              </div>
+              <div className="list-row__sub" style={{lineHeight:1.5}}>
+                Identity connections are displayed for manager support. IBA player numbers and Practice opponent claims must still be connected through the existing verified account and invite-code flows; managers cannot manually link identities or bypass participant confirmation.
+              </div>
+            </div>
           </div>
         )}
       {subTab==="codes" && (
