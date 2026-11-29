@@ -1005,7 +1005,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
             </div>
           )}
 
-          <div className="practice-opponent-add-trigger" style={{borderTop:"1px solid #292929",marginTop:8,paddingTop:8}}>
+          <div className="practice-opponent-add-trigger" style={{borderTop:"1px solid #292929",marginTop:8,paddingTop:14}}>
             <button
               type="button"
               className="btn-secondary"
