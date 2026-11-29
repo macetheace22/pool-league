@@ -15,6 +15,7 @@ import { hasLaterStartedSet } from "./forfeitRules";
 import { liveSetDisposition } from "./liveSetDisposition";
 import { canOfferGladiatorMatch, createGladiatorSet, gladiatorPlayerChoices } from "./gladiatorMatch";
 import { resolveTeamMatchWinner } from "./playoffMatchRules";
+import { canOfferPostseasonSuddenDeath, createPostseasonSuddenDeathState } from "./postseasonSuddenDeath";
 
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -467,7 +468,7 @@ export default function LiveEntryApp() {
           )}
           {!match.makeup && phase === "live" && (
             <>
-              <LiveScreen match={match} activeSet={activeSet} setActiveSet={setActiveSet} onSave={persist} pairingId={pairingId} />
+              <LiveScreen match={match} activeSet={activeSet} setActiveSet={setActiveSet} onSave={persist} pairingId={pairingId} mySide={mySide} isManager={isManager} />
               <MidMatchMakeupTrigger match={match} onSave={persist} />
             </>
           )}
@@ -1191,8 +1192,17 @@ function ForfeitTableForm({ match, setIdx, used, defaultForfeitingSide, lockForf
 }
 
 // ─── Live Screen (scoring) ────────────────────────────────────────────────────
-function LiveScreen({ match, activeSet, setActiveSet, onSave, pairingId }) {
+function LiveScreen({ match, activeSet, setActiveSet, onSave, pairingId, mySide, isManager }) {
   const completedCount = match.sets.filter((s) => s.complete).length;
+  const homeSets = match.sets.filter(set => set.complete && set.winnerSlot === "home").length;
+  const awaySets = match.sets.filter(set => set.complete && set.winnerSlot === "away").length;
+  const { homePoints, awayPoints } = db.computeMatchPoints(match);
+  const gladiatorSet = match.sets.find(set => set.isGladiator && set.complete) ?? null;
+  const winnerSlot = resolveTeamMatchWinner({ homePoints, awayPoints, homeSets, awaySets, isPlayoff: !!match.isPlayoff, completedSets: completedCount, gladiatorSet });
+  const hasInProgressSet = match.sets.some(set => !set.complete && (set.racks ?? []).length > 0);
+  const suddenDeathCandidate = !!match.isPlayoff && !!match.schedulePairingId && match.phase === "live" &&
+    !match.makeup && completedCount > 0 && completedCount < 5;
+  const canEndBySuddenDeath = canOfferPostseasonSuddenDeath(match, winnerSlot);
   const [showScoresheet, setShowScoresheet] = useState(false);
   const scoresheetMatch = {
     venue: match.venue,
@@ -1235,6 +1245,37 @@ function LiveScreen({ match, activeSet, setActiveSet, onSave, pairingId }) {
         }}
       />
       {completedCount > 0 && <div className="completed-banner">{completedCount} of 5 sets complete</div>}
+      {canEndBySuddenDeath && (
+        <div className="card" style={{borderColor:"#92400E",background:"#211A0B"}}>
+          <div className="card__title" style={{color:"#F6C66A"}}>Postseason Sudden Death</div>
+          <div style={{fontSize:12,color:"#E0E0E0",lineHeight:1.5,marginBottom:10}}>
+            If both teams agree that the current lead cannot be overcome, you may end this playoff match now. Consider possible rating bonuses or penalties and any applicable forfeit rules. Any set already underway must be completed first.
+          </div>
+          <button className="btn-secondary" style={{width:"100%",borderColor:"#B7791F",color:"#F6C66A"}}
+            onClick={() => {
+              const confirmed = window.confirm("End this postseason match early? Use this only when the teams agree that the current lead cannot be overcome after considering possible rating bonuses, penalties, and forfeit rules. All remaining sets will be recorded as UNPLAYED.");
+              if (confirmed) onSave(createPostseasonSuddenDeathState(match, mySide ?? (isManager ? "manager" : "unknown")));
+            }}>
+            End Match Early
+          </button>
+        </div>
+      )}
+      {suddenDeathCandidate && hasInProgressSet && (
+        <div className="card" style={{borderColor:"#5A4420"}}>
+          <div className="card__title" style={{color:"#F6C66A"}}>Finish the current set first</div>
+          <div style={{fontSize:12,color:"#D0D0D0",lineHeight:1.5}}>
+            Sudden death is available only between sets. Complete or resolve the set already underway before ending the match early.
+          </div>
+        </div>
+      )}
+      {suddenDeathCandidate && !hasInProgressSet && !canEndBySuddenDeath && (
+        <div className="card" style={{borderColor:"#5A4420"}}>
+          <div className="card__title" style={{color:"#F6C66A"}}>No clear winner yet</div>
+          <div style={{fontSize:12,color:"#D0D0D0",lineHeight:1.5}}>
+            The current match points are tied or do not establish a postseason winner. Continue play or complete the applicable tie-break before ending the match.
+          </div>
+        </div>
+      )}
       {showScoresheet && (
         <div role="dialog" aria-modal="true" aria-label="Read-only match scoresheet"
           onClick={(event) => { if (event.target === event.currentTarget) setShowScoresheet(false); }}
@@ -1583,13 +1624,14 @@ function ConfirmScreen({ match, onSave }) {
 
   return (
     <div className="screen">
-      <div className="screen__eyebrow"><Check size={12}/> Match Complete</div>
-      <div className="screen__title">Confirm Final Score</div>
+      <div className="screen__eyebrow"><Check size={12}/> {match.earlyFinish ? "Postseason Sudden Death" : "Match Complete"}</div>
+      <div className="screen__title">{match.earlyFinish ? "Confirm Early Finish" : "Confirm Final Score"}</div>
       <div className="done-banner">
-        <div className="done-banner__label">Result</div>
+        <div className="done-banner__label">{match.earlyFinish ? "Sudden Death Result" : "Result"}</div>
         <div className="done-banner__winner">{matchWinner}</div>
-        <div className="done-banner__record">{homeSets}–{awaySets} sets</div>
+        <div className="done-banner__record">{match.earlyFinish ? completedSets + " sets played · " + (5 - completedSets) + " unplayed" : homeSets + "–" + awaySets + " sets"}</div>
       </div>
+      {match.earlyFinish && <div className="card" style={{borderColor:"#5A4420"}}><div style={{fontSize:12,color:"#E0E0E0",lineHeight:1.5}}>The teams are recording an early postseason finish. Review the completed scores and confirm the remaining sets are marked UNPLAYED.</div></div>}
       <div className="sets-summary">
         {match.sets.map((s) => (
           <div key={s.setNum} className="sets-summary__row">
@@ -1681,18 +1723,19 @@ function FinalSubmitScreen({ match, onSave, homeSets, awaySets, matchWinner }) {
   const unavailableTeamName = match.unavailableHome ? match.teamHome.name : match.unavailableAway ? match.teamAway.name : null;
   const [ack, setAck] = useState(false);
 
+  const earlyFinish = !!match.earlyFinish;
   const submit = () => {
     onSave({ ...match, submissionReady: true });
   };
 
   return (
     <div className="screen">
-      <div className="screen__eyebrow"><Check size={12}/> Final Review</div>
-      <div className="screen__title">Submit Final Score</div>
+      <div className="screen__eyebrow"><Check size={12}/> {earlyFinish ? "Sudden Death Final Review" : "Final Review"}</div>
+      <div className="screen__title">{earlyFinish ? "Submit Early Finish" : "Submit Final Score"}</div>
       <div className="done-banner">
-        <div className="done-banner__label">Result</div>
+        <div className="done-banner__label">{earlyFinish ? "Sudden Death Result" : "Result"}</div>
         <div className="done-banner__winner">{matchWinner}</div>
-        <div className="done-banner__record">{homeSets}–{awaySets} sets</div>
+        <div className="done-banner__record">{earlyFinish ? match.sets.filter(set => set.complete).length + " sets played · " + match.sets.filter(set => !set.complete).length + " unplayed" : homeSets + "–" + awaySets + " sets"}</div>
       </div>
       <div className="sets-summary">
         {match.sets.map((s) => (
@@ -1718,12 +1761,12 @@ function FinalSubmitScreen({ match, onSave, homeSets, awaySets, matchWinner }) {
       ) : (
         <div className="card" style={{textAlign:"center"}}>
           <div style={{fontSize:12,color:"#9A9A9A",lineHeight:1.5}}>
-            Both teams have confirmed. Submitting locks this in as the official final score.
+            {earlyFinish ? "Both teams have confirmed the early finish. Submitting locks this result into the official match record." : "Both teams have confirmed. Submitting locks this in as the official final score."}
           </div>
         </div>
       )}
 
-      <button className="btn-primary" onClick={submit} disabled={solo && !ack}>Submit Final Score</button>
+      <button className="btn-primary" onClick={submit} disabled={solo && !ack}>{earlyFinish ? "Submit Early Finish" : "Submit Final Score"}</button>
     </div>
   );
 }
@@ -1778,11 +1821,11 @@ function DoneScreen({ match, onReset }) {
   return (
     <div className="screen">
       <div className="done-banner">
-        <div className="done-banner__label">Match Complete</div>
+        <div className="done-banner__label">{match.earlyFinish ? "Postseason Sudden Death" : "Match Complete"}</div>
         <div className="done-banner__winner">{matchWinner}</div>
-        <div className="done-banner__record">{homeSets}–{awaySets} sets</div>
+        <div className="done-banner__record">{match.earlyFinish ? completedCount + " sets played · " + (5 - completedCount) + " unplayed" : homeSets + "–" + awaySets + " sets"}</div>
       </div>
-      <div className="archived-badge"><Check size={12}/> Saved to league history</div>
+      <div className="archived-badge"><Check size={12}/> {match.earlyFinish ? "Early finish saved to league history" : "Saved to league history"}</div>
       <div className="sets-summary">
         {match.sets.map((s) => {
           const runH = runningTotal(s.racks, "home");
