@@ -1751,11 +1751,11 @@ function FinalSubmitScreen({ match, onSave, homeSets, awaySets, matchWinner }) {
         <div className="card" style={{borderColor:"#92400E",background:"#2A1F00"}}>
           <div style={{fontSize:12.5,fontWeight:700,color:"#F59E0B",marginBottom:6}}>Scored for both teams</div>
           <div style={{fontSize:11.5,color:"#E0E0E0",lineHeight:1.5,marginBottom:12}}>
-            {unavailableTeamName} wasn't confirming in the app tonight, so this score is only checked by one side. Double-check every set above before submitting — once you submit, this becomes the official record for both teams.
+            {unavailableTeamName} wasn't confirming in the app tonight, so this {earlyFinish ? "early-finish decision" : "score"} is only checked by one side. Double-check the completed sets and the early-finish decision before submitting — once you submit, this becomes the official record for both teams.
           </div>
           <label style={{display:"flex",alignItems:"flex-start",gap:9,fontSize:12.5,color:"#E0E0E0",cursor:"pointer"}}>
             <input type="checkbox" checked={ack} onChange={(e)=>setAck(e.target.checked)} style={{marginTop:2,flexShrink:0}} />
-            I've reviewed every set above and confirm this score is accurate for both teams.
+            {earlyFinish ? "I confirm the teams agreed to end this postseason match early and that the completed scores are accurate." : "I've reviewed every set above and confirm this score is accurate for both teams."}
           </label>
         </div>
       ) : (
