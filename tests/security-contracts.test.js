@@ -1197,6 +1197,8 @@ describe("shared practice identity and completion flow", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain("const linkedPlayerKeyByName = new Map()");
     expect(practice).toContain("linkedPlayerKeyByName.get(normalizeOpponentName(g.opponent_name))");
+    expect(practice).toContain("linkedPlayerKeyByOpponentId.set(o.id, key)");
+    expect(practice).toContain("linkedPlayerKeyByOpponentId.get(g.opponent_id)");
     expect(practice).toContain("!linkedAccountNames.has(normalizeOpponentName(o.name))");
   });
 
