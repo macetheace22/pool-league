@@ -71,6 +71,10 @@ begin
     raise exception 'This practice session is not open for scoring';
   end if;
 
+  if v_parent.wager_model <> 'match' then
+    raise exception 'This practice session is not using match-level wagers';
+  end if;
+
   -- Wager configuration belongs to the parent match, not an individual
   -- game submission. Shared participants cannot overwrite it while scoring.
   if v_parent.bet_mode not in ('single','double_or_nothing') then
