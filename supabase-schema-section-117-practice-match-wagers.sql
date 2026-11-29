@@ -20,13 +20,12 @@ update public.practice_games
 set wager_settled = true
 where completed_at is not null and bet_mode is not null;
 
+drop function if exists public.record_practice_game_result(uuid, integer, integer, text);
 create or replace function public.record_practice_game_result(
   p_practice_game_id uuid,
   p_my_points integer default null,
   p_opponent_points integer default null,
-  p_winner text default null,
-  p_bet_mode text default 'single',
-  p_bet_amount numeric default null
+  p_winner text default null
 )
 returns jsonb
 language plpgsql
@@ -169,8 +168,8 @@ begin
   );
 end;
 $function$;
-revoke all on function public.record_practice_game_result(uuid, integer, integer, text, text, numeric) from public, anon;
-grant execute on function public.record_practice_game_result(uuid, integer, integer, text, text, numeric) to authenticated;
+revoke all on function public.record_practice_game_result(uuid, integer, integer, text) from public, anon;
+grant execute on function public.record_practice_game_result(uuid, integer, integer, text) to authenticated;
 
 create or replace function public.finish_practice_game(p_practice_game_id uuid)
 returns jsonb
