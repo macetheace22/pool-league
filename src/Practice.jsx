@@ -242,6 +242,13 @@ export default function Practice() {
     );
     if (confirmed) changePhase("config");
   };
+  const returnToPracticeHome = () => {
+    // Keep the active session and its saved results intact; only return to
+    // the Practice landing page so the player can use the rest of the app.
+    refreshHistory();
+    refreshUnfinishedGames();
+    changePhase("landing");
+  };
   const discardSession = async () => {
     if (!session?.gameId || !profile?.id) return;
     const confirmed = window.confirm("Discard this practice session? All saved game results and Track a Rack shot details for this unfinished session will be permanently deleted.");
@@ -307,7 +314,7 @@ export default function Practice() {
   }
   if (phase === "play") {
     return wrap(<PlayStep profile={profile} session={session} setSession={setSession}
-      onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }} onBack={returnToSetup} onDiscard={discardSession} />);
+      onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }} onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
   }
   if (phase === "done") {
     return wrap(<DoneStep profile={profile} session={session}
@@ -1005,7 +1012,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
 }
 
 // ─── Step 5: play (running tally) ───────────────────────────────────────────
-function PlayStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
+function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPracticeHome, onDiscard }) {
   const [recordStatus, setRecordStatus] = useState("checking");
   const [recordError, setRecordError] = useState("");
   const [recordAttempt, setRecordAttempt] = useState(0);
@@ -1245,9 +1252,10 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onDiscard }) {
 
   return (
     <>
-      <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} onBack={() => changePhase("landing")} />
+      <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} onBack={onReturnToPracticeHome} />
       <div className="tab-content">
-        <div style={{fontSize:12,color:"#9FC4B4",marginBottom:10}}>Game results and scores are saved to your account as you go. You can leave this screen and resume from the active-session bar.</div>
+        <button type="button" className="btn-secondary" style={{width:"100%",marginBottom:10}} onClick={onReturnToPracticeHome}>← Back to Practice</button>
+        <div style={{fontSize:12,color:"#9FC4B4",marginBottom:10}}>Your match stays active and saved as you go. Return to Practice to view your sessions and other Practice features; resume this match whenever you're ready.</div>
         {recordStatus === "checking" && <div className="card"><Loader /><div className="card__title">Preparing your practice game…</div></div>}
         {recordStatus === "error" && (
           <div className="card">
