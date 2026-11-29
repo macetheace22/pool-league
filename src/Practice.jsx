@@ -10,7 +10,7 @@ import { useActiveSession } from "./ActiveSessionContext";
 import { isResumablePracticeSession } from "./activeSessionUtils";
 import ShotTracker, { shotTrackerCss } from "./ShotTracker";
 import Scoresheet from "./Scoresheet";
-import { buildPracticeOpponentShortcuts } from "./practiceOpponentShortcuts";
+import { buildPracticeOpponentShortcuts, practiceOpponentNet } from "./practiceOpponentShortcuts";
 
 const PRACTICE_TYPES = [
   { key: "skills_drills", label: "Practice Skills & Drills", desc: "Work on your own game with Track a Rack and focused practice drills — no opponent or match result." },
@@ -698,58 +698,115 @@ function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
 
 function OpponentStep({ profile, session, setSession, history, onNext, onBack, onCancel }) {
   const [query, setQuery] = useState("");
+  const [sortField, setSortField] = useState("first");
   const [results, setResults] = useState([]);
+  const [myOpponents, setMyOpponents] = useState([]);
+  const [showAddPlayer, setShowAddPlayer] = useState(false);
   const [manualFirstName, setManualFirstName] = useState("");
   const [manualLastName, setManualLastName] = useState("");
-  const [myOpponents, setMyOpponents] = useState([]);
   const [saving, setSaving] = useState(false);
   const [editingOpponentId, setEditingOpponentId] = useState(null);
   const [editFirstName, setEditFirstName] = useState("");
   const [editLastName, setEditLastName] = useState("");
   const [editMessage, setEditMessage] = useState("");
-  const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
-  const opponentNetByKey = new Map();
-  (history ?? []).filter(g => g.practice_type !== "skills_drills").forEach(g => {
-    const key = g.viewer_perspective === "linked"
-      ? `player:${g.owner_player_num ?? ""}`
-      : g.opponent_id
-        ? `manual:${g.opponent_id}`
-        : g.opponent_player_num
-          ? `player:${g.opponent_player_num}`
-          : "";
-    if (!key) return;
-    const net = Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0);
-    opponentNetByKey.set(key, (opponentNetByKey.get(key) ?? 0) + net);
-  });
+  const [createMessage, setCreateMessage] = useState("");
 
-  useEffect(() => { if (profile) db.listMyPracticeOpponents(profile.id).then(setMyOpponents); }, [profile?.id]);
+  const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
+
   useEffect(() => {
-    const t = setTimeout(() => { if (query.trim().length >= 2) db.searchPlayers(query).then(setResults); else setResults([]); }, 250);
+    if (profile) db.listMyPracticeOpponents(profile.id).then(setMyOpponents).catch(() => setMyOpponents([]));
+  }, [profile?.id]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (query.trim().length >= 2) {
+        db.searchPlayers(query).then(setResults).catch(() => setResults([]));
+      } else {
+        setResults([]);
+      }
+    }, 250);
     return () => clearTimeout(t);
   }, [query]);
 
-  const pickPlayer = (p) => {
-    setSession(s => ({ ...s, opponentType: "player", opponentPlayerNum: p.num, opponentId: null, opponentName: p.name, opponentRating: p.rating }));
-    onNext();
+  const normalizeName = (value) => String(value ?? "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+  const nameParts = (name) => {
+    const parts = String(name ?? "").trim().split(/\\s+/).filter(Boolean);
+    return { first: parts[0] ?? "", last: parts.slice(1).join(" ") };
   };
-  const pickManualExisting = (o) => {
-    setSession(s => ({ ...s, opponentType: "manual", opponentPlayerNum: null, opponentId: o.id, opponentName: o.display_name || o.name, opponentRating: null }));
-    onNext();
+  const matchesQuery = (name) => !query.trim() || normalizeName(name).includes(normalizeName(query));
+  const comparePeople = (a, b) => {
+    const ap = nameParts(a.name), bp = nameParts(b.name);
+    const av = sortField === "last" ? ap.last : ap.first;
+    const bv = sortField === "last" ? bp.last : bp.first;
+    return av.localeCompare(bv, undefined, { sensitivity: "base" }) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   };
-  const pickPreviousOpponent = (opponent) => {
-    if (opponent.type === "player") {
-      pickPlayer({ num: opponent.num, name: opponent.name, rating: opponent.rating });
-    } else {
-      pickManualExisting(opponent);
+
+  // Combine duplicate display names so a person who exists as both a league
+  // player and a legacy/manual practice opponent appears once with both sources.
+  const grouped = new Map();
+  for (const p of results) {
+    const key = normalizeName(p.name);
+    if (!key) continue;
+    const existing = grouped.get(key);
+    grouped.set(key, existing
+      ? { ...existing, leaguePlayer: existing.leaguePlayer ?? p }
+      : { key, name: p.name, leaguePlayer: p, practiceOpponent: null });
+  }
+  for (const o of previousOpponents) {
+    if (!matchesQuery(o.name)) continue;
+    const key = normalizeName(o.name);
+    const existing = grouped.get(key);
+    grouped.set(key, existing
+      ? { ...existing, practiceOpponent: existing.practiceOpponent ?? o }
+      : { key, name: o.name, leaguePlayer: null, practiceOpponent: o });
+  }
+  const people = [...grouped.values()]
+    .map(person => ({
+      ...person,
+      sourceLabel: [
+        person.leaguePlayer ? "League Player" : null,
+        person.practiceOpponent ? "Practice Opponent" : null,
+      ].filter(Boolean).join(" · "),
+      net: (person.leaguePlayer ? practiceOpponentNet(history, {
+        type: "player",
+        num: person.leaguePlayer.num,
+      }) : 0) + (person.practiceOpponent ? practiceOpponentNet(history, person.practiceOpponent) : 0),
+    }))
+    .sort(comparePeople);
+
+  const pickPerson = (person) => {
+    if (person.leaguePlayer) {
+      const p = person.leaguePlayer;
+      setSession(s => ({
+        ...s,
+        opponentType: "player",
+        opponentPlayerNum: p.num,
+        opponentId: null,
+        opponentName: p.name,
+        opponentRating: p.rating,
+      }));
+    } else if (person.practiceOpponent) {
+      const o = person.practiceOpponent;
+      setSession(s => ({
+        ...s,
+        opponentType: "manual",
+        opponentPlayerNum: null,
+        opponentId: o.id,
+        opponentName: o.display_name || o.name,
+        opponentRating: null,
+      }));
     }
+    onNext();
   };
+
   const beginEditOpponent = (opponent) => {
-    const parts = (opponent.name || "").trim().split(/\\s+/).filter(Boolean);
-    setEditFirstName(parts.shift() || "");
-    setEditLastName(parts.join(" "));
+    const parts = nameParts(opponent.display_name || opponent.name);
+    setEditFirstName(parts.first);
+    setEditLastName(parts.last);
     setEditMessage("");
     setEditingOpponentId(opponent.id);
   };
+
   const saveEditedOpponent = async () => {
     if (!editFirstName.trim() || !editLastName.trim()) {
       setEditMessage("Enter both a first and last name.");
@@ -767,76 +824,168 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
     setEditingOpponentId(null);
     setEditMessage("");
   };
+
   const createManual = async () => {
-    if (!manualFirstName.trim() || !manualLastName.trim()) return;
+    const first = manualFirstName.trim();
+    const last = manualLastName.trim();
+    if (!first || !last) {
+      setCreateMessage("Enter both a first and last name.");
+      return;
+    }
+
+    // Do not create a practice-only identity when the same person already
+    // exists in the league roster. This is a guard in addition to the search UI.
+    const exactLeagueMatches = await db.searchPlayers(\`${first} ${last}\`);
+    const exactLeague = (exactLeagueMatches ?? []).find(p => normalizeName(p.name) === normalizeName(\`${first} ${last}\`));
+    if (exactLeague) {
+      setQuery(exactLeague.name);
+      setCreateMessage("That person is already a league player. Select them from the list above instead.");
+      setShowAddPlayer(false);
+      return;
+    }
+
     setSaving(true);
-    const o = await db.findOrCreatePracticeOpponent(profile.id, manualFirstName, manualLastName);
+    setCreateMessage("");
+    const o = await db.findOrCreatePracticeOpponent(profile.id, first, last);
     setSaving(false);
-    if (!o) return;
-    setSession(s => ({ ...s, opponentType: "manual", opponentPlayerNum: null, opponentId: o.id, opponentName: o.name, opponentRating: null }));
+    if (!o) {
+      setCreateMessage("The new practice opponent could not be saved. Please try again.");
+      return;
+    }
+    setMyOpponents(current => {
+      const exists = current.some(item => String(item.id) === String(o.id));
+      return exists ? current : [o, ...current];
+    });
+    setSession(s => ({
+      ...s,
+      opponentType: "manual",
+      opponentPlayerNum: null,
+      opponentId: o.id,
+      opponentName: o.name,
+      opponentRating: null,
+    }));
     onNext();
   };
+
+  const editTarget = previousOpponents.find(o => String(o.id) === String(editingOpponentId));
 
   return (
     <>
       <PageHeader title="Practice" onBack={onBack} />
       <div className="tab-content">
-        <div className="field">
-          <div className="form-label" style={{display:"flex",alignItems:"center",gap:5}}><Search size={11}/> Search league players</div>
-          <input className="input" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Start typing a name…" />
-        </div>
-        {results.length > 0 && (
-          <div className="list">
-            {results.map(p => (
-              <div key={p.num} className="list-row" style={{cursor:"pointer"}} onClick={() => pickPlayer(p)}>
-                <div className="list-row__body">
-                  <div style={{flex:1}}>
-                    <div className="list-row__name">{p.name}</div>
-                    <div className="list-row__sub">{p.rating != null ? `Rating: ${p.rating}` : "No current rating"} · Net {formatNetWinnings(opponentNetByKey.get(`player:${p.num}`))}</div>
+        <div className="card">
+          <div className="card__title">Who are you playing against?</div>
+          <div style={{fontSize:11,color:"#929292",lineHeight:1.5,marginTop:4,marginBottom:10}}>
+            Search your league players and previous Practice opponents together.
+          </div>
+
+          <div className="field" style={{marginBottom:8}}>
+            <div className="form-label" style={{display:"flex",alignItems:"center",gap:5}}>
+              <Search size={11}/> Search by first or last name
+            </div>
+            <input
+              className="input"
+              value={query}
+              onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
+              placeholder="Start typing a name…"
+              autoFocus
+            />
+          </div>
+
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
+            <label className="form-label" style={{display:"flex",alignItems:"center",gap:6,margin:0}}>
+              Sort by
+              <select
+                className="input"
+                value={sortField}
+                onChange={e => setSortField(e.target.value)}
+                style={{width:"auto",minWidth:130,padding:"7px 28px 7px 9px"}}
+              >
+                <option value="first">First Name</option>
+                <option value="last">Last Name</option>
+              </select>
+            </label>
+          </div>
+
+          {people.length > 0 && (
+            <div className="list" style={{marginBottom:10}}>
+              {people.map(person => (
+                <div key={person.key} className="list-row" style={{cursor:"pointer"}} onClick={() => pickPerson(person)}>
+                  <div className="list-row__body">
+                    <div className="list-row__name">{person.name}</div>
+                    <div className="list-row__sub">
+                      {person.sourceLabel}
+                      <span style={{marginLeft:6,color:Number(person.net) > 0 ? "#5FCF9E" : Number(person.net) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>
+                        {formatNetWinnings(person.net)}
+                      </span>
+                    </div>
                   </div>
-                  <ChevronRight size={14} color="#6A6A6A" />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="field">
-          <div className="form-label">Or enter a name</div>
-          <div style={{display:"flex",gap:6}}>
-            <input className="input" style={{flex:1}} value={manualFirstName} onChange={e=>setManualFirstName(e.target.value)} placeholder="First name" />
-            <input className="input" style={{flex:1}} value={manualLastName} onChange={e=>setManualLastName(e.target.value)} placeholder="Last name" />
-            <button className="btn-icon btn-icon--confirm" onClick={createManual} disabled={!manualFirstName.trim()||!manualLastName.trim()||saving}><Check size={14}/></button>
-          </div>
-        </div>
-
-        {previousOpponents.length > 0 && (
-          <div className="field">
-            <div className="form-label">People you've played before</div>
-            <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
-              {previousOpponents.map(o => (
-                <div key={o.key} style={{display:"flex",alignItems:"center",gap:5}}>
-                  <button className="chip" onClick={() => pickPreviousOpponent(o)}>
-                    <span>{o.name}</span>
-                    <span style={{marginLeft:4,color:opponentNetByKey.has(o.key) && Number(opponentNetByKey.get(o.key)) !== 0 ? (Number(opponentNetByKey.get(o.key)) > 0 ? "#5FCF9E" : "#F87171") : "#8A8A8A",fontWeight:700}}>{formatNetWinnings(opponentNetByKey.get(o.key))}</span>
-                  </button>
-                  {o.type === "manual" && !o.linked_profile_id && (
-                    <button className="btn-icon" aria-label={`Edit ${o.name}`} onClick={() => beginEditOpponent(o)}><Pencil size={12}/></button>
+                  {person.practiceOpponent?.type === "manual" && !person.practiceOpponent.linked_profile_id && (
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      aria-label={\`Edit ${person.name}\`}
+                      onClick={event => { event.stopPropagation(); beginEditOpponent(person.practiceOpponent); }}
+                    >
+                      <Pencil size={12}/>
+                    </button>
                   )}
+                  <ChevronRight size={14} color="#6A6A6A" />
                 </div>
               ))}
             </div>
-            {editingOpponentId && (
-              <div style={{display:"flex",gap:6,marginTop:8,alignItems:"center"}}>
-                <input className="input" style={{flex:1}} value={editFirstName} onChange={e=>setEditFirstName(e.target.value)} placeholder="First name"/>
-                <input className="input" style={{flex:1}} value={editLastName} onChange={e=>setEditLastName(e.target.value)} placeholder="Last name"/>
-                <button className="btn-icon btn-icon--confirm" onClick={saveEditedOpponent} disabled={saving||!editFirstName.trim()||!editLastName.trim()}><Check size={14}/></button>
-                <button className="btn-icon" onClick={() => setEditingOpponentId(null)} disabled={saving}><X size={14}/></button>
+          )}
+
+          {query.trim().length >= 2 && people.length === 0 && (
+            <div className="dash-empty" style={{margin:"8px 0 12px"}}>
+              No existing person matches that search.
+            </div>
+          )}
+
+          {editingOpponentId && editTarget && (
+            <div className="practice-opponent-edit">
+              <div className="form-label">Edit practice opponent</div>
+              <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:6,marginTop:6}}>
+                <input className="input" value={editFirstName} onChange={e=>setEditFirstName(e.target.value)} placeholder="First name"/>
+                <input className="input" value={editLastName} onChange={e=>setEditLastName(e.target.value)} placeholder="Last name"/>
+              </div>
+              {editMessage && <div className="error-msg" style={{marginTop:6}}>{editMessage}</div>}
+              <div style={{display:"flex",gap:6,marginTop:8}}>
+                <button type="button" className="btn-primary" style={{flex:1}} onClick={saveEditedOpponent} disabled={saving || !editFirstName.trim() || !editLastName.trim()}>
+                  {saving ? "Saving…" : "Save"}
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => setEditingOpponentId(null)} disabled={saving}>Cancel</button>
+              </div>
+            </div>
+          )}
+
+          <div style={{borderTop:"1px solid #292929",marginTop:10,paddingTop:10}}>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{width:"100%"}}
+              onClick={() => { setShowAddPlayer(current => !current); setCreateMessage(""); }}
+            >
+              {showAddPlayer ? "Cancel Add New Player" : "+ Add New Player"}
+            </button>
+            {showAddPlayer && (
+              <div className="practice-opponent-add">
+                <div className="form-label">Add a new practice opponent</div>
+                <div style={{fontSize:10.5,color:"#929292",lineHeight:1.45,marginTop:4}}>
+                  Use this only when the person isn't already listed above.
+                </div>
+                <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:6,marginTop:8}}>
+                  <input className="input" value={manualFirstName} onChange={e=>setManualFirstName(e.target.value)} placeholder="First name"/>
+                  <input className="input" value={manualLastName} onChange={e=>setManualLastName(e.target.value)} placeholder="Last name"/>
+                </div>
+                {createMessage && <div className="error-msg" style={{marginTop:6}}>{createMessage}</div>}
+                <button type="button" className="btn-primary" style={{width:"100%",marginTop:8}} onClick={createManual} disabled={saving || !manualFirstName.trim() || !manualLastName.trim()}>
+                  {saving ? "Saving…" : "Add Player"}
+                </button>
               </div>
             )}
-            {editMessage && <div className="error-msg" style={{marginTop:6}}>{editMessage}</div>}
           </div>
-        )}
+        </div>
 
         <button className="btn-secondary" onClick={onCancel}>Cancel</button>
       </div>
@@ -1776,6 +1925,7 @@ function DoneStep({ profile, session, onSaved }) {
 
 export const practiceCss = `
 .practice-choice-btn{width:100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:3px;padding:14px 18px;box-sizing:border-box;}\n.practice-choice-btn__label{font-size:13px;font-weight:700;line-height:1.25;color:#E0E0E0;}\n.practice-choice-btn__desc{font-size:10.5px;color:#9A9A9A;font-weight:500;line-height:1.35;overflow-wrap:anywhere;}\n.practice-identity-profile-link{font-size:11px;color:#8A8A8A;margin:0 0 14px;padding:9px 11px;border:1px solid #292929;border-radius:8px;background:#171717;}.practice-identity-profile-link a{color:#9FC4B4;text-decoration:underline;text-underline-offset:2px;}
+.practice-opponent-edit,.practice-opponent-add{margin-top:10px;padding:10px;border:1px solid #343B37;border-radius:9px;background:#151A17;}
 .practice-link-panel{width:100%;min-width:0;box-sizing:border-box;margin:8px 0 6px;padding:12px;border:1px solid #343B37;border-radius:10px;background:#151A17;display:flex;flex-direction:column;gap:8px;overflow:hidden;}
 .practice-link-panel__title{margin:0;line-height:1.35;}
 .practice-link-panel__help{font-size:11px;line-height:1.5;color:#A7B1AB;overflow-wrap:anywhere;}
