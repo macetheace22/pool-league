@@ -448,9 +448,9 @@ function TeamColumn({ teamName, rollups, team, isMasters, format, ratingTotal, b
   );
 }
 
-export default function Scoresheet({ match, practiceGame = null, profile = null, onClose, closeLabel = "Back to History" }) {
+export default function Scoresheet({ match, practiceGame = null, profile = null, onClose, closeLabel = "Back to History", canEditWagers = false, onWagersUpdated }) {
   return practiceGame
-    ? <PracticeScoresheetView game={practiceGame} profile={profile} onClose={onClose} closeLabel={closeLabel} />
+    ? <PracticeScoresheetView game={practiceGame} profile={profile} onClose={onClose} closeLabel={closeLabel} canEditWagers={canEditWagers} onWagersUpdated={onWagersUpdated} />
     : <LeagueScoresheet match={match} onClose={onClose} closeLabel={closeLabel} />;
 }
 
@@ -587,10 +587,14 @@ function practiceScoringMethodLabel(key) {
   return ({ race_to_points: "Race to Points", race_to_games: "Race to Games", best_of_games: "Best of X Games" })[key] ?? "Practice";
 }
 
-function PracticeScoresheetView({ game, profile, onClose, closeLabel }) {
+function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWagers = false, onWagersUpdated }) {
   const [results, setResults] = useState(undefined);
   const [events, setEvents] = useState(undefined);
   const [error, setError] = useState("");
+  const [editingWagers, setEditingWagers] = useState(false);
+  const [wagerDraft, setWagerDraft] = useState([]);
+  const [savingWagers, setSavingWagers] = useState(false);
+  const [wagerError, setWagerError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -617,6 +621,42 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel }) {
     }
     if (String(num) === String(game.opponent_player_num)) return game.opponent_name || `Player #${num}`;
     return `Player #${num}`;
+  };
+  const beginWagerEdit = () => {
+    setWagerDraft((results ?? []).map(result => ({
+      gameNumber: result.game_number,
+      betMode: result.bet_mode || game.bet_mode || "single",
+      betAmount: result.bet_amount == null ? (game.bet_amount == null ? "" : String(game.bet_amount)) : String(result.bet_amount),
+      betAmountOverride: result.bet_amount_override == null ? "" : String(result.bet_amount_override),
+    })));
+    setWagerError("");
+    setEditingWagers(true);
+  };
+  const updateWagerDraft = (index, field, value) => {
+    setWagerDraft(current => current.map((row, i) => i === index ? { ...row, [field]: value } : row));
+  };
+  const saveWagerEdit = async () => {
+    if (wagerDraft.some(row => !Number.isFinite(Number(row.betAmount)) || Number(row.betAmount) <= 0
+      || (row.betAmountOverride !== "" && (!Number.isFinite(Number(row.betAmountOverride)) || Number(row.betAmountOverride) <= 0)))) {
+      setWagerError("Enter a wager greater than $0 for every rack. Overrides are optional.");
+      return;
+    }
+    setSavingWagers(true);
+    setWagerError("");
+    try {
+      await db.updateCompletedPracticeWagers(game.id, wagerDraft.map(row => ({
+        ...row, betAmount: Number(row.betAmount),
+        betAmountOverride: row.betAmountOverride === "" ? null : Number(row.betAmountOverride),
+      })));
+      const refreshed = await db.listPracticeGameResults(game.id);
+      setResults(refreshed ?? []);
+      setEditingWagers(false);
+      onWagersUpdated?.();
+    } catch (e) {
+      setWagerError(e?.message || "Unable to save wager changes.");
+    } finally {
+      setSavingWagers(false);
+    }
   };
   const describeEvent = (event) => {
     const label = event.category === "shot"
@@ -652,20 +692,52 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel }) {
       {(results === undefined || events === undefined) && !error && <div className="empty-state-ss">Loading practice detail…</div>}
       {results && (
         <div className="practice-scoresheet__section">
-          <div className="practice-scoresheet__section-title">Game-by-game results</div>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+            <div className="practice-scoresheet__section-title">Game-by-game results</div>
+            {canEditWagers && results.length > 0 && !editingWagers && <button type="button" className="scoresheet-detail-options__toggle" onClick={beginWagerEdit}>Edit Wagers</button>}
+          </div>
           {results.length === 0 ? <div className="practice-scoresheet__empty">No individual game results were saved.</div> : (
             <div className="practice-scoresheet__table-wrap">
               <table className="practice-scoresheet__table">
-                <thead><tr><th>Game</th><th>You</th><th>{game.opponent_name || "Opponent"}</th><th>Winner</th></tr></thead>
+                <thead><tr><th>Game</th><th>You</th><th>{game.opponent_name || "Opponent"}</th><th>Winner</th><th>Wager</th></tr></thead>
                 <tbody>{displayResults.map(result => (
                   <tr key={result.id}>
                     <td>{result.game_number}</td>
                     <td>{result.my_points ?? (result.winner === "me" ? "Win" : "—")}</td>
                     <td>{result.opponent_points ?? (result.winner === "opponent" ? "Win" : "—")}</td>
                     <td>{result.winner === "me" ? "You" : game.opponent_name || "Opponent"}</td>
+                    <td>{result.bet_mode ? `${result.bet_mode === "double_or_nothing" ? "DNO" : "Single"} · ${Number(result.bet_amount_override ?? result.bet_amount ?? 0).toFixed(2)}` : "—"}</td>
                   </tr>
                 ))}</tbody>
               </table>
+            </div>
+          )}
+          {editingWagers && (
+            <div className="practice-wager-editor">
+              <div className="practice-scoresheet__section-title">Edit wager by rack</div>
+              <div className="practice-wager-editor__hint">Set the mode and starting/base amount for each rack. Use a rack override only when the actual wager differed from the normal progression. DNO doubles the active winner's prior streak; a loss resets that streak.</div>
+              {wagerDraft.map((row, index) => (
+                <div className="practice-wager-editor__row" key={row.gameNumber}>
+                  <strong>Game {row.gameNumber}</strong>
+                  <label>Mode
+                    <select value={row.betMode} onChange={e => updateWagerDraft(index, "betMode", e.target.value)}>
+                      <option value="single">Single Wager</option>
+                      <option value="double_or_nothing">Double or Nothing</option>
+                    </select>
+                  </label>
+                  <label>Base wager ($)
+                    <input type="number" min="0.01" step="0.01" inputMode="decimal" value={row.betAmount} onChange={e => updateWagerDraft(index, "betAmount", e.target.value)} placeholder="5.00"/>
+                  </label>
+                  <label>Rack override ($) · optional
+                    <input type="number" min="0.01" step="0.01" inputMode="decimal" value={row.betAmountOverride} onChange={e => updateWagerDraft(index, "betAmountOverride", e.target.value)} placeholder="Use calculated amount"/>
+                  </label>
+                </div>
+              ))}
+              {wagerError && <div className="error-msg">{wagerError}</div>}
+              <div style={{display:"flex",gap:8}}>
+                <button type="button" className="btn-primary" disabled={savingWagers} onClick={saveWagerEdit}>{savingWagers ? "Saving…" : "Save Wager Changes"}</button>
+                <button type="button" className="btn-secondary" disabled={savingWagers} onClick={() => {setEditingWagers(false);setWagerError("");}}>Cancel</button>
+              </div>
             </div>
           )}
         </div>
@@ -708,6 +780,15 @@ const css = `
 .practice-scoresheet__players>span{font-size:10px;color:#9FC4B4;}
 .practice-scoresheet__meta{font-size:10px;color:#9FC4B4;line-height:1.5;}
 .practice-scoresheet__section{display:flex;flex-direction:column;gap:7px;min-width:0;}
+.practice-wager-editor{display:flex;flex-direction:column;gap:9px;padding:11px;background:#1A1A1A;border:1px solid #333;border-radius:8px;}
+.practice-wager-editor__hint{font-size:10px;line-height:1.5;color:#999;}
+.practice-wager-editor__row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:9px;background:#202020;border:1px solid #333;border-radius:7px;}
+.practice-wager-editor__row>strong{grid-column:1/-1;font-size:11px;color:#9FC4B4;}
+.practice-wager-editor__row label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:#aaa;min-width:0;}
+.practice-wager-editor__row select,.practice-wager-editor__row input{width:100%;min-width:0;box-sizing:border-box;background:#111;color:#eee;border:1px solid #444;border-radius:6px;padding:8px;font:inherit;font-size:12px;}
+.practice-wager-editor__row label:last-child{grid-column:1/-1;}
+.practice-wager-editor button{flex:1;min-height:38px;}
+
 .practice-scoresheet__section-title{color:#9A9A9A;}
 .practice-scoresheet__empty{font-size:11px;color:#777;padding:10px;background:#1C1C1C;border-radius:7px;}
 .practice-scoresheet__table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #333;border-radius:7px;}
