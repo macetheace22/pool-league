@@ -922,6 +922,18 @@ describe("Section 104 manager-approved seasonal tournament reconciliation", () =
 });
 
 
+describe("Practice landing navigation intent", () => {
+  it("does not reapply the home query when the active Practice phase changes", () => {
+    const practice = read("src/Practice.jsx");
+    const start = practice.indexOf('const params = new URLSearchParams(location.search);');
+    const end = practice.indexOf('const activatePracticeSession', start);
+    const navigationEffect = practice.slice(start, end);
+    expect(navigationEffect).toContain('if (params.get("home") === "1")');
+    expect(navigationEffect).toContain('}, [location.search]);');
+    expect(navigationEffect).not.toContain('}, [location.search, phase]);');
+  });
+});
+
 describe("unfinished Practice session recovery query", () => {
   it("orders unfinished practice games by the existing played_at column", () => {
     const db = read("src/db.js");
