@@ -1649,26 +1649,14 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
         )}
         {recordStatus === "ready" && session.practiceType === "opponent" && (
           <div className="card" style={{marginBottom:10}}>
-            <div className="card__title">Betting</div>
-            <div style={{display:"flex",gap:8,marginTop:6}}>
-              <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => { setBetMode("single"); setBetError(""); }}>Single Wager</button>
-              <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => { setBetMode("double_or_nothing"); setBetError(""); }}>Double or Nothing</button>
+            <div className="card__title">Match Wager</div>
+            <div style={{fontSize:11,color:"#9A9A9A",marginTop:4}}>One wager is settled when the match is completed, not after each game.</div>
+            <div className="field" style={{marginTop:8}}>
+              <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
+              <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e => setBetAmount(e.target.value)} placeholder="$5" />
             </div>
-            {(() => {
-              const latest = gameLog.at(-1);
-              const dnoValue = latest?.myDnoValueAfter ?? 0;
-              const activeDno = betMode === "double_or_nothing" && dnoValue > 0;
-              return (
-                <>
-                  {activeDno && <div style={{fontSize:12,color:"#9FC4B4",marginTop:8}}>Your current DNO value: <strong>{"$"}{Number(dnoValue).toFixed(2)}</strong></div>}
-                  <div className="field" style={{marginTop:8}}><div className="form-label">{betMode === "double_or_nothing" ? (activeDno ? "Current DNO Value" : "Starting Wager") : "Wager"}</div>
-                    <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={activeDno ? dnoValue : betAmount} disabled={activeDno} onChange={e => setBetAmount(e.target.value)} placeholder="$5" />
-                  </div>
-                </>
-              );
-            })()}
             {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
-            <div style={{fontSize:11,color:"#888",marginTop:6}}>DNO wins double the current value for the next game. A DNO loss resets the DNO value to $0.</div>
+            <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game" ? "Single Game supports Single Wager only." : "Double or Nothing carries forward only after a win against this opponent; a loss resets the next wager to its starting amount."}</div>
           </div>
         )}
         <div className="play-tally">
