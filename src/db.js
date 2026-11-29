@@ -3092,16 +3092,6 @@ export async function removeMyPracticeOpponent(opponentId) {
   return row ?? { ok: false, reason: "error" };
 }
 
-  const trimmedFirstName = (firstName ?? "").trim();
-  const trimmedLastName = (lastName ?? "").trim();
-  if (!opponentId || !trimmedFirstName || !trimmedLastName) return false;
-  const { data, error } = await supabase.rpc("update_my_practice_opponent_name", {
-    p_opponent_id: opponentId,
-    p_first_name: trimmedFirstName,
-    p_last_name: trimmedLastName,
-  });
-  return !error && data === true;
-}
 // Narrow practice-link identity search: full name and username only, never contact details.
 export async function searchProfilesByUsername(query) {
   if (!query || query.trim().length < 2) return [];
