@@ -52,14 +52,19 @@ export function practiceOpponentNet(history = [], opponent) {
   // Match either identity so the selector agrees with the canonical Opponents
   // history total; OR matching ensures a row is never counted twice.
   const targetId = String(opponent.id ?? "");
+  const targetProfileId = String(opponent.linked_profile_id ?? "");
+  const matchesLinkedProfile = targetProfileId
+    && game.viewer_perspective === "linked"
+    && String(game.owner_profile_id ?? "") === targetProfileId;
   return (history ?? []).reduce((total, game) => {
     if (!game || game.practice_type === "skills_drills") return total;
     const matches = opponent.type === "player"
       ? ((game.viewer_perspective === "linked"
         ? String(game.owner_player_num ?? game.player_num ?? "") === targetNum
         : String(game.opponent_player_num ?? "") === targetNum)
-        || (targetId && String(game.opponent_id ?? "") === targetId))
-      : String(game.opponent_id ?? "") === targetId;
+        || (targetId && String(game.opponent_id ?? "") === targetId)
+        || matchesLinkedProfile)
+      : (String(game.opponent_id ?? "") === targetId || matchesLinkedProfile);
     if (!matches) return total;
     return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
   }, 0);
