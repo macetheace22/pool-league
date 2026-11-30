@@ -76,7 +76,7 @@ describe("regional ranking point rules", () => {
       calendarYear: 2026,
       teamId: "team-1",
       regularSeasonPlacement: 5,
-      seasonalChampionshipPlacement: 7,
+      seasonalChampionshipPlacement: 17,
     })).toEqual([]);
   });
 });
