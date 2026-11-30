@@ -37,6 +37,41 @@ export function countCommonPlayers(fallPlayerNums=[], priorTeamPlayerNums=[]) {
   return normalizedPlayers(fallPlayerNums).filter(p=>prior.has(p)).length;
 }
 
+/**
+ * Regional Team Championship prize tiers are based on how many calendar-year
+ * seasons the Fall team connects to. Each prior season is assessed separately:
+ * at least four players from that season's team must also appear on the Fall
+ * roster. The rulebook does not require the same four individuals in every
+ * season. Fall is always the current qualifying season.
+ */
+export function countRegionalPrizeSeasons(priorTeams=[], fallSeasonId=null) {
+  const priorSeasonIds=[...new Set((priorTeams??[])
+    .filter(row=>row?.continuityMet !== false && row?.seasonId != null)
+    .map(row=>String(row.seasonId)))].sort();
+  const seasonIds=fallSeasonId == null
+    ? priorSeasonIds
+    : [String(fallSeasonId), ...priorSeasonIds.filter(id=>id!==String(fallSeasonId))];
+  return { seasonIds, seasonCount: Math.min(seasonIds.length, 3) };
+}
+
+/** Return the rulebook §5.11 team prize for a division format and season count. */
+export function calculateRegionalTeamPrizeTier({ divisionFormat, seasonCount }={}) {
+  const format=String(divisionFormat??"").trim().toLowerCase();
+  const count=Number(seasonCount);
+  if (!Number.isInteger(count) || count<1 || count>3) {
+    return {eligible:false,reason:"invalid-season-count",divisionFormat:divisionFormat??null,seasonCount:null,prizeAmount:null};
+  }
+  const prizes={
+    open:[2000,3500,5000],
+    advanced:[5000,7500,10000],
+    masters:[5000,7500,15000],
+  };
+  if (!Object.prototype.hasOwnProperty.call(prizes,format)) {
+    return {eligible:false,reason:"unsupported-division-format",divisionFormat:divisionFormat??null,seasonCount:count,prizeAmount:null};
+  }
+  return {eligible:true,reason:null,divisionFormat:format,seasonCount:count,prizeAmount:prizes[format][count-1]};
+}
+
 export function buildRegionalTeamContinuity(fallTeams=[], rosterHistory=[], minimumCommonPlayers=4, eligiblePriorSeasonIds=null) {
   const allowedSeasonIds=eligiblePriorSeasonIds==null?null:new Set(eligiblePriorSeasonIds.map(String));
   const historyByTeam=new Map();
@@ -55,7 +90,9 @@ export function buildRegionalTeamContinuity(fallTeams=[], rosterHistory=[], mini
       const commonPlayers=fallPlayers.filter(p=>entry.players.has(p));
       return {priorTeamId,seasonId:entry.seasonId,commonPlayers,commonPlayerCount:commonPlayers.length,continuityMet:commonPlayers.length>=minimumCommonPlayers};
     }).filter(r=>r.continuityMet).sort((a,b)=>b.commonPlayerCount-a.commonPlayerCount||String(a.priorTeamId).localeCompare(String(b.priorTeamId)));
-    return {teamId:teamIdOf(team),teamNum:team?.teamNum??team?.team_num??null,playerNums:fallPlayers,priorTeams,continuityMet:priorTeams.length>0};
+    return {teamId:teamIdOf(team),teamNum:team?.teamNum??team?.team_num??null,
+      seasonId:team?.seasonId??team?.season_id??null,divisionFormat:team?.divisionFormat??team?.division_format??team?.format??null,
+      playerNums:fallPlayers,priorTeams,continuityMet:priorTeams.length>0};
   });
 }
 
@@ -79,9 +116,14 @@ export function buildRegionalQualificationSnapshot({
   const candidates=continuity.map(team=>{
     const eligiblePlayers=team.playerNums.filter(p=>(matchCounts.get(p)??0)>=minimumMatches);
     const carriedPriorTeams=team.priorTeams.map(prior=>({...prior,rankingPoints:pointsByTeam.get(prior.priorTeamId)??0}));
+    const prizeSeasons=countRegionalPrizeSeasons(carriedPriorTeams, team.seasonId??null);
+    const teamPrizeTier=team.divisionFormat
+      ? calculateRegionalTeamPrizeTier({divisionFormat:team.divisionFormat,seasonCount:prizeSeasons.seasonCount})
+      : null;
     const directRankingPoints=pointsByTeam.get(team.teamId)??0;
     const carriedRankingPoints=carriedPriorTeams.reduce((sum,row)=>sum+row.rankingPoints,0);
     return {...team,eligiblePlayers,ineligiblePlayers:team.playerNums.filter(p=>!eligiblePlayers.includes(p)),
+      qualifyingSeasonIds:prizeSeasons.seasonIds,qualifyingSeasonCount:prizeSeasons.seasonCount,teamPrizeTier,
       directRankingPoints,carriedRankingPoints,regionalRankingPoints:directRankingPoints+carriedRankingPoints,
       eligible:team.continuityMet,carriedPriorTeams};
   }).sort((a,b)=>b.regionalRankingPoints-a.regionalRankingPoints||String(a.teamId).localeCompare(String(b.teamId)));
