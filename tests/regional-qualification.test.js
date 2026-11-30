@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRegionalFallMatchCounts, buildRegionalQualificationSnapshot, buildRegionalTeamContinuity, calculateRegionalPointsPerSetAverage, countCommonPlayers, rankRegionalByeCandidates } from "../src/regionalQualification";
+import { buildRegionalFallMatchCounts, buildRegionalQualificationSnapshot, buildRegionalTeamContinuity, calculateRegionalPointsPerSetAverage, calculateRegionalTeamPrizeTier, countCommonPlayers, countRegionalPrizeSeasons, rankRegionalByeCandidates } from "../src/regionalQualification";
 
 describe("Regional Team Championship qualification", () => {
   it("requires four common Fall-roster players for continuity", () => {
@@ -8,6 +8,40 @@ describe("Regional Team Championship qualification", () => {
     const rows=buildRegionalTeamContinuity([{teamId:"fall-1",playerNums:["1","2","3","4","5"]}],
       [{teamId:"prior-1",playerNum:"1"},{teamId:"prior-1",playerNum:"2"},{teamId:"prior-1",playerNum:"3"},{teamId:"prior-1",playerNum:"4"},{teamId:"prior-2",playerNum:"1"},{teamId:"prior-2",playerNum:"2"},{teamId:"prior-2",playerNum:"3"}]);
     expect(rows[0].continuityMet).toBe(true); expect(rows[0].priorTeams.map(r=>r.priorTeamId)).toEqual(["prior-1"]);
+  });
+  it("counts qualifying prior seasons independently, allowing different four-player groups", () => {
+    const seasons=countRegionalPrizeSeasons([
+      {seasonId:"winter-2026",continuityMet:true,commonPlayers:["1","2","3","4"]},
+      {seasonId:"summer-2026",continuityMet:true,commonPlayers:["5","6","7","8"]},
+      {seasonId:"summer-2026",continuityMet:true,commonPlayers:["5","6","7","8"]}
+    ],"fall-2026");
+    expect(seasons).toEqual({seasonIds:["fall-2026","summer-2026","winter-2026"],seasonCount:3});
+  });
+  it("does not count a prior season without four-player continuity", () => {
+    expect(countRegionalPrizeSeasons([
+      {seasonId:"winter-2026",continuityMet:true},
+      {seasonId:"summer-2026",continuityMet:false}
+    ],"fall-2026")).toEqual({seasonIds:["fall-2026","winter-2026"],seasonCount:2});
+  });
+  it("calculates Open, Advanced, and Masters Regional prize tiers", () => {
+    expect([1,2,3].map(seasonCount=>calculateRegionalTeamPrizeTier({divisionFormat:"Open",seasonCount}).prizeAmount))
+      .toEqual([2000,3500,5000]);
+    expect([1,2,3].map(seasonCount=>calculateRegionalTeamPrizeTier({divisionFormat:"Advanced",seasonCount}).prizeAmount))
+      .toEqual([5000,7500,10000]);
+    expect([1,2,3].map(seasonCount=>calculateRegionalTeamPrizeTier({divisionFormat:"Masters",seasonCount}).prizeAmount))
+      .toEqual([5000,7500,15000]);
+    expect(calculateRegionalTeamPrizeTier({divisionFormat:"Unknown",seasonCount:2}).eligible).toBe(false);
+    expect(calculateRegionalTeamPrizeTier({divisionFormat:"Open",seasonCount:4}).eligible).toBe(false);
+  });
+  it("allows a single-season Fall team to qualify without prior-season continuity", () => {
+    const s=buildRegionalQualificationSnapshot({
+      fallTeams:[{teamId:"fall-open",seasonId:"fall-2026",divisionFormat:"Open",playerNums:["1","2","3","4"]}],
+      fallPlayerMatchCounts:[{playerNum:"1",matchCount:4},{playerNum:"2",matchCount:4},{playerNum:"3",matchCount:4},{playerNum:"4",matchCount:4}]
+    });
+    expect(s.candidates[0].eligible).toBe(false);
+    expect(s.candidates[0].continuityMet).toBe(false);
+    expect(s.candidates[0].qualifyingSeasonCount).toBe(1);
+    expect(s.candidates[0].teamPrizeTier.prizeAmount).toBe(2000);
   });
   it("uses player identity rather than team names or numbers", () => {
     const s=buildRegionalQualificationSnapshot({fallTeams:[{teamId:"new-team-id",teamNum:"999",playerNums:["1","2","3","4"]}],
@@ -31,6 +65,7 @@ describe("Regional Team Championship qualification", () => {
   it("does not carry points without four common players", () => {
     const s=buildRegionalQualificationSnapshot({fallTeams:[{teamId:"fall-1",playerNums:["1","2","3","4"]}],
       rosterHistory:[{teamId:"prior-1",playerNum:"1"},{teamId:"prior-1",playerNum:"2"},{teamId:"prior-1",playerNum:"3"}],
+      fallPlayerMatchCounts:[{playerNum:"1",matchCount:4}],
       rankingPoints:[{teamId:"prior-1",points:100}]});
     expect(s.qualifyingTeam).toBeNull(); expect(s.candidates[0].regionalRankingPoints).toBe(0);
   });
@@ -148,8 +183,8 @@ describe("Regional qualification Supabase data adapter", () => {
       {id:"fall-2025",type:"Fall",year:2025}
     ],
     divisions:[
-      {id:"dw",season_id:"winter-2026"},{id:"ds",season_id:"summer-2026"},
-      {id:"df",season_id:"fall-2026"},{id:"dold",season_id:"fall-2025"}
+      {id:"dw",season_id:"winter-2026",format:"Open"},{id:"ds",season_id:"summer-2026",format:"Open"},
+      {id:"df",season_id:"fall-2026",format:"Open"},{id:"dold",season_id:"fall-2025",format:"Open"}
     ],
     teams:[
       {id:"tw",division_id:"dw",team_num:"W01",is_bye:false},
@@ -178,12 +213,17 @@ describe("Regional qualification Supabase data adapter", () => {
     const {loadRegionalQualificationInputs}=await import("../src/regionalData");
     const result=await loadRegionalQualificationInputs(fakeClient(tables),{calendarYear:2026,fallSeasonId:"fall-2026"});
     expect(result.eligiblePriorSeasonIds).toEqual(["winter-2026","summer-2026"]);
-    expect(result.fallTeams).toEqual([{teamId:"tf",teamNum:"F01",playerNums:["1","2","3","4","5"]}]);
+    expect(result.fallTeams).toEqual([{teamId:"tf",teamNum:"F01",seasonId:"fall-2026",divisionFormat:"Open",playerNums:["1","2","3","4","5"]}]);
     expect(result.rosterHistory).toHaveLength(8);
     expect(result.rosterHistory.every(row=>["winter-2026","summer-2026"].includes(row.seasonId))).toBe(true);
     expect(result.fallPlayerMatchCounts.find(row=>row.playerNum==="1").matchCount).toBe(2);
     expect(result.qualification.candidates[0].carriedRankingPoints).toBe(10);
     expect(result.qualification.candidates[0].priorTeams).toHaveLength(2);
+    expect(result.qualification.candidates[0].qualifyingSeasonIds).toEqual(["fall-2026","summer-2026","winter-2026"]);
+    expect(result.qualification.candidates[0].qualifyingSeasonCount).toBe(3);
+    expect(result.qualification.candidates[0].teamPrizeTier).toEqual({
+      eligible:true,reason:null,divisionFormat:"open",seasonCount:3,prizeAmount:5000
+    });
     expect(result.rankingPoints).toHaveLength(2);
   });
   it("rejects a non-Fall or wrong-year selected season", async () => {
