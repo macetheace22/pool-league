@@ -646,3 +646,11 @@ For every implementation PR:
 - Query errors from the current-snapshot readers now throw rather than silently becoming an empty report, so a failed database read cannot be mistaken for a valid no-data state.
 - No SQL/schema change is expected. Automated tests cover valid single-week MVP snapshots, mixed/missing weeks, missing/duplicate/gapped positions, and empty reports; existing playoff standings tests cover complete/incomplete expected team sets and report-week consistency.
 - PR #241 is merged to main. The implementation closes the code gap described above; no live IBA partial-import scenario is claimed as tested. Live acceptance remains a separate deferred validation item.
+
+
+### §5.11 Regional ranking-award source preview — PR in progress
+
+- The ranking rules helper supports source-traceable regular-season placement awards and **3 points for each individual Division Championship playoff match win**.
+- The source builder excludes Consolation bracket results, bye advancements, and winner IDs that are not one of the recorded match participants. Each playoff award points to its individual playoff match record.
+- The read-only getRegionalRankingAwardPreview(calendarYear) adapter assembles awards only from inactive/completed seasons, validated division-wide official IBA standings, and recorded Championship playoff results. Active seasons are skipped so an interim weekly standings report cannot be treated as final.
+- This remains foundation/read-only preview work: it does not write to the regional_ranking_points ledger, does not include Seasonal Championship Tournament placements (those require authoritative final placements from the reusable IBA tournament import), and does not add UI. Automated tests cover placement source mapping, per-match playoff awards, and exclusions. Live acceptance is limited by the currently empty source tables.
