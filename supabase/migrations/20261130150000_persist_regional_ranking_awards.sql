@@ -86,6 +86,8 @@ begin
             and m.bracket_type = 'championship' and m.winner_team_id = v_team_id
             and m.team_home_id is not null and m.team_away_id is not null
             and v_team_id in (m.team_home_id, m.team_away_id)
+            and coalesce(m.is_bye_home, false) = false
+            and coalesce(m.is_bye_away, false) = false
         ) then
         raise exception 'Division Championship award does not match an individual recorded Championship match win.';
       end if;
