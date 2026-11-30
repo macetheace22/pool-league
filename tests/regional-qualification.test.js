@@ -172,8 +172,8 @@ describe("Regional qualification Supabase data adapter", () => {
       {id:"fall-2025",type:"Fall",year:2025}
     ],
     divisions:[
-      {id:"dw",season_id:"winter-2026"},{id:"ds",season_id:"summer-2026"},
-      {id:"df",season_id:"fall-2026"},{id:"dold",season_id:"fall-2025"}
+      {id:"dw",season_id:"winter-2026",format:"Open"},{id:"ds",season_id:"summer-2026",format:"Open"},
+      {id:"df",season_id:"fall-2026",format:"Open"},{id:"dold",season_id:"fall-2025",format:"Open"}
     ],
     teams:[
       {id:"tw",division_id:"dw",team_num:"W01",is_bye:false},
@@ -202,12 +202,17 @@ describe("Regional qualification Supabase data adapter", () => {
     const {loadRegionalQualificationInputs}=await import("../src/regionalData");
     const result=await loadRegionalQualificationInputs(fakeClient(tables),{calendarYear:2026,fallSeasonId:"fall-2026"});
     expect(result.eligiblePriorSeasonIds).toEqual(["winter-2026","summer-2026"]);
-    expect(result.fallTeams).toEqual([{teamId:"tf",teamNum:"F01",playerNums:["1","2","3","4","5"]}]);
+    expect(result.fallTeams).toEqual([{teamId:"tf",teamNum:"F01",seasonId:"fall-2026",divisionFormat:"Open",playerNums:["1","2","3","4","5"]}]);
     expect(result.rosterHistory).toHaveLength(8);
     expect(result.rosterHistory.every(row=>["winter-2026","summer-2026"].includes(row.seasonId))).toBe(true);
     expect(result.fallPlayerMatchCounts.find(row=>row.playerNum==="1").matchCount).toBe(2);
     expect(result.qualification.candidates[0].carriedRankingPoints).toBe(10);
     expect(result.qualification.candidates[0].priorTeams).toHaveLength(2);
+    expect(result.qualification.candidates[0].qualifyingSeasonIds).toEqual(["fall-2026","summer-2026","winter-2026"]);
+    expect(result.qualification.candidates[0].qualifyingSeasonCount).toBe(3);
+    expect(result.qualification.candidates[0].teamPrizeTier).toEqual({
+      eligible:true,reason:null,divisionFormat:"open",seasonCount:3,prizeAmount:5000
+    });
     expect(result.rankingPoints).toHaveLength(2);
   });
   it("rejects a non-Fall or wrong-year selected season", async () => {
