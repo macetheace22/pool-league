@@ -34,7 +34,7 @@ begin
   end if;
 
   if p_calendar_year is null or p_calendar_year not between 2000 and 2200
-    or jsonb_typeof(p_awards) <> 'array' then
+    or p_awards is null or jsonb_typeof(p_awards) is distinct from 'array' then
     raise exception 'A valid calendar year and award array are required.';
   end if;
 
