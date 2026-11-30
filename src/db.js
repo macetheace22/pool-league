@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { loadRegionalQualificationInputs } from "./regionalData";
 import { getActiveTeamIds, getCaptainTeamIds } from "./teamMembership";
 import { eligibilityByPlayerNum, latestPlayoffEligibilityRows } from "./playoffEligibility";
 import { buildRosterSyncPlan } from "./rosterReconciliation";
@@ -728,6 +729,10 @@ export async function revokeInviteCode(code) {
 }
 
 // ─── Seasons ────────────────────────────────────────────────────────────────
+export async function getRegionalQualificationInputs(options) {
+  return loadRegionalQualificationInputs(supabase, options);
+}
+
 export async function listSeasons() {
   const { data } = await supabase.from("seasons").select("*, divisions(*)").order("created_at");
   return data ?? [];
