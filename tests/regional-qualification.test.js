@@ -33,6 +33,16 @@ describe("Regional Team Championship qualification", () => {
     expect(calculateRegionalTeamPrizeTier({divisionFormat:"Unknown",seasonCount:2}).eligible).toBe(false);
     expect(calculateRegionalTeamPrizeTier({divisionFormat:"Open",seasonCount:4}).eligible).toBe(false);
   });
+  it("allows a single-season Fall team to qualify without prior-season continuity", () => {
+    const s=buildRegionalQualificationSnapshot({
+      fallTeams:[{teamId:"fall-open",seasonId:"fall-2026",divisionFormat:"Open",playerNums:["1","2","3","4"]}],
+      fallPlayerMatchCounts:[{playerNum:"1",matchCount:4},{playerNum:"2",matchCount:4},{playerNum:"3",matchCount:4},{playerNum:"4",matchCount:4}]
+    });
+    expect(s.qualifyingTeam?.eligible).toBe(true);
+    expect(s.qualifyingTeam?.continuityMet).toBe(false);
+    expect(s.qualifyingTeam?.qualifyingSeasonCount).toBe(1);
+    expect(s.qualifyingTeam?.teamPrizeTier.prizeAmount).toBe(2000);
+  });
   it("uses player identity rather than team names or numbers", () => {
     const s=buildRegionalQualificationSnapshot({fallTeams:[{teamId:"new-team-id",teamNum:"999",playerNums:["1","2","3","4"]}],
       rosterHistory:[{teamId:"old-team-id",teamNum:"111",playerNum:"1"},{teamId:"old-team-id",teamNum:"111",playerNum:"2"},{teamId:"old-team-id",teamNum:"111",playerNum:"3"},{teamId:"old-team-id",teamNum:"111",playerNum:"4"}],
