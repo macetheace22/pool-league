@@ -1368,17 +1368,16 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   const practiceLosses = scopedPracticeGames.filter(g => g.winner === "opponent").length;
   const practiceGameWins = scopedPracticeGames.reduce((total, game) => total + Number(game.game_wins ?? 0), 0);
   const practiceGameLosses = scopedPracticeGames.reduce((total, game) => total + Number(game.game_losses ?? 0), 0);
-  const combinedGameWins = (includeLeague ? leagueWins : 0) + (includePractice ? practiceGameWins : 0);
-  const combinedGameLosses = (includeLeague ? leagueLosses : 0) + (includePractice ? practiceGameLosses : 0);
-  const combinedGameDecided = combinedGameWins + combinedGameLosses;
-  const combinedGameWinPct = combinedGameDecided ? Math.round((combinedGameWins / combinedGameDecided) * 100) : null;
+  const leagueWinPct = leagueWins + leagueLosses ? Math.round((leagueWins / (leagueWins + leagueLosses)) * 100) : null;
+  const practiceMatchWinPct = practiceWins + practiceLosses ? Math.round((practiceWins / (practiceWins + practiceLosses)) * 100) : null;
+  const practiceGameWinPct = practiceGameWins + practiceGameLosses ? Math.round((practiceGameWins / (practiceGameWins + practiceGameLosses)) * 100) : null;
   const statBoxes = includeLeague && includePractice ? [
-    { label: "League Sets", value: leagueSets },
-    { label: "Practice Matches", value: practiceWins + "–" + practiceLosses },
-    { label: "Practice Games", value: practiceGameWins + "–" + practiceGameLosses },
-    { label: "League Set W/L", value: leagueWins + "–" + leagueLosses },
-    { label: "Combined Games W/L", value: combinedGameWins + "–" + combinedGameLosses },
-    { label: "Game Win %", value: combinedGameWinPct != null ? combinedGameWinPct + "%" : "—" },
+    { label: "League Sets W/L", value: leagueWins + "–" + leagueLosses },
+    { label: "Practice Matches W/L", value: practiceWins + "–" + practiceLosses },
+    { label: "Practice Games W/L", value: practiceGameWins + "–" + practiceGameLosses },
+    { label: "League Set Win %", value: leagueWinPct != null ? leagueWinPct + "%" : "—" },
+    { label: "Practice Match Win %", value: practiceMatchWinPct != null ? practiceMatchWinPct + "%" : "—" },
+    { label: "Practice Game Win %", value: practiceGameWinPct != null ? practiceGameWinPct + "%" : "—" },
   ] : includeLeague ? [
     { label: "Sets Played", value: leagueSets },
     { label: "Wins", value: leagueWins },
@@ -1445,7 +1444,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
       {includeLeague && seasonRecord === undefined && <Loader />}
       {(includeLeague || includePractice) && (
         <div className="card">
-          <div className="card__title">{includeLeague && includePractice ? "Combined Record" : includePractice ? "Practice Record" : effectiveScopeMode === "career" ? "Career Record" : "Season Record"}</div>
+          <div className="card__title">{includeLeague && includePractice ? "Record Summary" : includePractice ? "Practice Record" : effectiveScopeMode === "career" ? "Career Record" : "Season Record"}</div>
           {(!includeLeague && practiceGamesLoading) ? <Loader /> : practiceGamesError && includePractice ? <div className="error-msg">Unable to load practice stats: {practiceGamesError}</div> : statBoxes.every(box => box.value === 0 || box.value === "—") ? <div className="dash-empty">No completed results are recorded for the selected play.</div>
             : (
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginTop:6}}>
