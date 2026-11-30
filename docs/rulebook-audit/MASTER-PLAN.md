@@ -61,18 +61,29 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 
 ### Section 5.11 Regional Team Championship — requirements audit and implementation foundation
 
-**Requirements audited:** Regional ranking points accumulate throughout the **calendar year**, across Winter, Summer, and Fall. The Fall roster determines the qualifying team. At least four common players must connect the Fall roster to a prior Winter/Summer team for that prior team's ranking credits to carry forward. Regional eligibility also requires the qualifying Fall-roster players to have played at least four matches. Ranking points are awarded for regular-season placement, Seasonal Championship Tournament placement, and Division Championship playoff wins. Regional bye ties use the highest points-per-set average across seasons in which Regional points were earned.
+**Requirements audited:** Regional ranking points accumulate throughout the **calendar year**, across Winter, Summer, and Fall. The Fall roster determines the qualifying team. At least four common players must connect the Fall roster to a prior Winter/Summer team for that prior team's ranking credits to carry forward. Regional eligibility also requires Fall-roster players to have played at least four matches. Ranking points are awarded for regular-season placement, Seasonal Championship Tournament placement, and Division Championship playoff wins. Regional bye ties use the highest points-per-set average across seasons in which Regional points were earned.
 
-**Current-code/data evidence:** The existing app already has the necessary underlying concepts in seasons, divisions, teams, players, player_team_roster_history, completed_matches, and authoritative standings_adjustments. The reusable seasonal tournament tables are specific to the league's seasonal Championship/Consolation process and are not being repurposed as the permanent Regional tournament model. No Regional ranking ledger, calendar-year accumulation, four-player continuity calculation, qualifying-team calculation, or Regional points-per-set bye ranking existed.
+**Current-code/data evidence:** The existing app provides the underlying roster-history and completed-match concepts needed for this calculation, plus authoritative imported standings and the new regional_ranking_points ledger. The reusable seasonal tournament tables remain specific to the league's seasonal Championship/Consolation process and are not being repurposed as the permanent Regional tournament model.
 
-**PR #389 — Regional ranking ledger foundation:** adds a reusable, traceable regional_ranking_points ledger and pure point-rule helpers. The ledger stores one underlying award per row with calendar year, team, source season, source record, award category, achievement/placement, points, and the historical sets-played denominator needed by the Regional bye tie-break. The migration enables RLS, exposes authenticated reads, and limits management writes to active managers. This PR does **not** yet calculate Fall qualification, four-player continuity, or Regional bye rankings.
+**PR #389 — Regional ranking ledger foundation:** merged and SQL applied. The ledger stores one underlying award per row with calendar year, team, source season, source record, award category, achievement/placement, points, and the historical sets-played denominator needed by the Regional bye tie-break. It does not reset points at season boundaries.
+
+**PR #391 — Regional qualification foundation:** adds a pure calculation layer for Fall-team continuity and qualification inputs. It:
+- identifies Fall teams from the supplied Fall roster and preserves team UUID as the primary team identity;
+- compares Fall player numbers to historical player/team associations rather than team name, team number, captain, division, night, or location;
+- requires at least four common players before a prior Winter/Summer team's Regional ranking credits can carry forward;
+- keeps the Fall player four-match eligibility calculation separate from team continuity, so missing match evidence does not silently change historical roster relationships;
+- combines direct and eligible carried ranking points into a Regional ranking total for candidate Fall teams;
+- orders candidates by Regional ranking points and exposes the qualifying candidate without inventing a winner when required evidence is absent.
+
+This PR is intentionally a **calculation foundation**, not the final production qualification workflow. The next step is to connect these helpers to the authoritative Fall roster/match data and Regional ranking ledger, then add the Regional points-per-set bye ranking. No separate Regional team table is introduced.
 
 **Point rules captured by the foundation:**
 - Regular-season placement: 1st = 6, 2nd = 4, 3rd = 2, 4th = 1.
 - Seasonal Championship Tournament placement: 1st = 20, 2nd = 14, 3rd = 10, 4th = 7, 5th = 4, 6th = 2.
 - Division Championship playoff win = 3 points.
 
-**Important boundary:** The ledger is an award/history layer, not a replacement for authoritative IBA standings or tournament results. Calendar-year accumulation is represented by calendar_year; points are not reset at season boundaries. Future qualification logic must derive from this ledger plus authoritative roster/match history and imported tournament/standings results.
+**Important boundary:** The Regional ledger remains the award/history layer; authoritative IBA standings, roster imports, completed-match history, and the future reusable tournament import remain their respective sources. Calendar-year accumulation is represented by calendar year, not season.
+
 ### Section 5.8–5.14 — agreed dispositions and remaining audit
 
 - **5.8:** Closed as Manual process — agreed. Captains/Tournament Director handle tournament multi-team/event limits, same-match restrictions/exceptions, delayed sets, withdrawals, resulting forfeits, and stalling. Existing forfeit recording is sufficient; no app changes.
