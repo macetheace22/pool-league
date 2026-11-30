@@ -87,3 +87,79 @@ export function buildRegionalQualificationSnapshot({
   }).sort((a,b)=>b.regionalRankingPoints-a.regionalRankingPoints||String(a.teamId).localeCompare(String(b.teamId)));
   return {complete:candidates.length>0,candidates,qualifyingTeam:candidates.find(t=>t.eligible)??null,minimumCommonPlayers,minimumMatches,calendarYear};
 }
+
+
+/**
+ * Calculate points per set across the candidate's own and continuity-linked
+ * prior team IDs. Award rows may repeat the team-season sets-played total;
+ * count that denominator once per team-season and fail closed on conflicts.
+ */
+export function calculateRegionalPointsPerSetAverage({teamIds=[],rankingPoints=[],calendarYear=null}={}) {
+  const eligibleTeamIds=new Set((teamIds??[]).filter(Boolean).map(String));
+  const groups=new Map();
+  for (const row of rankingPoints??[]) {
+    const teamId=teamIdOf(row);
+    if (!teamId || !eligibleTeamIds.has(String(teamId))) continue;
+    if (calendarYear!=null && Number(row.calendarYear??row.calendar_year)!==Number(calendarYear)) continue;
+    const seasonId=row.sourceSeasonId??row.source_season_id??null;
+    const rawSets=row.setsPlayed??row.sets_played;
+    const setsPlayed=rawSets==null?null:Number(rawSets);
+    const points=Number(row.points);
+    if (!seasonId) return {complete:false,reason:"missing-source-season",pointsPerSet:null,totalPoints:null,totalSetsPlayed:null,seasons:[]};
+    if (!Number.isFinite(points) || points<0) return {complete:false,reason:"invalid-points",pointsPerSet:null,totalPoints:null,totalSetsPlayed:null,seasons:[]};
+    const key=`${teamId}::${seasonId}`;
+    const group=groups.get(key)??{teamId:String(teamId),seasonId:String(seasonId),points:0,setsPlayed:null};
+    if (setsPlayed==null || !Number.isFinite(setsPlayed) || setsPlayed<=0) group.invalidDenominator=true;
+    else if (group.setsPlayed!=null && group.setsPlayed!==setsPlayed) group.inconsistentDenominator=true;
+    else group.setsPlayed=setsPlayed;
+    group.points+=points;
+    groups.set(key,group);
+  }
+  if (!groups.size) return {complete:false,reason:"no-ranking-awards",pointsPerSet:null,totalPoints:0,totalSetsPlayed:0,seasons:[]};
+  const seasons=[...groups.values()].sort((a,b)=>a.seasonId.localeCompare(b.seasonId)||a.teamId.localeCompare(b.teamId));
+  const invalid=seasons.find(s=>s.invalidDenominator||s.inconsistentDenominator||s.setsPlayed==null);
+  if (invalid) return {complete:false,reason:invalid.inconsistentDenominator?"inconsistent-season-denominator":"missing-or-invalid-season-denominator",
+    pointsPerSet:null,totalPoints:seasons.reduce((sum,s)=>sum+s.points,0),totalSetsPlayed:null,seasons};
+  const totalPoints=seasons.reduce((sum,s)=>sum+s.points,0);
+  const totalSetsPlayed=seasons.reduce((sum,s)=>sum+s.setsPlayed,0);
+  return {complete:true,reason:null,totalPoints,totalSetsPlayed,pointsPerSet:totalPoints/totalSetsPlayed,seasons};
+}
+
+/** Apply points-per-set only when annual Regional ranking points are tied. */
+export function rankRegionalByeCandidates(candidates=[],rankingPoints=[],calendarYear=null) {
+  const byPoints=new Map();
+  for (const candidate of candidates??[]) {
+    const points=Number(candidate.regionalRankingPoints??candidate.rankingPoints??0);
+    const group=byPoints.get(points)??[];
+    const teamIds=[candidate.teamId,...(candidate.priorTeams??[]).map(row=>row.priorTeamId)].filter(Boolean);
+    const average=calculateRegionalPointsPerSetAverage({teamIds,rankingPoints,calendarYear});
+    group.push({...candidate,regionalRankingPoints:points,pointsPerSet:average,byeTieBreakStatus:"not-needed"});
+    byPoints.set(points,group);
+  }
+  const rankedTeams=[],unresolvedTies=[];
+  for (const points of [...byPoints.keys()].sort((a,b)=>b-a)) {
+    const group=byPoints.get(points);
+    if (group.length===1) { rankedTeams.push(group[0]); continue; }
+    if (!group.every(team=>team.pointsPerSet.complete)) {
+      const unresolved=group.map(team=>({...team,byeTieBreakStatus:"insufficient-data"}));
+      rankedTeams.push(...unresolved);
+      unresolvedTies.push({rankingPoints:points,reason:"insufficient-points-per-set-data",teamIds:unresolved.map(team=>team.teamId)});
+      continue;
+    }
+    group.sort((a,b)=>b.pointsPerSet.pointsPerSet-a.pointsPerSet.pointsPerSet);
+    for (const team of group) {
+      const tiedWith=group.filter(other=>other!==team && other.pointsPerSet.pointsPerSet===team.pointsPerSet.pointsPerSet);
+      team.byeTieBreakStatus=tiedWith.length?"still-tied":"resolved";
+      team.tiedWith=tiedWith.map(other=>other.teamId);
+    }
+    for (let i=0;i<group.length;) {
+      let j=i+1;
+      while(j<group.length && group[j].pointsPerSet.pointsPerSet===group[i].pointsPerSet.pointsPerSet) j++;
+      if(j-i>1) unresolvedTies.push({rankingPoints:points,pointsPerSet:group[i].pointsPerSet.pointsPerSet,
+        reason:"points-per-set-also-tied",teamIds:group.slice(i,j).map(team=>team.teamId)});
+      i=j;
+    }
+    rankedTeams.push(...group);
+  }
+  return {rankedTeams,unresolvedTies,complete:unresolvedTies.length===0};
+}
