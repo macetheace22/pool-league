@@ -67,6 +67,8 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 
 **PR #389 — Regional ranking ledger foundation:** merged and SQL applied. The ledger stores one underlying award per row with calendar year, team, source season, source record, award category, achievement/placement, points, and the historical sets-played denominator needed by the Regional bye tie-break. It does not reset points at season boundaries.
 
+**PR #392 — Regional qualification season and match-count hardening:** extends the pure qualification layer so prior-team continuity can be limited to the actual Winter/Summer season IDs for the ranking year; ledger awards are summed only for the requested calendar year; and player eligibility counts distinct completed matches from the selected Fall season. Each match counts once per player even if the player appears in multiple sets, and a set with no recorded racks does not count as participation. The helper fails closed for match counting when no Fall season ID is supplied. This remains a calculation foundation; it does not yet query Supabase or present a manager workflow. The live database currently has no roster/match/ledger rows, so no production qualification result is claimed.
+
 **PR #391 — Regional qualification foundation:** adds a pure calculation layer for Fall-team continuity and qualification inputs. It:
 - identifies Fall teams from the supplied Fall roster and preserves team UUID as the primary team identity;
 - compares Fall player numbers to historical player/team associations rather than team name, team number, captain, division, night, or location;
@@ -75,7 +77,7 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 - combines direct and eligible carried ranking points into a Regional ranking total for candidate Fall teams;
 - orders candidates by Regional ranking points and exposes the qualifying candidate without inventing a winner when required evidence is absent.
 
-This PR is intentionally a **calculation foundation**, not the final production qualification workflow. The next step is to connect these helpers to the authoritative Fall roster/match data and Regional ranking ledger, then add the Regional points-per-set bye ranking. No separate Regional team table is introduced.
+This PR is intentionally a **calculation foundation**, not the final production qualification workflow. PR #392 hardens that foundation by restricting historical continuity to explicitly supplied eligible prior-season IDs, restricting ledger totals to the requested calendar year, and deriving the Fall four-match counts from distinct completed matches in the specified Fall season. A player counts once per match, regardless of the number of sets/racks played, and only when at least one rack was recorded. The helper remains pure: a future database adapter must supply season-scoped roster history (the historical team’s season is resolved through its team/division relationship), the selected Fall season’s completed matches, and ledger rows. No separate Regional team table is introduced.
 
 **Point rules captured by the foundation:**
 - Regular-season placement: 1st = 6, 2nd = 4, 3rd = 2, 4th = 1.
