@@ -123,3 +123,79 @@ describe("Regional Team Championship bye tie-break", () => {
     expect(ranked.unresolvedTies[0].reason).toBe("points-per-set-also-tied");
   });
 });
+
+
+describe("Regional qualification Supabase data adapter", () => {
+  function fakeClient(tables) {
+    return {
+      from(table) {
+        let rows=[...(tables[table]??[])];
+        const query={
+          select(){return query;},
+          eq(field,value){rows=rows.filter(row=>String(row[field])===String(value));return query;},
+          in(field,values){const allowed=new Set(values.map(String));rows=rows.filter(row=>allowed.has(String(row[field])));return query;},
+          then(resolve,reject){return Promise.resolve({data:rows,error:null}).then(resolve,reject);}
+        };
+        return query;
+      }
+    };
+  }
+  const tables={
+    seasons:[
+      {id:"winter-2026",type:"Winter",year:2026},
+      {id:"summer-2026",type:"Summer",year:2026},
+      {id:"fall-2026",type:"Fall",year:2026},
+      {id:"fall-2025",type:"Fall",year:2025}
+    ],
+    divisions:[
+      {id:"dw",season_id:"winter-2026"},{id:"ds",season_id:"summer-2026"},
+      {id:"df",season_id:"fall-2026"},{id:"dold",season_id:"fall-2025"}
+    ],
+    teams:[
+      {id:"tw",division_id:"dw",team_num:"W01",is_bye:false},
+      {id:"ts",division_id:"ds",team_num:"S01",is_bye:false},
+      {id:"tf",division_id:"df",team_num:"F01",is_bye:false},
+      {id:"bye",division_id:"df",team_num:"F02",is_bye:true},
+      {id:"old",division_id:"dold",team_num:"O01",is_bye:false}
+    ],
+    rosters:["1","2","3","4","5"].map(player_num=>({team_id:"tf",player_num})),
+    player_team_roster_history:["1","2","3","4"].flatMap(player_num=>[
+      {team_id:"tw",division_id:"dw",player_num},
+      {team_id:"ts",division_id:"ds",player_num}
+    ]),
+    completed_matches:[
+      {id:"m1",season_id:"fall-2026",is_makeup_pending:false,state:{sets:[{playerHome:{num:"1"},playerAway:{num:"2"},racks:[{}]}]}},
+      {id:"m2",season_id:"fall-2026",is_makeup_pending:false,state:{sets:[{playerHome:{num:"1"},playerAway:{num:"2"},racks:[{}]}]}},
+      {id:"pending",season_id:"fall-2026",is_makeup_pending:true,state:{sets:[{playerHome:{num:"1"},playerAway:{num:"2"},racks:[{}]}]}}
+    ],
+    regional_ranking_points:[
+      {id:"p1",team_id:"tw",calendar_year:2026,source_season_id:"winter-2026",points:6,sets_played:100},
+      {id:"p2",team_id:"ts",calendar_year:2026,source_season_id:"summer-2026",points:4,sets_played:80},
+      {id:"old-p",team_id:"old",calendar_year:2025,source_season_id:"fall-2025",points:99,sets_played:10}
+    ]
+  };
+  it("resolves season-scoped roster history and assembles Fall qualification inputs", async () => {
+    const {loadRegionalQualificationInputs}=await import("../src/regionalData");
+    const result=await loadRegionalQualificationInputs(fakeClient(tables),{calendarYear:2026,fallSeasonId:"fall-2026"});
+    expect(result.eligiblePriorSeasonIds).toEqual(["winter-2026","summer-2026"]);
+    expect(result.fallTeams).toEqual([{teamId:"tf",teamNum:"F01",playerNums:["1","2","3","4","5"]}]);
+    expect(result.rosterHistory).toHaveLength(8);
+    expect(result.rosterHistory.every(row=>["winter-2026","summer-2026"].includes(row.seasonId))).toBe(true);
+    expect(result.fallPlayerMatchCounts.find(row=>row.playerNum==="1").matchCount).toBe(2);
+    expect(result.qualification.candidates[0].carriedRankingPoints).toBe(10);
+    expect(result.qualification.candidates[0].priorTeams).toHaveLength(2);
+    expect(result.rankingPoints).toHaveLength(2);
+  });
+  it("rejects a non-Fall or wrong-year selected season", async () => {
+    const {loadRegionalQualificationInputs}=await import("../src/regionalData");
+    await expect(loadRegionalQualificationInputs(fakeClient(tables),{calendarYear:2026,fallSeasonId:"fall-2025"}))
+      .rejects.toThrow("not a Fall season");
+    await expect(loadRegionalQualificationInputs(fakeClient(tables),{calendarYear:2026,fallSeasonId:"winter-2026"}))
+      .rejects.toThrow("not a Fall season");
+  });
+  it("requires explicit year and Fall season", async () => {
+    const {loadRegionalQualificationInputs}=await import("../src/regionalData");
+    await expect(loadRegionalQualificationInputs(fakeClient(tables),{fallSeasonId:"fall-2026"})).rejects.toThrow("calendar year");
+    await expect(loadRegionalQualificationInputs(fakeClient(tables),{calendarYear:2026})).rejects.toThrow("Fall season");
+  });
+});
