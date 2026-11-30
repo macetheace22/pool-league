@@ -11,8 +11,10 @@ describe("regional ranking point rules", () => {
     expect([1, 2, 3, 4, 5].map(regionalRegularSeasonPlacementPoints)).toEqual([6, 4, 2, 1, 0]);
   });
 
-  it("awards seasonal championship placement points for places 1 through 6", () => {
-    expect([1, 2, 3, 4, 5, 6, 7].map(regionalSeasonalChampionshipPlacementPoints)).toEqual([20, 14, 10, 7, 4, 2, 0]);
+  it("awards Seasonal Championship placement points by the full rulebook bands through 16th place", () => {
+    expect(Array.from({ length: 17 }, (_, index) => index + 1).map(regionalSeasonalChampionshipPlacementPoints))
+      .toEqual([20, 14, 10, 7, 4, 4, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2, 0]);
+    expect([0, 1.5, "not-a-place"].map(regionalSeasonalChampionshipPlacementPoints)).toEqual([0, 0, 0]);
   });
 
   it("awards three points for each Division Championship playoff win", () => {
