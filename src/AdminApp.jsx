@@ -1366,18 +1366,19 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   const leagueSets = seasonRecord?.sets ?? 0;
   const practiceWins = scopedPracticeGames.filter(g => g.winner === "me").length;
   const practiceLosses = scopedPracticeGames.filter(g => g.winner === "opponent").length;
-  const practiceGamesPlayed = scopedPracticeGames.length;
-  const combinedWins = (includeLeague ? leagueWins : 0) + (includePractice ? practiceWins : 0);
-  const combinedLosses = (includeLeague ? leagueLosses : 0) + (includePractice ? practiceLosses : 0);
-  const combinedDecided = combinedWins + combinedLosses;
-  const combinedWinPct = combinedDecided ? Math.round((combinedWins / combinedDecided) * 100) : null;
+  const practiceGameWins = scopedPracticeGames.reduce((total, game) => total + Number(game.game_wins ?? 0), 0);
+  const practiceGameLosses = scopedPracticeGames.reduce((total, game) => total + Number(game.game_losses ?? 0), 0);
+  const combinedGameWins = (includeLeague ? leagueWins : 0) + (includePractice ? practiceGameWins : 0);
+  const combinedGameLosses = (includeLeague ? leagueLosses : 0) + (includePractice ? practiceGameLosses : 0);
+  const combinedGameDecided = combinedGameWins + combinedGameLosses;
+  const combinedGameWinPct = combinedGameDecided ? Math.round((combinedGameWins / combinedGameDecided) * 100) : null;
   const statBoxes = includeLeague && includePractice ? [
     { label: "League Sets", value: leagueSets },
-    { label: "Practice Games", value: practiceGamesPlayed },
-    { label: "Wins", value: combinedWins },
-    { label: "Losses", value: combinedLosses },
-    { label: "Win %", value: combinedWinPct != null ? combinedWinPct + "%" : "—" },
-    { label: "MVP Ranking Pts", value: seasonRecord?.mvpRanking ?? "—" },
+    { label: "Practice Matches", value: practiceWins + "–" + practiceLosses },
+    { label: "Practice Games", value: practiceGameWins + "–" + practiceGameLosses },
+    { label: "League Set W/L", value: leagueWins + "–" + leagueLosses },
+    { label: "Combined Games W/L", value: combinedGameWins + "–" + combinedGameLosses },
+    { label: "Game Win %", value: combinedGameWinPct != null ? combinedGameWinPct + "%" : "—" },
   ] : includeLeague ? [
     { label: "Sets Played", value: leagueSets },
     { label: "Wins", value: leagueWins },
@@ -1386,10 +1387,9 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
     { label: "Points Scored", value: seasonRecord?.pointsScored ?? "—" },
     { label: "MVP Ranking Pts", value: seasonRecord?.mvpRanking ?? "—" },
   ] : includePractice ? [
-    { label: "Games", value: practiceGamesPlayed },
-    { label: "Wins", value: practiceWins },
-    { label: "Losses", value: practiceLosses },
-    { label: "Win %", value: combinedWinPct != null ? combinedWinPct + "%" : "—" },
+    { label: "Matches", value: practiceWins + "–" + practiceLosses },
+    { label: "Games", value: practiceGameWins + "–" + practiceGameLosses },
+    { label: "Game Win %", value: practiceGameWins + practiceGameLosses ? Math.round((practiceGameWins / (practiceGameWins + practiceGameLosses)) * 100) + "%" : "—" },
   ] : [];
 
   const exportAll = () => {
