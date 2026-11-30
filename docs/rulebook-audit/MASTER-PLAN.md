@@ -59,6 +59,20 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 - **5.6 — MVP formula and Annual MVP Tournament invitations:** PR #279 merged (`1853a278`) validates 125-point forfeit credit without the +200 set-win bonus and preserves official IBA positions. PR #280 merged (`19d26b28`) audits top-15 invitations per division from latest valid official reports, deduplicates registered player numbers, consolidates multiple divisions, and selects the highest qualifying format (Masters > Advanced > Open). Missing/invalid reports and unresolved identities require manager review; no invitation is guessed. Real official-report acceptance remains open.
 - **5.7 — playoff eligibility:** PR #155 remains implemented baseline. Official IBA eligibility codes flow through the `rost` import; Unverified/missing data warns without automatically blocking; known ineligible players cannot shoot but may be listed as their team's forfeiting player where permitted. Real-PDF/live Supabase acceptance remains open.
 
+### Section 5.11 Regional Team Championship — requirements audit and implementation foundation
+
+**Requirements audited:** Regional ranking points accumulate throughout the **calendar year**, across Winter, Summer, and Fall. The Fall roster determines the qualifying team. At least four common players must connect the Fall roster to a prior Winter/Summer team for that prior team's ranking credits to carry forward. Regional eligibility also requires the qualifying Fall-roster players to have played at least four matches. Ranking points are awarded for regular-season placement, Seasonal Championship Tournament placement, and Division Championship playoff wins. Regional bye ties use the highest points-per-set average across seasons in which Regional points were earned.
+
+**Current-code/data evidence:** The existing app already has the necessary underlying concepts in seasons, divisions, teams, players, player_team_roster_history, completed_matches, and authoritative standings_adjustments. The reusable seasonal tournament tables are specific to the league's seasonal Championship/Consolation process and are not being repurposed as the permanent Regional tournament model. No Regional ranking ledger, calendar-year accumulation, four-player continuity calculation, qualifying-team calculation, or Regional points-per-set bye ranking existed.
+
+**PR #389 — Regional ranking ledger foundation:** adds a reusable, traceable regional_ranking_points ledger and pure point-rule helpers. The ledger stores one underlying award per row with calendar year, team, source season, source record, award category, achievement/placement, points, and the historical sets-played denominator needed by the Regional bye tie-break. The migration enables RLS, exposes authenticated reads, and limits management writes to active managers. This PR does **not** yet calculate Fall qualification, four-player continuity, or Regional bye rankings.
+
+**Point rules captured by the foundation:**
+- Regular-season placement: 1st = 6, 2nd = 4, 3rd = 2, 4th = 1.
+- Seasonal Championship Tournament placement: 1st = 20, 2nd = 14, 3rd = 10, 4th = 7, 5th = 4, 6th = 2.
+- Division Championship playoff win = 3 points.
+
+**Important boundary:** The ledger is an award/history layer, not a replacement for authoritative IBA standings or tournament results. Calendar-year accumulation is represented by calendar_year; points are not reset at season boundaries. Future qualification logic must derive from this ledger plus authoritative roster/match history and imported tournament/standings results.
 ### Section 5.8–5.14 — agreed dispositions and remaining audit
 
 - **5.8:** Closed as Manual process — agreed. Captains/Tournament Director handle tournament multi-team/event limits, same-match restrictions/exceptions, delayed sets, withdrawals, resulting forfeits, and stalling. Existing forfeit recording is sufficient; no app changes.
@@ -101,6 +115,14 @@ This design is a planning requirement, not an implementation claim. No tournamen
 **Evidence boundary:** merged PRs and automated tests/builds do not equal live IBA PDF/import acceptance, live Supabase workflow acceptance, or production user acceptance. User has deferred broad live acceptance while implementation continues. Keep these limitations visible without misclassifying implemented features as build gaps.
 
 ### Corrected next work
+
+Do not restart or rebuild §§5.1–5.10. Section 8 is closed for the agreed development scope. The active §5.11 sequence is now:
+1. **Regional ranking ledger foundation — PR #389.**
+2. **Regional qualification —** Fall qualifying roster, four-player continuity to prior Winter/Summer teams, Fall player ≥4-match requirement, and carry-forward of eligible prior-team ranking credits.
+3. **Regional bye ranking —** points-per-set tie-break using the seasons/events in which the underlying Regional points were earned.
+4. **Tournament integration —** connect the reusable IBA event model/import-refresh foundation to Regional Team Championship and retain authoritative results for history/stats.
+
+After §5.11, continue with §5.12 Regional Singles Championship against the same reusable tournament foundation, then §5.13–§5.14 operational decisions, then remaining unaudited earlier rulebook areas.
 
 Do not restart or rebuild §§5.1–5.9. §§5.1–5.7 are implemented for the agreed scope; any remaining real-import, live-data, or production acceptance is deferred validation and is not active development. §§5.8–5.9 are closed as agreed manual processes. Section 8 is also closed for the agreed development scope as recorded above; do not re-audit or rebuild it absent a specific new gap. The active rulebook work queue is now: **(1) audit §5.11 Regional Team Championship requirements in the context of the reusable IBA tournament model, including annual ranking/qualification and imported-result dependencies; (2) audit §5.12 Regional Singles Championship against the same tournament foundation; (3) resolve §5.13–§5.14 tournament operational requirements as app/import/manual decisions; (4) audit the remaining unaudited earlier rulebook areas identified in the phase plan.** Do not treat generic tournament administration as deferred wholesale; design only the capabilities required by the actual IBA events we intend to support, with import/refresh and player/team statistics included in the architecture. Section 9 financial decisions remain a later, separate decision phase—not authorization to build financial features. The older phase queues below are subordinate to this current determination and must not re-open completed or acceptance-deferred work.
 
