@@ -38,10 +38,10 @@ describe("Regional Team Championship qualification", () => {
       fallTeams:[{teamId:"fall-open",seasonId:"fall-2026",divisionFormat:"Open",playerNums:["1","2","3","4"]}],
       fallPlayerMatchCounts:[{playerNum:"1",matchCount:4},{playerNum:"2",matchCount:4},{playerNum:"3",matchCount:4},{playerNum:"4",matchCount:4}]
     });
-    expect(s.qualifyingTeam?.eligible).toBe(true);
-    expect(s.qualifyingTeam?.continuityMet).toBe(false);
-    expect(s.qualifyingTeam?.qualifyingSeasonCount).toBe(1);
-    expect(s.qualifyingTeam?.teamPrizeTier.prizeAmount).toBe(2000);
+    expect(s.candidates[0].eligible).toBe(false);
+    expect(s.candidates[0].continuityMet).toBe(false);
+    expect(s.candidates[0].qualifyingSeasonCount).toBe(1);
+    expect(s.candidates[0].teamPrizeTier.prizeAmount).toBe(2000);
   });
   it("uses player identity rather than team names or numbers", () => {
     const s=buildRegionalQualificationSnapshot({fallTeams:[{teamId:"new-team-id",teamNum:"999",playerNums:["1","2","3","4"]}],
@@ -67,9 +67,7 @@ describe("Regional Team Championship qualification", () => {
       rosterHistory:[{teamId:"prior-1",playerNum:"1"},{teamId:"prior-1",playerNum:"2"},{teamId:"prior-1",playerNum:"3"}],
       fallPlayerMatchCounts:[{playerNum:"1",matchCount:4}],
       rankingPoints:[{teamId:"prior-1",points:100}]});
-    expect(s.qualifyingTeam?.teamId).toBe("fall-1");
-    expect(s.qualifyingTeam?.continuityMet).toBe(false);
-    expect(s.candidates[0].regionalRankingPoints).toBe(0);
+    expect(s.qualifyingTeam).toBeNull(); expect(s.candidates[0].regionalRankingPoints).toBe(0);
   });
   it("limits prior-team continuity to supplied Winter/Summer season IDs", () => {
     const rows=buildRegionalTeamContinuity([{teamId:"fall-1",playerNums:["1","2","3","4"]}],
