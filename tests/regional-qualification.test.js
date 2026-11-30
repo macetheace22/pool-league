@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRegionalFallMatchCounts, buildRegionalQualificationSnapshot, buildRegionalTeamContinuity, countCommonPlayers } from "../src/regionalQualification";
+import { buildRegionalFallMatchCounts, buildRegionalQualificationSnapshot, buildRegionalTeamContinuity, calculateRegionalPointsPerSetAverage, countCommonPlayers, rankRegionalByeCandidates } from "../src/regionalQualification";
 
 describe("Regional Team Championship qualification", () => {
   it("requires four common Fall-roster players for continuity", () => {
@@ -63,5 +63,63 @@ describe("Regional Team Championship qualification", () => {
   });
   it("fails closed when no Fall season ID is supplied for match counting", () => {
     expect(buildRegionalFallMatchCounts([{id:"m1",season_id:"fall",state:{sets:[]}}])).toEqual([]);
+  });
+});
+
+
+describe("Regional Team Championship bye tie-break", () => {
+  const award=(teamId,seasonId,points,setsPlayed,calendarYear=2026)=>({teamId,sourceSeasonId:seasonId,points,setsPlayed,calendarYear});
+  it("calculates total points divided by sets played once per team-season", () => {
+    const result=calculateRegionalPointsPerSetAverage({teamIds:["team-a"],calendarYear:2026,rankingPoints:[
+      award("team-a","winter",6,100),award("team-a","winter",3,100),award("team-a","summer",4,80)
+    ]});
+    expect(result.complete).toBe(true); expect(result.totalPoints).toBe(13); expect(result.totalSetsPlayed).toBe(180);
+    expect(result.pointsPerSet).toBeCloseTo(13/180); expect(result.seasons).toHaveLength(2);
+  });
+  it("includes points and denominators from continuity-linked prior teams", () => {
+    const result=calculateRegionalPointsPerSetAverage({teamIds:["fall-team","winter-team"],calendarYear:2026,rankingPoints:[
+      award("winter-team","winter",12,120),award("fall-team","fall",8,80)
+    ]});
+    expect(result.complete).toBe(true); expect(result.totalPoints).toBe(20); expect(result.totalSetsPlayed).toBe(200);
+    expect(result.pointsPerSet).toBeCloseTo(0.1);
+  });
+  it("ignores other calendar years", () => {
+    const result=calculateRegionalPointsPerSetAverage({teamIds:["team-a"],calendarYear:2026,rankingPoints:[
+      award("team-a","winter-2026",10,100,2026),award("team-a","winter-2025",99,10,2025)
+    ]});
+    expect(result.totalPoints).toBe(10); expect(result.totalSetsPlayed).toBe(100);
+  });
+  it("fails closed when season or positive sets-played evidence is missing", () => {
+    expect(calculateRegionalPointsPerSetAverage({teamIds:["team-a"],rankingPoints:[{teamId:"team-a",points:5,setsPlayed:20,calendarYear:2026}]}).complete).toBe(false);
+    expect(calculateRegionalPointsPerSetAverage({teamIds:["team-a"],rankingPoints:[award("team-a","winter",5,0)]}).complete).toBe(false);
+    expect(calculateRegionalPointsPerSetAverage({teamIds:["team-a"],rankingPoints:[award("team-a","winter",5,null)]}).complete).toBe(false);
+  });
+  it("fails closed when award rows disagree on the same team-season denominator", () => {
+    const result=calculateRegionalPointsPerSetAverage({teamIds:["team-a"],rankingPoints:[
+      award("team-a","winter",5,100),award("team-a","winter",3,90)
+    ]});
+    expect(result.complete).toBe(false); expect(result.reason).toBe("inconsistent-season-denominator");
+  });
+  it("uses points per set only to break an exact annual-points tie", () => {
+    const ranked=rankRegionalByeCandidates([
+      {teamId:"team-a",regionalRankingPoints:20},{teamId:"team-b",regionalRankingPoints:20},{teamId:"team-c",regionalRankingPoints:18}
+    ],[
+      award("team-a","winter",10,100),award("team-a","fall",10,100),
+      award("team-b","winter",10,50),award("team-b","fall",10,50),award("team-c","fall",18,90)
+    ],2026);
+    expect(ranked.rankedTeams.map(team=>team.teamId)).toEqual(["team-b","team-a","team-c"]);
+    expect(ranked.rankedTeams[0].byeTieBreakStatus).toBe("resolved"); expect(ranked.unresolvedTies).toEqual([]);
+  });
+  it("does not invent an order when tied teams lack denominator evidence", () => {
+    const ranked=rankRegionalByeCandidates([{teamId:"team-a",regionalRankingPoints:20},{teamId:"team-b",regionalRankingPoints:20}],
+      [award("team-a","winter",20,100)],2026);
+    expect(ranked.rankedTeams.map(team=>team.teamId)).toEqual(["team-a","team-b"]);
+    expect(ranked.unresolvedTies).toHaveLength(1);
+    expect(ranked.rankedTeams.every(team=>team.byeTieBreakStatus==="insufficient-data")).toBe(true);
+  });
+  it("preserves a tie when points-per-set averages are also equal", () => {
+    const ranked=rankRegionalByeCandidates([{teamId:"team-a",regionalRankingPoints:20},{teamId:"team-b",regionalRankingPoints:20}],
+      [award("team-a","winter",20,100),award("team-b","winter",20,100)],2026);
+    expect(ranked.unresolvedTies[0].reason).toBe("points-per-set-also-tied");
   });
 });
