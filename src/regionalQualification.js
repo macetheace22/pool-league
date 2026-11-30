@@ -90,7 +90,9 @@ export function buildRegionalTeamContinuity(fallTeams=[], rosterHistory=[], mini
       const commonPlayers=fallPlayers.filter(p=>entry.players.has(p));
       return {priorTeamId,seasonId:entry.seasonId,commonPlayers,commonPlayerCount:commonPlayers.length,continuityMet:commonPlayers.length>=minimumCommonPlayers};
     }).filter(r=>r.continuityMet).sort((a,b)=>b.commonPlayerCount-a.commonPlayerCount||String(a.priorTeamId).localeCompare(String(b.priorTeamId)));
-    return {teamId:teamIdOf(team),teamNum:team?.teamNum??team?.team_num??null,playerNums:fallPlayers,priorTeams,continuityMet:priorTeams.length>0};
+    return {teamId:teamIdOf(team),teamNum:team?.teamNum??team?.team_num??null,
+      seasonId:team?.seasonId??team?.season_id??null,divisionFormat:team?.divisionFormat??team?.division_format??team?.format??null,
+      playerNums:fallPlayers,priorTeams,continuityMet:priorTeams.length>0};
   });
 }
 
