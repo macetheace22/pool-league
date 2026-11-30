@@ -3,7 +3,7 @@
  * Pure calculations; callers supply authoritative Fall roster/history,
  * completed Fall matches, and Regional ranking-ledger awards.
  */
-function playerNumOf(row) { return row?.playerNum ?? row?.player_num ?? null; }
+function playerNumOf(row) { return row?.playerNum ?? row?.player_num ?? row?.num ?? null; }
 function teamIdOf(row) { return row?.teamId ?? row?.team_id ?? null; }
 function pointsOf(row) { const n=Number(row?.points ?? 0); return Number.isFinite(n)?n:0; }
 function normalizedPlayers(players=[]) { return [...new Set(players.map(p=>String(p??"").trim()).filter(Boolean))]; }
