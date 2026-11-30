@@ -125,9 +125,7 @@ export function buildRegionalQualificationSnapshot({
     return {...team,eligiblePlayers,ineligiblePlayers:team.playerNums.filter(p=>!eligiblePlayers.includes(p)),
       qualifyingSeasonIds:prizeSeasons.seasonIds,qualifyingSeasonCount:prizeSeasons.seasonCount,teamPrizeTier,
       directRankingPoints,carriedRankingPoints,regionalRankingPoints:directRankingPoints+carriedRankingPoints,
-      // A Fall roster is the team's event entry. Prior-season continuity is
-      // only required to carry that season's ranking credits / prize tier.
-      eligible:eligiblePlayers.length>0,carriedPriorTeams};
+      eligible:team.continuityMet,carriedPriorTeams};
   }).sort((a,b)=>b.regionalRankingPoints-a.regionalRankingPoints||String(a.teamId).localeCompare(String(b.teamId)));
   return {complete:candidates.length>0,candidates,qualifyingTeam:candidates.find(t=>t.eligible)??null,minimumCommonPlayers,minimumMatches,calendarYear};
 }
