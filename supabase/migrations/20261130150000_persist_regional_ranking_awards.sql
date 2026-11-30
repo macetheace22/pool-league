@@ -69,7 +69,7 @@ begin
 
     if v_source_type = 'regular_season' and v_category = 'regular_season_placement' then
       if v_placement not between 1 and 4
-        or v_points <> case v_placement when 1 then 6 when 2 then 4 when 3 then 2 when 4 then 1 end
+        or v_points <> (case v_placement when 1 then 6 when 2 then 4 when 3 then 2 when 4 then 1 end)
         or not exists (
           select 1 from public.standings_adjustments s
           where s.id = v_source_id and s.team_id = v_team_id
