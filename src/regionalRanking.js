@@ -147,3 +147,48 @@ export function buildRegionalDivisionRankingAwards({
     warnings,
   };
 }
+
+
+/**
+ * Validate and serialize a complete, source-traceable preview for atomic
+ * replacement of the generated Regional ledger categories for one year.
+ * Seasonal Championship awards are intentionally not part of this pipeline.
+ */
+export function prepareRegionalRankingAwardPersistence(preview) {
+  if (!preview || preview.ready !== true || !Number.isInteger(Number(preview.calendarYear))
+    || Number(preview.completedSeasonCount) < 1 || (preview.blockedDivisions ?? []).length > 0) {
+    throw new Error("Regional ranking awards cannot be persisted until every completed-season source is validated.");
+  }
+  const awards = (preview.awards ?? []).map((award) => {
+    if (!award.teamId || !award.sourceSeasonId || !award.sourceRecordId || !award.divisionId) {
+      throw new Error("Every Regional ranking award must identify its team, season, division, and source record.");
+    }
+    if (award.sourceType === "regular_season") {
+      const expected = REGULAR_SEASON_POINTS.get(Number(award.placement)) ?? 0;
+      if (award.pointCategory !== "regular_season_placement" || expected < 1 || Number(award.points) !== expected) {
+        throw new Error("A regular-season award does not match the official placement-point schedule.");
+      }
+    } else if (award.sourceType === "division_championship") {
+      if (award.pointCategory !== "division_championship_win" || award.placement != null
+        || Number(award.points) !== regionalDivisionChampionshipWinPoints()) {
+        throw new Error("A Division Championship award must represent one individual match win worth three points.");
+      }
+    } else {
+      throw new Error("Only regular-season and Division Championship awards can be persisted by this pipeline.");
+    }
+    return {
+      calendarYear: Number(preview.calendarYear),
+      teamId: award.teamId,
+      sourceSeasonId: award.sourceSeasonId,
+      divisionId: award.divisionId,
+      sourceRecordId: award.sourceRecordId,
+      sourceType: award.sourceType,
+      pointCategory: award.pointCategory,
+      achievement: award.achievement,
+      placement: award.placement ?? null,
+      points: Number(award.points),
+      setsPlayed: award.setsPlayed == null ? null : Number(award.setsPlayed),
+    };
+  });
+  return { calendarYear: Number(preview.calendarYear), awards };
+}
