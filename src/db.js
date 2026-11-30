@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { loadRegionalQualificationInputs } from "./regionalData";
+import { buildRegionalDivisionRankingAwards } from "./regionalRanking";
 import { getActiveTeamIds, getCaptainTeamIds } from "./teamMembership";
 import { eligibilityByPlayerNum, latestPlayoffEligibilityRows } from "./playoffEligibility";
 import { buildRosterSyncPlan } from "./rosterReconciliation";
@@ -731,6 +732,58 @@ export async function revokeInviteCode(code) {
 // ─── Seasons ────────────────────────────────────────────────────────────────
 export async function getRegionalQualificationInputs(options) {
   return loadRegionalQualificationInputs(supabase, options);
+}
+
+
+/**
+ * Read-only preview of §5.11 awards from completed seasons. Active seasons
+ * are deliberately excluded so weekly standings are never mistaken for
+ * final annual ranking placements. This does not write the ledger.
+ */
+export async function getRegionalRankingAwardPreview(calendarYear) {
+  const year = Number(calendarYear);
+  if (!Number.isInteger(year) || year < 2000 || year > 2200) throw new Error("A valid Regional calendar year is required.");
+  const { data: seasons, error: seasonsError } = await supabase
+    .from("seasons").select("id,type,year,is_active").eq("year", year);
+  if (seasonsError) throw new Error(`Could not load seasons for ${year}: ${seasonsError.message}`);
+  const activeSeasons = (seasons ?? []).filter(season => season.is_active === true);
+  const completedSeasons = (seasons ?? []).filter(season => season.is_active !== true);
+  const awards = [];
+  const blockedDivisions = [];
+  for (const season of completedSeasons) {
+    const { data: divisions, error: divisionsError } = await supabase
+      .from("divisions").select("id,num,name,season_id").eq("season_id", season.id).order("num");
+    if (divisionsError) throw new Error(`Could not load divisions for season ${season.id}: ${divisionsError.message}`);
+    for (const division of divisions ?? []) {
+      try {
+        const [standingsResult, sourceRows, playoffMatches] = await Promise.all([
+          computeFinalStandings(division.id),
+          listStandingsAdjustments(division.id, { strict: true }),
+          listPlayoffBrackets(division.id),
+        ]);
+        if (standingsResult?.error) {
+          blockedDivisions.push({ seasonId: season.id, divisionId: division.id, divisionNum: division.num, reason: standingsResult.error });
+          continue;
+        }
+        const built = buildRegionalDivisionRankingAwards({
+          calendarYear: year, seasonId: season.id, divisionId: division.id,
+          standings: standingsResult.standings ?? [], standingsSourceRows: sourceRows, playoffMatches,
+        });
+        awards.push(...built.awards);
+        for (const warning of built.warnings) {
+          blockedDivisions.push({ seasonId: season.id, divisionId: division.id, divisionNum: division.num, ...warning });
+        }
+      } catch (error) {
+        blockedDivisions.push({ seasonId: season.id, divisionId: division.id, divisionNum: division.num, reason: error?.message || "Could not load authoritative ranking sources." });
+      }
+    }
+  }
+  return {
+    calendarYear: year, completedSeasonCount: completedSeasons.length,
+    skippedActiveSeasonIds: activeSeasons.map(season => season.id),
+    awards, blockedDivisions,
+    ready: completedSeasons.length > 0 && blockedDivisions.length === 0,
+  };
 }
 
 export async function listSeasons() {
