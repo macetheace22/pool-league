@@ -78,3 +78,59 @@ describe("regional ranking point rules", () => {
     })).toEqual([]);
   });
 });
+
+
+describe("Regional division ranking award sources", () => {
+  it("creates traceable regular-season placement awards from validated standings rows", async () => {
+    const { buildRegionalDivisionRankingAwards } = await import("../src/regionalRanking");
+    const result = buildRegionalDivisionRankingAwards({
+      calendarYear: 2026, seasonId: "season-fall", divisionId: "division-1",
+      standings: [
+        { teamId: "team-1", position: 1, setsPlayed: 40 },
+        { teamId: "team-2", position: 2, setsPlayed: 39 },
+        { teamId: "team-3", position: 5, setsPlayed: 38 },
+      ],
+      standingsSourceRows: [
+        { id: "standing-1", team_id: "team-1" },
+        { id: "standing-2", team_id: "team-2" },
+        { id: "standing-3", team_id: "team-3" },
+      ],
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.awards).toEqual([
+      expect.objectContaining({ teamId: "team-1", sourceSeasonId: "season-fall", sourceRecordId: "standing-1", points: 6, setsPlayed: 40 }),
+      expect.objectContaining({ teamId: "team-2", sourceSeasonId: "season-fall", sourceRecordId: "standing-2", points: 4, setsPlayed: 39 }),
+    ]);
+  });
+
+  it("awards three points per recorded Championship playoff match win, excluding byes and Consolation", async () => {
+    const { buildRegionalDivisionRankingAwards } = await import("../src/regionalRanking");
+    const result = buildRegionalDivisionRankingAwards({
+      calendarYear: 2026, seasonId: "season-winter", divisionId: "division-2",
+      standings: [{ teamId: "team-a", position: 1, setsPlayed: 30 }],
+      playoffMatches: [
+        { id: "semi-1", bracket_type: "championship", team_home_id: "team-a", team_away_id: "team-b", winner_team_id: "team-a" },
+        { id: "semi-2", bracket_type: "championship", team_home_id: "team-c", team_away_id: "team-a", winner_team_id: "team-a" },
+        { id: "bye-1", bracket_type: "championship", team_home_id: "team-a", team_away_id: null, winner_team_id: "team-a", is_bye_home: true },
+        { id: "cons-1", bracket_type: "consolation", team_home_id: "team-a", team_away_id: "team-d", winner_team_id: "team-a" },
+        { id: "invalid-1", bracket_type: "championship", team_home_id: "team-c", team_away_id: "team-d", winner_team_id: "team-a" },
+      ],
+    });
+    expect(result.awards).toHaveLength(2);
+    expect(result.awards).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sourceRecordId: "semi-1", sourceType: "division_championship", points: 3, setsPlayed: 30 }),
+      expect.objectContaining({ sourceRecordId: "semi-2", sourceType: "division_championship", points: 3, setsPlayed: 30 }),
+    ]));
+  });
+
+  it("does not invent a placement award when its authoritative standings row is missing", async () => {
+    const { buildRegionalDivisionRankingAwards } = await import("../src/regionalRanking");
+    const result = buildRegionalDivisionRankingAwards({
+      calendarYear: 2026, seasonId: "season-fall", divisionId: "division-1",
+      standings: [{ teamId: "team-1", position: 1, setsPlayed: 40 }],
+      standingsSourceRows: [],
+    });
+    expect(result.awards).toEqual([]);
+    expect(result.warnings).toEqual([{ teamId: "team-1", reason: "missing-standings-source-record" }]);
+  });
+});

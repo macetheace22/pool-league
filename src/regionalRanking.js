@@ -90,3 +90,60 @@ export function buildRegionalRankingAwards({
 
   return awards;
 }
+
+
+/**
+ * Build source-traceable Regional awards for one completed league season.
+ * Only official regular-season standings and recorded Division Championship
+ * playoff match wins are eligible here. Seasonal Championship placements
+ * come from the separate tournament-results integration.
+ */
+export function buildRegionalDivisionRankingAwards({
+  calendarYear, seasonId, divisionId, standings = [], standingsSourceRows = [], playoffMatches = [],
+} = {}) {
+  if (!Number.isInteger(Number(calendarYear))) throw new Error("calendarYear is required");
+  if (!seasonId || !divisionId) throw new Error("seasonId and divisionId are required");
+  const sourceByTeam = new Map((standingsSourceRows ?? [])
+    .filter(row => row?.team_id && row?.id).map(row => [String(row.team_id), row]));
+  const setsByTeam = new Map((standings ?? []).map(row => [String(row.teamId), row.setsPlayed]));
+  const awards = [];
+  const warnings = [];
+  for (const standing of standings ?? []) {
+    const position = Number(standing.position);
+    if (!Number.isInteger(position) || position < 1 || position > 4) continue;
+    const source = sourceByTeam.get(String(standing.teamId));
+    if (!source) {
+      warnings.push({ teamId: standing.teamId, reason: "missing-standings-source-record" });
+      continue;
+    }
+    awards.push(...buildRegionalRankingAwards({
+      calendarYear, teamId: standing.teamId, seasonId, divisionId,
+      regularSeasonPlacement: position, setsPlayed: standing.setsPlayed,
+      sourceRecordIds: { regularSeason: source.id },
+    }));
+  }
+  const winsByTeam = new Map();
+  for (const match of playoffMatches ?? []) {
+    if (match?.bracket_type !== "championship" || !match?.winner_team_id || !match?.id) continue;
+    if (match.is_bye === true || match.is_bye_home === true || match.is_bye_away === true) continue;
+    const winnerId = String(match.winner_team_id);
+    const homeId = match.team_home_id == null ? null : String(match.team_home_id);
+    const awayId = match.team_away_id == null ? null : String(match.team_away_id);
+    if (winnerId !== homeId && winnerId !== awayId) continue;
+    const ids = winsByTeam.get(winnerId) ?? [];
+    ids.push(match.id);
+    winsByTeam.set(winnerId, ids);
+  }
+  for (const [teamId, sourceRecordIds] of winsByTeam) {
+    awards.push(...buildRegionalRankingAwards({
+      calendarYear, teamId, seasonId, divisionId,
+      divisionChampionshipWins: sourceRecordIds.length,
+      setsPlayed: setsByTeam.get(teamId) ?? null,
+      sourceRecordIds: { divisionChampionshipWins: sourceRecordIds },
+    }));
+  }
+  return {
+    awards: awards.map(({ seasonId: sourceSeasonId, ...row }) => ({ ...row, sourceSeasonId })),
+    warnings,
+  };
+}
