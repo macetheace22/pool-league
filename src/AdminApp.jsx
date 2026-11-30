@@ -1366,18 +1366,18 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   const leagueSets = seasonRecord?.sets ?? 0;
   const practiceWins = scopedPracticeGames.filter(g => g.winner === "me").length;
   const practiceLosses = scopedPracticeGames.filter(g => g.winner === "opponent").length;
-  const practiceGamesPlayed = scopedPracticeGames.length;
-  const combinedWins = (includeLeague ? leagueWins : 0) + (includePractice ? practiceWins : 0);
-  const combinedLosses = (includeLeague ? leagueLosses : 0) + (includePractice ? practiceLosses : 0);
-  const combinedDecided = combinedWins + combinedLosses;
-  const combinedWinPct = combinedDecided ? Math.round((combinedWins / combinedDecided) * 100) : null;
+  const practiceGameWins = scopedPracticeGames.reduce((total, game) => total + Number(game.game_wins ?? 0), 0);
+  const practiceGameLosses = scopedPracticeGames.reduce((total, game) => total + Number(game.game_losses ?? 0), 0);
+  const leagueWinPct = leagueWins + leagueLosses ? Math.round((leagueWins / (leagueWins + leagueLosses)) * 100) : null;
+  const practiceSetWinPct = practiceWins + practiceLosses ? Math.round((practiceWins / (practiceWins + practiceLosses)) * 100) : null;
+  const practiceGameWinPct = practiceGameWins + practiceGameLosses ? Math.round((practiceGameWins / (practiceGameWins + practiceGameLosses)) * 100) : null;
   const statBoxes = includeLeague && includePractice ? [
-    { label: "League Sets", value: leagueSets },
-    { label: "Practice Games", value: practiceGamesPlayed },
-    { label: "Wins", value: combinedWins },
-    { label: "Losses", value: combinedLosses },
-    { label: "Win %", value: combinedWinPct != null ? combinedWinPct + "%" : "—" },
-    { label: "MVP Ranking Pts", value: seasonRecord?.mvpRanking ?? "—" },
+    { label: "League Sets W/L", value: leagueWins + "–" + leagueLosses },
+    { label: "Practice Sets W/L", value: practiceWins + "–" + practiceLosses },
+    { label: "Practice Games W/L", value: practiceGameWins + "–" + practiceGameLosses },
+    { label: "League Set Win %", value: leagueWinPct != null ? leagueWinPct + "%" : "—" },
+    { label: "Practice Set Win %", value: practiceSetWinPct != null ? practiceSetWinPct + "%" : "—" },
+    { label: "Practice Game Win %", value: practiceGameWinPct != null ? practiceGameWinPct + "%" : "—" },
   ] : includeLeague ? [
     { label: "Sets Played", value: leagueSets },
     { label: "Wins", value: leagueWins },
@@ -1386,10 +1386,9 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
     { label: "Points Scored", value: seasonRecord?.pointsScored ?? "—" },
     { label: "MVP Ranking Pts", value: seasonRecord?.mvpRanking ?? "—" },
   ] : includePractice ? [
-    { label: "Games", value: practiceGamesPlayed },
-    { label: "Wins", value: practiceWins },
-    { label: "Losses", value: practiceLosses },
-    { label: "Win %", value: combinedWinPct != null ? combinedWinPct + "%" : "—" },
+    { label: "Sets", value: practiceWins + "–" + practiceLosses },
+    { label: "Games", value: practiceGameWins + "–" + practiceGameLosses },
+    { label: "Game Win %", value: practiceGameWins + practiceGameLosses ? Math.round((practiceGameWins / (practiceGameWins + practiceGameLosses)) * 100) + "%" : "—" },
   ] : [];
 
   const exportAll = () => {
@@ -1445,7 +1444,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
       {includeLeague && seasonRecord === undefined && <Loader />}
       {(includeLeague || includePractice) && (
         <div className="card">
-          <div className="card__title">{includeLeague && includePractice ? "Combined Record" : includePractice ? "Practice Record" : effectiveScopeMode === "career" ? "Career Record" : "Season Record"}</div>
+          <div className="card__title">{includeLeague && includePractice ? "Record Summary" : includePractice ? "Practice Record" : effectiveScopeMode === "career" ? "Career Record" : "Season Record"}</div>
           {(!includeLeague && practiceGamesLoading) ? <Loader /> : practiceGamesError && includePractice ? <div className="error-msg">Unable to load practice stats: {practiceGamesError}</div> : statBoxes.every(box => box.value === 0 || box.value === "—") ? <div className="dash-empty">No completed results are recorded for the selected play.</div>
             : (
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginTop:6}}>
@@ -1520,7 +1519,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
                       <div className="list-row__body">
                         <div style={{display:"flex",flexDirection:"column",gap:2,flex:1,minWidth:0}}>
                           <span className="list-row__name"><span style={{fontSize:9.5,fontWeight:800,color:"#8A8A8A",textTransform:"uppercase",marginRight:6}}>Practice</span>vs {row.opponent_name}</span>
-                          <span className="list-row__sub">{({"8ball":"8-Ball","9ball":"9-Ball","10ball":"10-Ball",ultimate:"Ultimate Pool"})[row.game_type] ?? row.game_type ?? "Practice"}{row.scoring_method ? " · " + ({"race_to_points":"Race to Points","race_to_games":"Race to Games","best_of_games":"Best of X Games"})[row.scoring_method] : ""} · {row.my_score}–{row.opponent_score} · {new Date(row.completed_at || row.played_at).toLocaleDateString()}</span>
+                          <span className="list-row__sub">{({"8ball":"8-Ball","9ball":"9-Ball","10ball":"10-Ball",ultimate:"Ultimate Pool"})[row.game_type] ?? row.game_type ?? "Practice"}{row.scoring_method ? " · " + ({"race_to_points":"Race to Points","race_to_games":"Race to Games","best_of_games":"Best of X Games"})[row.scoring_method] : ""} · {row.my_score}–{row.opponent_score}{row.practice_type !== "skills_drills" ? ` · Games ${row.game_wins ?? 0}–${row.game_losses ?? 0}` : ""} · {new Date(row.completed_at || row.played_at).toLocaleDateString()}</span>
                         </div>
                         <div style={{display:"flex",alignItems:"center",gap:6}}>
                           <span style={{fontSize:11,fontWeight:800,color:row.winner === "me" ? "#5FCF9E" : "#F87171"}}>{row.winner === "me" ? "W" : row.winner === "opponent" ? "L" : "—"}</span>

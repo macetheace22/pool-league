@@ -2,7 +2,7 @@ import { supabase } from "./supabaseClient";
 import { getActiveTeamIds, getCaptainTeamIds } from "./teamMembership";
 import { eligibilityByPlayerNum, latestPlayoffEligibilityRows } from "./playoffEligibility";
 import { buildRosterSyncPlan } from "./rosterReconciliation";
-import { toLinkedPracticeGame } from "./practiceHistory";
+import { toLinkedPracticeGame, toPracticeResultPerspective } from "./practiceHistory";
 import { normalizeImportedPlayoffBracket } from "./ibaPlayoffBrackets";
 import { buildSeasonalQualificationSnapshot, buildSeasonalSeedingInputs } from "./seasonalQualification";
 import { buildAnnualMvpTournamentInvitations } from "./annualMvpInvitations";
@@ -3350,7 +3350,35 @@ export async function listMyPracticeGames(profileId) {
   ownGamesWithLinkedNames.forEach(game => byId.set(game.id, { ...game, viewer_perspective: "creator" }));
   linkedGamesWithOwners.forEach(game => byId.set(game.id, game));
   sharedGamesWithOwners.forEach(game => byId.set(game.id, game));
-  return [...byId.values()].sort((a, b) =>
+  const allGames = [...byId.values()];
+  const practiceGameIds = allGames.map(game => game.id).filter(Boolean);
+  const gameRecordById = new Map();
+
+  if (practiceGameIds.length > 0) {
+    const { data: resultRows, error: resultError } = await supabase
+      .from("practice_game_results")
+      .select("practice_game_id,winner")
+      .in("practice_game_id", practiceGameIds)
+      .order("game_number", { ascending: true });
+    if (resultError) throw resultError;
+
+    for (const rawResult of resultRows ?? []) {
+      const game = byId.get(rawResult.practice_game_id);
+      if (!game) continue;
+      const isLinkedViewer = game.viewer_perspective === "linked";
+      const result = toPracticeResultPerspective(rawResult, isLinkedViewer);
+      const record = gameRecordById.get(game.id) ?? { wins: 0, losses: 0 };
+      if (result.winner === "me") record.wins++;
+      else if (result.winner === "opponent") record.losses++;
+      gameRecordById.set(game.id, record);
+    }
+  }
+
+  return allGames.map(game => ({
+    ...game,
+    game_wins: gameRecordById.get(game.id)?.wins ?? 0,
+    game_losses: gameRecordById.get(game.id)?.losses ?? 0,
+  })).sort((a, b) =>
     new Date(b.played_at ?? b.completed_at ?? 0).getTime() -
     new Date(a.played_at ?? a.completed_at ?? 0).getTime()
   );
