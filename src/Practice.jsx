@@ -481,7 +481,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         <div style={{flex:1}}>
                           <div className="list-row__name">{o.name}</div>
                           <div className="list-row__sub">
-                            Matches {o.wins}W – {o.losses}L · Games {o.gameWins}W – {o.gameLosses}L · <span style={{color:Number(o.netWinnings ?? 0) > 0 ? "#5FCF9E" : Number(o.netWinnings ?? 0) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{formatNetWinnings(o.netWinnings)}</span>
+                            Sets {o.wins}W – {o.losses}L · Games {o.gameWins}W – {o.gameLosses}L · <span style={{color:Number(o.netWinnings ?? 0) > 0 ? "#5FCF9E" : Number(o.netWinnings ?? 0) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{formatNetWinnings(o.netWinnings)}</span>
                 
                           </div>
                         </div>
