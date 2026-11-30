@@ -8,7 +8,7 @@ create or replace function public.replace_regional_ranking_awards(
 )
 returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = public, pg_temp
 as $$
 declare
