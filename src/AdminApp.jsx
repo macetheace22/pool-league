@@ -1369,14 +1369,14 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   const practiceGameWins = scopedPracticeGames.reduce((total, game) => total + Number(game.game_wins ?? 0), 0);
   const practiceGameLosses = scopedPracticeGames.reduce((total, game) => total + Number(game.game_losses ?? 0), 0);
   const leagueWinPct = leagueWins + leagueLosses ? Math.round((leagueWins / (leagueWins + leagueLosses)) * 100) : null;
-  const practiceMatchWinPct = practiceWins + practiceLosses ? Math.round((practiceWins / (practiceWins + practiceLosses)) * 100) : null;
+  const practiceSetWinPct = practiceWins + practiceLosses ? Math.round((practiceWins / (practiceWins + practiceLosses)) * 100) : null;
   const practiceGameWinPct = practiceGameWins + practiceGameLosses ? Math.round((practiceGameWins / (practiceGameWins + practiceGameLosses)) * 100) : null;
   const statBoxes = includeLeague && includePractice ? [
     { label: "League Sets W/L", value: leagueWins + "–" + leagueLosses },
-    { label: "Practice Matches W/L", value: practiceWins + "–" + practiceLosses },
+    { label: "Practice Sets W/L", value: practiceWins + "–" + practiceLosses },
     { label: "Practice Games W/L", value: practiceGameWins + "–" + practiceGameLosses },
     { label: "League Set Win %", value: leagueWinPct != null ? leagueWinPct + "%" : "—" },
-    { label: "Practice Match Win %", value: practiceMatchWinPct != null ? practiceMatchWinPct + "%" : "—" },
+    { label: "Practice Set Win %", value: practiceSetWinPct != null ? practiceSetWinPct + "%" : "—" },
     { label: "Practice Game Win %", value: practiceGameWinPct != null ? practiceGameWinPct + "%" : "—" },
   ] : includeLeague ? [
     { label: "Sets Played", value: leagueSets },
