@@ -404,8 +404,10 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   const byOpponent = {};
   (history ?? []).filter(g => g.practice_type !== "skills_drills").forEach(g => {
     const key = opponentKey(g);
-    if (!byOpponent[key]) byOpponent[key] = { key, name: g.opponent_name, wins: 0, losses: 0, opponentId: g.opponent_id ?? null };
+    if (!byOpponent[key]) byOpponent[key] = { key, name: g.opponent_name, wins: 0, losses: 0, gameWins: 0, gameLosses: 0, opponentId: g.opponent_id ?? null };
     if (g.winner === "me") byOpponent[key].wins++; else if (g.winner === "opponent") byOpponent[key].losses++;
+    byOpponent[key].gameWins += Number(g.game_wins ?? 0);
+    byOpponent[key].gameLosses += Number(g.game_losses ?? 0);
     byOpponent[key].netWinnings = (byOpponent[key].netWinnings ?? 0)
       + Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0);
   });
@@ -479,7 +481,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         <div style={{flex:1}}>
                           <div className="list-row__name">{o.name}</div>
                           <div className="list-row__sub">
-                            {o.wins}W – {o.losses}L · <span style={{color:Number(o.netWinnings ?? 0) > 0 ? "#5FCF9E" : Number(o.netWinnings ?? 0) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{formatNetWinnings(o.netWinnings)}</span>
+                            Matches {o.wins}W – {o.losses}L · Games {o.gameWins}W – {o.gameLosses}L · <span style={{color:Number(o.netWinnings ?? 0) > 0 ? "#5FCF9E" : Number(o.netWinnings ?? 0) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>{formatNetWinnings(o.netWinnings)}</span>
                 
                           </div>
                         </div>
@@ -535,7 +537,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       {gameTypeLabel(g.game_type)}
                       {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
                       {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
-
+                      {g.practice_type !== "skills_drills" ? ` · Games ${g.game_wins ?? 0}–${g.game_losses ?? 0}` : ""}
                       {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
                     </span>
                   </span>
@@ -597,6 +599,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       <span className="match-row__meta" style={{display:"block"}}>
                         {gameTypeLabel(g.game_type)}{g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
                         {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
+                        {g.practice_type !== "skills_drills" ? ` · Games ${g.game_wins ?? 0}–${g.game_losses ?? 0}` : ""}
                         {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
                       </span>
                     </span>
