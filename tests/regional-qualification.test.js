@@ -66,7 +66,9 @@ describe("Regional Team Championship qualification", () => {
     const s=buildRegionalQualificationSnapshot({fallTeams:[{teamId:"fall-1",playerNums:["1","2","3","4"]}],
       rosterHistory:[{teamId:"prior-1",playerNum:"1"},{teamId:"prior-1",playerNum:"2"},{teamId:"prior-1",playerNum:"3"}],
       rankingPoints:[{teamId:"prior-1",points:100}]});
-    expect(s.qualifyingTeam).toBeNull(); expect(s.candidates[0].regionalRankingPoints).toBe(0);
+    expect(s.qualifyingTeam?.teamId).toBe("fall-1");
+    expect(s.qualifyingTeam?.continuityMet).toBe(false);
+    expect(s.candidates[0].regionalRankingPoints).toBe(0);
   });
   it("limits prior-team continuity to supplied Winter/Summer season IDs", () => {
     const rows=buildRegionalTeamContinuity([{teamId:"fall-1",playerNums:["1","2","3","4"]}],
