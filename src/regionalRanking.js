@@ -1,12 +1,16 @@
 const REGULAR_SEASON_POINTS = new Map([[1, 6], [2, 4], [3, 2], [4, 1]]);
-const SEASONAL_CHAMPIONSHIP_POINTS = new Map([[1, 20], [2, 14], [3, 10], [4, 7], [5, 4], [6, 2]]);
+const SEASONAL_CHAMPIONSHIP_POINTS = new Map([[1, 20], [2, 14], [3, 10], [4, 7]]);
 
 export function regionalRegularSeasonPlacementPoints(position) {
   return REGULAR_SEASON_POINTS.get(Number(position)) ?? 0;
 }
 
 export function regionalSeasonalChampionshipPlacementPoints(position) {
-  return SEASONAL_CHAMPIONSHIP_POINTS.get(Number(position)) ?? 0;
+  const place = Number(position);
+  if (SEASONAL_CHAMPIONSHIP_POINTS.has(place)) return SEASONAL_CHAMPIONSHIP_POINTS.get(place);
+  if (Number.isInteger(place) && place >= 5 && place <= 8) return 4;
+  if (Number.isInteger(place) && place >= 9 && place <= 16) return 2;
+  return 0;
 }
 
 export function regionalDivisionChampionshipWinPoints() {
