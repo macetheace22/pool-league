@@ -65,6 +65,7 @@ describe("Regional Team Championship qualification", () => {
   it("does not carry points without four common players", () => {
     const s=buildRegionalQualificationSnapshot({fallTeams:[{teamId:"fall-1",playerNums:["1","2","3","4"]}],
       rosterHistory:[{teamId:"prior-1",playerNum:"1"},{teamId:"prior-1",playerNum:"2"},{teamId:"prior-1",playerNum:"3"}],
+      fallPlayerMatchCounts:[{playerNum:"1",matchCount:4}],
       rankingPoints:[{teamId:"prior-1",points:100}]});
     expect(s.qualifyingTeam?.teamId).toBe("fall-1");
     expect(s.qualifyingTeam?.continuityMet).toBe(false);
