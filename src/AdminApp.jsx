@@ -1386,7 +1386,7 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
     { label: "Points Scored", value: seasonRecord?.pointsScored ?? "—" },
     { label: "MVP Ranking Pts", value: seasonRecord?.mvpRanking ?? "—" },
   ] : includePractice ? [
-    { label: "Matches", value: practiceWins + "–" + practiceLosses },
+    { label: "Sets", value: practiceWins + "–" + practiceLosses },
     { label: "Games", value: practiceGameWins + "–" + practiceGameLosses },
     { label: "Game Win %", value: practiceGameWins + practiceGameLosses ? Math.round((practiceGameWins / (practiceGameWins + practiceGameLosses)) * 100) + "%" : "—" },
   ] : [];
