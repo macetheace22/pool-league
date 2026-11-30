@@ -648,9 +648,13 @@ For every implementation PR:
 - PR #241 is merged to main. The implementation closes the code gap described above; no live IBA partial-import scenario is claimed as tested. Live acceptance remains a separate deferred validation item.
 
 
-### §5.11 Regional ranking-award source preview — PR in progress
+### §5.11 Regional ranking-award pipeline — PR #396 implementation
 
 - The ranking rules helper supports source-traceable regular-season placement awards and **3 points for each individual Division Championship playoff match win**.
 - The source builder excludes Consolation bracket results, bye advancements, and winner IDs that are not one of the recorded match participants. Each playoff award points to its individual playoff match record.
 - The read-only getRegionalRankingAwardPreview(calendarYear) adapter assembles awards only from inactive/completed seasons, validated division-wide official IBA standings, and recorded Championship playoff results. Active seasons are skipped so an interim weekly standings report cannot be treated as final.
-- This remains foundation/read-only preview work: it does not write to the regional_ranking_points ledger, does not include Seasonal Championship Tournament placements (those require authoritative final placements from the reusable IBA tournament import), and does not add UI. Automated tests cover placement source mapping, per-match playoff awards, and exclusions. Live acceptance is limited by the currently empty source tables.
+- PR #395 is merged and provides the read-only source preview. PR #396 adds the persistence boundary: the preview must be ready and every completed-season division must validate before any write is attempted.
+- The persistence RPC validates active-manager authorization, calendar year, inactive/completed source season, team/division/season relationships, official standings source identity and placement points, and each individual Championship playoff match winner. It rejects duplicate source records and unsupported award categories.
+- The RPC validates the full payload before mutation, then atomically replaces only generated regular-season placement and Division Championship match-win rows for the requested calendar year. Repeating the same refresh is idempotent; changed official standings replace the prior regular-season placement rather than leaving stale awards. Seasonal Championship placement rows are preserved and remain deferred until authoritative final-placement data is available.
+- Each playoff match win remains a separate 3-point ledger row keyed to its playoff match. The sets-played denominator is carried forward from official standings. Division identity is retained in award metadata because the ledger schema does not have a dedicated division_id column.
+- No UI is included. Automated tests cover persistence-payload readiness, supported categories, source identity, and the 3-point playoff rule; the SQL migration adds database-side validation and manager-only RPC execution. Live source-data acceptance and user application of the migration remain pending.

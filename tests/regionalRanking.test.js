@@ -134,3 +134,58 @@ describe("Regional division ranking award sources", () => {
     expect(result.warnings).toEqual([{ teamId: "team-1", reason: "missing-standings-source-record" }]);
   });
 });
+
+
+describe("Regional award persistence payload", () => {
+  const validPreview = {
+    calendarYear: 2026, completedSeasonCount: 1, blockedDivisions: [], ready: true,
+    awards: [{
+      calendarYear: 2026, teamId: "team-1", sourceSeasonId: "season-1", divisionId: "division-1",
+      sourceRecordId: "standing-1", sourceType: "regular_season",
+      pointCategory: "regular_season_placement", achievement: "regular_season_place_1",
+      placement: 1, points: 6, setsPlayed: 40,
+    }, {
+      calendarYear: 2026, teamId: "team-1", sourceSeasonId: "season-1", divisionId: "division-1",
+      sourceRecordId: "playoff-1", sourceType: "division_championship",
+      pointCategory: "division_championship_win", achievement: "division_championship_playoff_win",
+      placement: null, points: 3, setsPlayed: 40,
+    }],
+  };
+
+  it("serializes only validated regular-season and individual playoff-win awards", async () => {
+    const { prepareRegionalRankingAwardPersistence } = await import("../src/regionalRanking");
+    const result = prepareRegionalRankingAwardPersistence(validPreview);
+    expect(result.calendarYear).toBe(2026);
+    expect(result.awards).toHaveLength(2);
+    expect(result.awards[1]).toMatchObject({
+      sourceType: "division_championship", sourceRecordId: "playoff-1",
+      pointCategory: "division_championship_win", points: 3,
+    });
+  });
+
+  it("fails closed when any division source is blocked or the preview is not ready", async () => {
+    const { prepareRegionalRankingAwardPersistence } = await import("../src/regionalRanking");
+    expect(() => prepareRegionalRankingAwardPersistence({
+      ...validPreview, ready: false, blockedDivisions: [{ reason: "missing-source" }],
+    })).toThrow(/cannot be persisted/i);
+  });
+
+  it("rejects unsupported categories and awards without source identity", async () => {
+    const { prepareRegionalRankingAwardPersistence } = await import("../src/regionalRanking");
+    expect(() => prepareRegionalRankingAwardPersistence({
+      ...validPreview,
+      awards: [{ ...validPreview.awards[0], sourceType: "seasonal_championship", pointCategory: "seasonal_championship_placement" }],
+    })).toThrow(/only regular-season and Division Championship/i);
+    expect(() => prepareRegionalRankingAwardPersistence({
+      ...validPreview, awards: [{ ...validPreview.awards[0], sourceRecordId: null }],
+    })).toThrow(/identify its team, season, division, and source/i);
+  });
+
+  it("enforces the agreed three-point value for each Division Championship match win", async () => {
+    const { prepareRegionalRankingAwardPersistence } = await import("../src/regionalRanking");
+    expect(() => prepareRegionalRankingAwardPersistence({
+      ...validPreview,
+      awards: [{ ...validPreview.awards[1], points: 6 }],
+    })).toThrow(/individual match win worth three points/i);
+  });
+});

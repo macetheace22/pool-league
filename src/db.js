@@ -1,6 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { loadRegionalQualificationInputs } from "./regionalData";
-import { buildRegionalDivisionRankingAwards } from "./regionalRanking";
+import { buildRegionalDivisionRankingAwards, prepareRegionalRankingAwardPersistence } from "./regionalRanking";
 import { getActiveTeamIds, getCaptainTeamIds } from "./teamMembership";
 import { eligibilityByPlayerNum, latestPlayoffEligibilityRows } from "./playoffEligibility";
 import { buildRosterSyncPlan } from "./rosterReconciliation";
@@ -784,6 +784,22 @@ export async function getRegionalRankingAwardPreview(calendarYear) {
     awards, blockedDivisions,
     ready: completedSeasons.length > 0 && blockedDivisions.length === 0,
   };
+}
+
+/**
+ * Rebuild the generated Regional ranking awards for a calendar year from
+ * validated official source records. The database RPC performs the replace
+ * atomically; Seasonal Championship awards are preserved and remain deferred.
+ */
+export async function persistRegionalRankingAwards(calendarYear) {
+  const preview = await getRegionalRankingAwardPreview(calendarYear);
+  const payload = prepareRegionalRankingAwardPersistence(preview);
+  const { data, error } = await supabase.rpc("replace_regional_ranking_awards", {
+    p_calendar_year: payload.calendarYear,
+    p_awards: payload.awards,
+  });
+  if (error) throw new Error(`Could not persist Regional ranking awards: ${error.message}`);
+  return data;
 }
 
 export async function listSeasons() {
