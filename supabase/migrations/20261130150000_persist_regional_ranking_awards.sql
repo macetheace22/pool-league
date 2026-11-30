@@ -58,7 +58,9 @@ begin
 
     if not exists (
       select 1 from public.divisions d
+      join public.seasons s on s.id = d.season_id
       where d.id = v_division_id and d.season_id = v_season_id
+        and s.year = p_calendar_year and s.is_active is not true
     ) or not exists (
       select 1 from public.teams t where t.id = v_team_id and t.division_id = v_division_id
     ) then
@@ -82,6 +84,8 @@ begin
           select 1 from public.playoff_matches m
           where m.id = v_source_id and m.division_id = v_division_id
             and m.bracket_type = 'championship' and m.winner_team_id = v_team_id
+            and m.team_home_id is not null and m.team_away_id is not null
+            and v_team_id in (m.team_home_id, m.team_away_id)
         ) then
         raise exception 'Division Championship award does not match an individual recorded Championship match win.';
       end if;
