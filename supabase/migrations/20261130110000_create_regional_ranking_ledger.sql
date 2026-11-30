@@ -46,9 +46,9 @@ create index regional_ranking_points_source_idx
 alter table public.regional_ranking_points enable row level security;
 
 -- Do not rely on Supabase's default PUBLIC table privileges for a new public table.
-revoke all on table public.regional_ranking_points from public;
-revoke all on table public.regional_ranking_points from anon;
-revoke all on table public.regional_ranking_points from authenticated;
+revoke all on public.regional_ranking_points from public;
+revoke all on public.regional_ranking_points from anon;
+revoke all on public.regional_ranking_points from authenticated;
 
 grant select on public.regional_ranking_points to authenticated;
 
