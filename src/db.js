@@ -3362,14 +3362,14 @@ export async function listMyPracticeGames(profileId) {
       .order("game_number", { ascending: true });
     if (resultError) throw resultError;
 
-    for (const game of allGames) {
+    for (const rawResult of resultRows ?? []) {
+      const game = byId.get(rawResult.practice_game_id);
+      if (!game) continue;
       const isLinkedViewer = game.viewer_perspective === "linked";
-      const record = { wins: 0, losses: 0 };
-      for (const rawResult of (resultRows ?? []).filter(result => result.practice_game_id === game.id)) {
-        const result = toPracticeResultPerspective(rawResult, isLinkedViewer);
-        if (result.winner === "me") record.wins++;
-        else if (result.winner === "opponent") record.losses++;
-      }
+      const result = toPracticeResultPerspective(rawResult, isLinkedViewer);
+      const record = gameRecordById.get(game.id) ?? { wins: 0, losses: 0 };
+      if (result.winner === "me") record.wins++;
+      else if (result.winner === "opponent") record.losses++;
       gameRecordById.set(game.id, record);
     }
   }
