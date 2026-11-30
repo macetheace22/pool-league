@@ -28,10 +28,11 @@ export async function loadRegionalQualificationInputs(client, { calendarYear, fa
   const eligibleSeasonIds = [...priorSeasonIds, fallSeason.id];
 
   const { data: divisions, error: divisionsError } = await client
-    .from("divisions").select("id,season_id").in("season_id", eligibleSeasonIds);
+    .from("divisions").select("id,season_id,format").in("season_id", eligibleSeasonIds);
   if (divisionsError) throw new Error(`Could not load Regional season divisions: ${divisionsError.message}`);
   const divisionRows = divisions ?? [];
   const divisionSeason = new Map(divisionRows.map(row => [String(row.id), String(row.season_id)]));
+  const divisionFormat = new Map(divisionRows.map(row => [String(row.id), row.format ?? null]));
   const divisionIds = divisionRows.map(row => row.id);
   if (!divisionIds.length) {
     return { calendarYear: year, fallSeason, eligiblePriorSeasonIds: priorSeasonIds, fallTeams: [],
@@ -72,7 +73,9 @@ export async function loadRegionalQualificationInputs(client, { calendarYear, fa
     playersByTeam.set(teamId, players);
   }
   const fallTeams = fallTeamRows.map(team => ({
-    teamId: team.id, teamNum: team.team_num ?? null, playerNums: playersByTeam.get(String(team.id)) ?? [],
+    teamId: team.id, teamNum: team.team_num ?? null, seasonId: fallSeason.id,
+    divisionFormat: divisionFormat.get(String(team.division_id)) ?? null,
+    playerNums: playersByTeam.get(String(team.id)) ?? [],
   }));
   const rosterHistory = (historyResult.data ?? []).map(row => ({
     teamId: row.team_id, playerNum: row.player_num, seasonId: divisionSeason.get(String(row.division_id)) ?? null,
