@@ -1,9 +1,17 @@
-## Current reconciliation through PR #386 — latest Section 5 audit (2026-11-29)
+## Current reconciliation through PR #386 — latest Section 5 audit (2026-11-30)
 
 This update supersedes the earlier PR #269 baseline and the stale Section 5 status/queue below. The latest three project work sessions continued the rulebook audit through PR #286. The merged work listed here is complete implementation, not future work to repeat.
 
 
 ### Section 5.10 scope and postseason sudden-death decision — 2026-11-29
+
+**Tournament scope clarification — 2026-11-30:** The earlier §5.10 decision is limited to the league postseason bracket work implemented in PR #386; it must not be read as a decision to defer all IBA tournament functionality. The IBA Regional Championship is a distinct tournament program, and the app should support a reusable tournament model for IBA-managed events rather than treating tournaments as postseason brackets. The model must accommodate event groups (for example the Midwest Regional Championship or Midwest Shootout), multiple event types (Open, Advanced, Masters Team Championships; Scotch Doubles; Singles; MVP; Hard Luck; and other IBA events), and multiple flights/brackets within an event. IBA remains the tournament system of record for these externally managed events; the app should import and refresh published tournament information rather than duplicate IBA tournament administration. Tournament results must also be retained as player/team history and made available to future stats. The Regional Team Championship's §5.11 qualification/ranking rules are a special layer on top of this reusable tournament foundation.
+
+- **Current tournament-development direction:** Audit and design the reusable IBA tournament integration/foundation before implementation. Do not begin with a generic standalone tournament-management system or assume one event equals one bracket.
+- **Import/refresh requirement:** The app should support an initial import plus an explicit refresh operation that updates event details, participants, flights/brackets, rounds, matches, results, advancement, and final placements as IBA publishes them. Preserve historical tournament relationships/results rather than treating refresh as a destructive snapshot replacement.
+- **Statistics requirement:** Imported tournament participation/results must be designed as first-class inputs to person and team history/statistics, including event participation, partners/teams, matches/results, placements, and other authoritative IBA-published results where appropriate.
+- **Event scope examples:** The Midwest Regional Championship includes Open, Advanced, and Masters Team Championships, Scotch Doubles, Singles Championship, and MVP Championship. Hard Luck events and other IBA event groups such as the Shootout should also fit the same model.
+
 
 The current §5.10 audit is limited to **league postseason bracket play**. Standalone tournaments and their Tournament Director/referee operations, 8/9/10-ball tournament formats, stopwatch/pace enforcement, tournament rules sheets, coaching penalties, and tournament sportsmanship penalties are intentionally deferred as a future product decision. They are not current development requirements and must not be treated as unfinished work.
 
@@ -56,10 +64,24 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 - **5.8:** Closed as Manual process — agreed. Captains/Tournament Director handle tournament multi-team/event limits, same-match restrictions/exceptions, delayed sets, withdrawals, resulting forfeits, and stalling. Existing forfeit recording is sufficient; no app changes.
 - **5.9:** Closed as Manual process — agreed. League Office handles certification sheets, postseason rating comparisons/adjustments, disqualification determinations, investigations, and appeals; no app workflow.
 - **5.10:** **Closed for the agreed current app scope.** PR #386 implements postseason sudden death; existing postseason forfeit scoring remains. Standalone tournament-only TD/referee, 8/9/10-ball, stopwatch, rules-sheet, coaching, and sportsmanship provisions are intentionally deferred as a future product-design decision.
-- **5.11:** Gap / not fully audited. Regional Team Championship eligibility, Fall roster, common-player, match/season, ranking, and points/set-average tie-break requirements remain. Preserve the user's explicit rule that regional ranking points reset each season, despite calendar-year wording in the rulebook.
+- **5.11:** Gap / not fully audited. Regional Team Championship eligibility, Fall roster, common-player, match/season, ranking, and points/set-average tie-break requirements remain. **Do not carry forward the earlier seasonal-reset interpretation.** The rulebook states that ranking points accumulate throughout the calendar year across Winter, Summer, and Fall. The Fall roster determines the qualifying team; at least four common players must connect the Fall roster to a prior Winter/Summer team for that team's ranking credits to carry forward. Regular-season placement, Seasonal Championship Tournament placement, and Division Championship playoff wins each contribute defined ranking points, and ties for Regional byes use the highest points-per-set average across seasons in which ranking points were earned. These requirements need to be mapped onto the reusable tournament/event model and authoritative IBA-imported results before implementation scope is finalized.
 - **5.12:** Gap / not fully audited. Regional Singles membership, Fall roster, score/match/season thresholds, and flight-rating/seeding requirements remain.
 - **5.13:** Decision needed / manual candidate. TD assignment/contact, referee authority, and appeal recordkeeping need an explicit app-vs-paper/League Office disposition.
 - **5.14:** Gap / decision needed. Tournament practice prohibition, warnings, escalating penalties, responsible role, and evidence retention need an explicit disposition.
+
+### Tournament integration direction — 2026-11-30
+
+The current product direction is broader than the former §5.10 tournament deferral. The app is not intended to replace IBA's tournament administration. Instead, it should maintain an importable/refreshable local tournament representation that can expose IBA-managed event information and feed player/team history and stats. The initial design should be validated against the supplied IBA examples: 2026 Scotch Doubles, 2026 MVP Championship, 2026 Masters Championship, and 2025 Open Championship, plus Hard Luck and Shootout examples.
+
+The reusable model should distinguish:
+- **Tournament group/event program** — a named IBA gathering or championship program containing multiple events.
+- **Event** — a specific competition such as Open Team, Advanced Team, Masters Team, Scotch Doubles, Singles, MVP, or Hard Luck.
+- **Flight/bracket** — an event may contain multiple brackets/flights.
+- **Round/match** — the individual competition units within a bracket.
+- **Participant** — individual player, doubles pair, or team, depending on the event.
+- **Source synchronization** — initial import plus manual refresh, with published IBA information treated as authoritative and historical relationships retained for statistics.
+
+This design is a planning requirement, not an implementation claim. No tournament schema, importer, or stats changes are authorized by this documentation update alone.
 
 ### PR reconciliation since the previous audit baseline
 
@@ -74,12 +96,13 @@ Section 8 is **closed for the agreed app-development scope** and is not an activ
 | #283–#284 | Documentation reconciliation of §5.5; no additional scoring behavior. |
 | #285–#286 | §5.5 team and Division MVP tie-break audit hardening. |
 | #386 | §5.10 postseason sudden-death early finish, preserving completed sets, marking remaining sets UNPLAYED, and reusing two-sided or available-side final submission. |
+| #387 | Documentation reconciliation of §5.10 postseason scope. This remains merged; its broad tournament-deferral wording is superseded by the 2026-11-30 clarification above. |
 
 **Evidence boundary:** merged PRs and automated tests/builds do not equal live IBA PDF/import acceptance, live Supabase workflow acceptance, or production user acceptance. User has deferred broad live acceptance while implementation continues. Keep these limitations visible without misclassifying implemented features as build gaps.
 
 ### Corrected next work
 
-Do not restart or rebuild §§5.1–5.9. §§5.1–5.7 are implemented for the agreed scope; any remaining real-import, live-data, or production acceptance is deferred validation and is not active development. §§5.8–5.9 are closed as agreed manual processes. Section 8 is also closed for the agreed development scope as recorded above; do not re-audit or rebuild it absent a specific new gap. The active rulebook work queue is: (1) audit §§5.11–5.14, beginning with Regional Team Championship eligibility and ranking; distinguish actual development candidates from import-only and manual/League Office decisions; then (2) audit the remaining unaudited earlier rulebook areas identified in the phase plan. Section 9 financial decisions remain a later, separate decision phase—not authorization to build financial features. The older phase queues below are subordinate to this current determination and must not re-open completed or acceptance-deferred work.
+Do not restart or rebuild §§5.1–5.9. §§5.1–5.7 are implemented for the agreed scope; any remaining real-import, live-data, or production acceptance is deferred validation and is not active development. §§5.8–5.9 are closed as agreed manual processes. Section 8 is also closed for the agreed development scope as recorded above; do not re-audit or rebuild it absent a specific new gap. The active rulebook work queue is now: **(1) audit §5.11 Regional Team Championship requirements in the context of the reusable IBA tournament model, including annual ranking/qualification and imported-result dependencies; (2) audit §5.12 Regional Singles Championship against the same tournament foundation; (3) resolve §5.13–§5.14 tournament operational requirements as app/import/manual decisions; (4) audit the remaining unaudited earlier rulebook areas identified in the phase plan.** Do not treat generic tournament administration as deferred wholesale; design only the capabilities required by the actual IBA events we intend to support, with import/refresh and player/team statistics included in the architecture. Section 9 financial decisions remain a later, separate decision phase—not authorization to build financial features. The older phase queues below are subordinate to this current determination and must not re-open completed or acceptance-deferred work.
 
 ---
 
