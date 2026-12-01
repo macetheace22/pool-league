@@ -1843,8 +1843,6 @@ function MyStatsPage({ profile }) {
             <div className="card__title">No Play Types Selected</div>
             <div className="dash-empty">Select League, Practice, or Tournaments above to display your stats. Your filters and player information will remain available.</div>
           </div>
-        ) : includeTournaments && !includeLeague && !includePractice ? (
-          null
         ) : (
           <>
             {includeLeague && !profile?.player_num && (
@@ -1859,6 +1857,13 @@ function MyStatsPage({ profile }) {
 
             {(profile?.player_num || includePractice) && includedSources.length > 0 && (
               <PlayerStatsProfile playerNum={profile?.player_num ?? null} currentTeamId={primaryTeamId} playCategory="all" includedSources={profile?.player_num ? includedSources : includedSources.filter(source => source !== "league")} practiceGames={completedPractice} practiceGamesLoading={practiceGames === undefined} practiceGamesError={practiceGamesError} practiceProfile={profile} defaultCareer hideNameHeader />
+            )}
+            {includeTournaments && !profile?.player_num && !includePractice && (
+              <div className="card">
+                <div className="card__title">Tournament Participation</div>
+                <div className="dash-empty">Connect your IBA player number in My Profile to view tournament participation linked by exact player number.</div>
+                <Link to="/me" className="btn-primary" style={{textAlign:"center",textDecoration:"none",display:"block",marginTop:10}}>Go to My Profile</Link>
+              </div>
             )}
           </>
         )}
