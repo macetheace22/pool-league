@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Award, ChevronDown, ChevronRight, RefreshCw, Upload } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { PageHeader, TabBar, shellCss, AccessDenied } from "./Shell";
 import { css } from "./AdminApp";
@@ -101,7 +100,8 @@ export function TournamentsPage() {
     return () => { active = false; };
   }, [selectedId]);
   const entryById = new Map(entries.map(entry => [entry.id, entry]));
-  const flights = [...new Set(matches.map(match => match.bracket_id || "Unassigned bracket"))];
+  const flightLabel = match => match.source_payload?.flight || match.bracket_id || "Unassigned bracket";
+  const flights = [...new Set(matches.map(flightLabel))];
   const selected = events.find(event => event.id === selectedId);
   return <div className="app"><style>{css}</style><style>{shellCss}</style><style>{tournamentCss}</style>
     <PageHeader title="Tournaments" />
@@ -119,7 +119,7 @@ export function TournamentsPage() {
           </section>
           <section className="tour-section"><h3>Brackets and match results</h3>
             {!matches.length ? <p className="tour-muted">No match rows were saved for this event.</p> : flights.map(flight => {
-              const rows = matches.filter(match => (match.bracket_id || "Unassigned bracket") === flight);
+              const rows = matches.filter(match => flightLabel(match) === flight);
               const expanded = expandedFlights[flight] ?? flights.length === 1;
               return <div className="tour-flight" key={flight}>
                 <button type="button" className="tour-flight__toggle" aria-expanded={expanded} onClick={() => setExpandedFlights(current => ({ ...current, [flight]: !expanded }))}>
