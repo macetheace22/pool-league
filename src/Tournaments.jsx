@@ -5,7 +5,7 @@ import { PageHeader, TabBar, shellCss, AccessDenied } from "./Shell";
 import { css } from "./AdminApp";
 import { supabase } from "./supabaseClient";
 import { buildIbaTeamPerformance } from "./ibaTeamPerformance";
-import { parseIbaTeamChampionshipCatalog } from "./ibaTournamentDiscovery";
+import { parseIbaGeneralTournamentCatalog } from "./ibaGeneralTournamentDiscovery";
 
 function ImportPage() {
   const [events, setEvents] = useState([]);
@@ -37,8 +37,8 @@ function ImportPage() {
     setScanning(true); setError(""); setMessage("");
     try {
       const result = await request({ action: "discover" });
-      const discovered = parseIbaTeamChampionshipCatalog(result.eventsHtml || "");
-      if (!discovered.length) throw new Error("IBA's Events page did not return any recognizable Open, Advanced, or Masters Team Championship events. No data was imported.");
+      const discovered = parseIbaGeneralTournamentCatalog(result.eventsHtml || "");
+      if (!discovered.length) throw new Error("IBA's Events page did not return any recognizable event records. No data was imported.");
       setEvents(discovered);
       setScannedAt(result.capturedAt || new Date().toISOString());
       const programs = [...new Set(discovered.map(event => event.programName).filter(Boolean))];
@@ -56,7 +56,7 @@ function ImportPage() {
   const selectedEvent = visibleEvents.find(event => event.eventId === selectedEventId) || null;
 
   const importSelected = async () => {
-    if (!selectedEvent || selectedEvent.state !== "completed") return;
+    if (!selectedEvent || selectedEvent.state !== "completed" || !selectedEvent.supportedTeamChampionship) return;
     setImporting(true); setError(""); setMessage("");
     try {
       const result = await request({ action: "import", eventId: selectedEvent.eventId });
@@ -71,7 +71,7 @@ function ImportPage() {
   }, []);
 
   return <section className="tour-import">
-    <p className="tour-muted">Scan IBA's Events page to find available Open, Advanced, and Masters Team Championships. The app discovers the event and bracket IDs; the server fetches and validates the source data when you import. No IDs or PDFs need to be entered manually.</p>
+    <p className="tour-muted">Scan IBA's Events page to discover all published event types. Historical and unfamiliar event names remain visible; this first increment only enables completed Open, Advanced, and Masters Team Championships. No IDs or PDFs need to be entered manually.</p>
     <div className="tour-import__toolbar">
       <button type="button" className="tour-primary" onClick={scan} disabled={scanning || importing}>{scanning ? "Scanning IBA events…" : "Scan IBA events"}</button>
       {scannedAt && <span className="tour-muted">Scanned {new Date(scannedAt).toLocaleString()}</span>}
@@ -85,15 +85,17 @@ function ImportPage() {
       <div className="tour-import__event-list">
         {visibleEvents.length ? visibleEvents.map(event => <button type="button" key={event.eventId} className={`tour-import__event${selectedEventId === event.eventId ? " is-selected" : ""}`} onClick={() => { setSelectedEventId(event.eventId); setMessage(""); }}>
           <span className="tour-import__event-title">{event.eventName}</span>
-          <span className="tour-import__event-meta">{event.programName || "IBA program"} · {event.format} · {event.date || "Date not listed"}</span>
+          <span className="tour-import__event-meta">{event.programName || "IBA program"} · {event.eventType} · {event.playType || "Format not listed"} · {event.date || "Date not listed"}</span>
           <span className="tour-import__event-meta">{event.entries ? `${event.entries} entries` : "Entries not listed"} · {event.state === "active" ? "Active / upcoming" : "Completed"}</span>
         </button>) : <p className="tour-muted">No matching Team Championship events were found in this category.</p>}
       </div>
       {selectedEvent && <div className="tour-import__selected">
         <div><strong>{selectedEvent.eventName}</strong><div className="tour-muted">{selectedEvent.programName} · {selectedEvent.format} · {selectedEvent.date || "Date not listed"}</div></div>
-        {selectedEvent.state === "completed"
-          ? <button type="button" className="tour-primary" onClick={importSelected} disabled={importing}>{importing ? "Importing results…" : "Import results"}</button>
-          : <p className="tour-muted">This event is active or upcoming. Its live schedule/bracket source still needs separate validation before importing it safely.</p>}
+        {selectedEvent.state !== "completed"
+          ? <p className="tour-muted">Pending or active event. Partial import support is the next implementation stage.</p>
+          : selectedEvent.supportedTeamChampionship
+            ? <button type="button" className="tour-primary" onClick={importSelected} disabled={importing}>{importing ? "Importing results…" : "Import results"}</button>
+            : <p className="tour-muted">Discovered and classified. A format-specific importer is required before these results can be imported.</p>}
       </div>}
     </>}
     {message && <p className="tour-success" role="status">{message}</p>}
