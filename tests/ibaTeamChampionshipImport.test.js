@@ -8,13 +8,13 @@ const scheduleRow = (code, home, homeScore, away, awayScore, winner, duration = 
 <td>Table 1</td><td>${duration}</td><td>${winner}</td></tr>`;
 const eventDetails = { url: "https://www.ibapool.com/Event/Details?id=284!7329639", text: '<input id="id" value="284!7329639"><input id="id" value="2025-masters-championship"><table><tr><th>Place</th><th>Name</th><th>Match Record</th><th>Earnings</th></tr><tr><td>1st</td><td>Oddballs</td><td>W W L</td><td>$750.00</td></tr><tr><td>2nd</td><td>Bustin Balls</td><td>W L L</td><td>$400.00</td></tr></table>' };
 const bracket = { bracketId: "188!8105745", response: { url: "https://www.ibapool.com/Event/Details?id=284!7329639&view=Brackets&bracketId=188!8105745", text: `
-<div data-id="294!8106298"><span id="name">15308 - Trou Humide</span></div>
-<div data-id="294!8106300"><span id="name">76A01 - The Corporation</span></div>
+<div data-id="294!8106298"><span id="name">15308 - Oddballs</span></div>
+<div data-id="294!8106300"><span id="name">76A01 - Bustin Balls</span></div>
 ` } };
 const schedule = { url: "https://www.ibapool.com/Event/Details?id=284!7329639&view=Schedule&schdView=Complete", text: `
 <input id="id" value="284!7329639"><a id="188!8105745">Flight 1</a><table>
-${scheduleRow("A1", "Trou Humide", "2", "The Corporation", "5", "The Corporation", "1 hrs 5 min")}
-${scheduleRow("A2", "Trou Humide", "", "Bye", "", "Trou Humide")}
+${scheduleRow("A1", "Oddballs", "2", "Bustin Balls", "5", "Bustin Balls", "1 hrs 5 min")}
+${scheduleRow("A2", "Oddballs", "", "Bye", "", "Oddballs")}
 </table>` };
 
 describe("IBA completed Team Championship import builder", () => {
