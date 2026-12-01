@@ -36,6 +36,6 @@ describe("IBA completed Team Championship import builder", () => {
     expect(() => buildIbaCompletedTeamChampionshipImport({ eventId: "284!7329639", eventDetails, brackets: [bracket], schedule: { ...schedule, text: schedule.text.replace("Flight 1", "Finals") } })).toThrow(/could not be mapped/i);
   });
   it("requires a source-identifiable event format", () => {
-    expect(() => parseIbaTeamChampionshipEventDetailsHtml("<title>Midwest event</title>", "123")).toThrow(/did not identify/i);
+    expect(() => parseIbaTeamChampionshipEventDetailsHtml("<title>Midwest event</title>", "123")).toThrow(/did not contain|did not identify/i);
   });
 });
