@@ -1136,6 +1136,8 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   const [playTypeFilter, setPlayTypeFilter] = useState("all");
   const [headToHead, setHeadToHead] = useState([]);
   const [matchHistory, setMatchHistory] = useState(undefined);
+  const [tournamentHistory, setTournamentHistory] = useState(undefined);
+  const [tournamentHistoryError, setTournamentHistoryError] = useState("");
   const [expandedHistoryKey, setExpandedHistoryKey] = useState(null);
 
   useEffect(() => {
@@ -1239,6 +1241,27 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
   const includeLeague = selectedSources.includes("league");
   const includePractice = selectedSources.includes("practice");
   const includeTournaments = selectedSources.includes("tournaments");
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!includeTournaments || !playerNum) {
+      setTournamentHistory([]);
+      setTournamentHistoryError("");
+      return () => { cancelled = true; };
+    }
+    setTournamentHistory(undefined);
+    setTournamentHistoryError("");
+    db.listPlayerTournamentHistory(playerNum).then(rows => {
+      if (!cancelled) setTournamentHistory(rows ?? []);
+    }).catch(error => {
+      if (!cancelled) {
+        setTournamentHistory([]);
+        setTournamentHistoryError(error?.message || "Unable to load tournament history.");
+      }
+    });
+    return () => { cancelled = true; };
+  }, [playerNum, includeTournaments]);
+
 
   // My Stats All Play and Practice are career-wide. The season scope only
   // applies to League; Player Lookup keeps its existing season/career control.
@@ -1608,6 +1631,57 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
         </div>
       )}
 
+      {includeTournaments && (
+        <div className="card">
+          <div className="card__title">Tournament Participation</div>
+          <div style={{fontSize:10.5,color:"#777",marginBottom:8}}>
+            Team results are shown as team results, not individual match statistics. Participation is based on the IBA roster recorded for that event.
+          </div>
+          {tournamentHistory === undefined ? <Loader /> : tournamentHistoryError
+            ? <div className="error-msg">{tournamentHistoryError}</div>
+            : tournamentHistory.length === 0
+              ? <div className="dash-empty">No linked IBA tournament participation has been imported for this player yet.</div>
+              : <div className="list" style={{marginTop:6}}>
+                  {tournamentHistory.map(row => {
+                    const entry = row.entry;
+                    const event = row.event;
+                    const teamEntry = entry.entry_type === "Team";
+                    return (
+                      <div key={row.id} className="list-row">
+                        <div className="list-row__body">
+                          <div style={{display:"flex",flexDirection:"column",gap:3,flex:1,minWidth:0}}>
+                            <span className="list-row__name">{event.event_name}</span>
+                            <span className="list-row__sub">
+                              {event.event_type || entry.entry_type}{event.event_format && event.event_format !== "Other" ? ` · ${event.event_format}` : ""}
+                              {entry.display_name ? ` · ${entry.display_name}` : ""}
+                            </span>
+                            <span className="list-row__sub">
+                              {entry.placement ? `Finish: ${entry.placement}` : "Placement not published"}
+                              {teamEntry && (entry.wins != null || entry.losses != null)
+                                ? ` · Team record: ${entry.wins ?? "—"}–${entry.losses ?? "—"}`
+                                : ""}
+                              {teamEntry && entry.forfeits ? ` · ${entry.forfeits} forfeits` : ""}
+                            </span>
+                            {entry.league_team_id && (
+                              <Link to={`/team-lookup?team=${entry.league_team_id}`} className="list-row__sub" style={{color:"#5FCF9E",textDecoration:"none"}}>
+                                View linked league team
+                              </Link>
+                            )}
+                            {event.event_url && (
+                              <a href={event.event_url} target="_blank" rel="noreferrer" className="list-row__sub" style={{color:"#8A8A8A",textDecoration:"none"}}>
+                                IBA event details
+                              </a>
+                            )}
+                          </div>
+                          <span className="player-rating-badge">{teamEntry ? "Team" : entry.entry_type}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>}
+        </div>
+      )}
+
       {includeLeague && ratingHistory.length > 0 && (
         <div className="card">
           <div className="card__title">Rating History</div>
@@ -1769,8 +1843,6 @@ function MyStatsPage({ profile }) {
             <div className="card__title">No Play Types Selected</div>
             <div className="dash-empty">Select League, Practice, or Tournaments above to display your stats. Your filters and player information will remain available.</div>
           </div>
-        ) : includeTournaments && !includeLeague && !includePractice ? (
-          null
         ) : (
           <>
             {includeLeague && !profile?.player_num && (
@@ -1785,6 +1857,13 @@ function MyStatsPage({ profile }) {
 
             {(profile?.player_num || includePractice) && includedSources.length > 0 && (
               <PlayerStatsProfile playerNum={profile?.player_num ?? null} currentTeamId={primaryTeamId} playCategory="all" includedSources={profile?.player_num ? includedSources : includedSources.filter(source => source !== "league")} practiceGames={completedPractice} practiceGamesLoading={practiceGames === undefined} practiceGamesError={practiceGamesError} practiceProfile={profile} defaultCareer hideNameHeader />
+            )}
+            {includeTournaments && !profile?.player_num && (
+              <div className="card">
+                <div className="card__title">Tournament Participation</div>
+                <div className="dash-empty">Connect your IBA player number in My Profile to view tournament participation linked by exact player number.</div>
+                <Link to="/me" className="btn-primary" style={{textAlign:"center",textDecoration:"none",display:"block",marginTop:10}}>Go to My Profile</Link>
+              </div>
             )}
           </>
         )}
