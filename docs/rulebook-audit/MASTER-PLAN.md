@@ -1,3 +1,11 @@
+### IBA tournament network-source contract — 2025-12-01
+
+The completed 2025 Midwest Championship Masters Championship network capture now establishes a concrete source contract for the reusable IBA tournament integration foundation. The event page exposes a stable-looking event identity (`284!7329639`), distinct flight/bracket IDs, schedule/match records, official placement labels/ranges, and separate team-entry identities used by roster and MatchHistory requests. The capture also confirms that In Progress, Scheduled, and Complete are distinct schedule states.
+
+This closes the generic source-discovery blocker. The next validation is a completed Open Championship from the same Midwest Championship program to confirm the contract across Team Championship formats. Do not implement production ingestion from the Masters capture alone; use the Open event as the cross-event validation before finalizing the importer/schema contract.
+
+**Current disposition:** Source discovery passed for design. Remaining work is focused contract validation and then importer/schema implementation. No SQL or UI is included in this discovery/validation step.
+
 ## Current reconciliation through PR #386 — latest Section 5 audit (2026-11-30)
 
 This update supersedes the earlier PR #269 baseline and the stale Section 5 status/queue below. The latest three project work sessions continued the rulebook audit through PR #286. The merged work listed here is complete implementation, not future work to repeat.

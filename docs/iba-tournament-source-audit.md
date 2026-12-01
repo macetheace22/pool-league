@@ -1,7 +1,7 @@
 # IBA Tournament Source Audit
 
-**Status:** Source discovery only; no importer, database schema, synchronization job, or UI is implemented or authorized by this audit.  
-**Reviewed:** 2026-11-30  
+**Status:** Network source contract confirmed for one completed team event; importer/schema/UI remain unimplemented and require the validation gate documented below.  
+**Reviewed:** 2026-12-01  
 **Repository baseline:** `main` after PR #399, merge commit `d763366407947fd55f64791892a732351510edd7`.
 
 ## 1. Findings at a glance
@@ -98,11 +98,10 @@ Subject to source-contract confirmation:
 - §5.12 Regional Singles needs individual player entries, rating/flight values, current membership/roster/score/match eligibility inputs, and official final placement. The same model can preserve its event-specific flights without creating a second tournament schema.
 - Imported tournament participation, matches, placements, and partners/teams must remain a distinct stats category from league and practice records.
 
-## 8. Remaining discovery tasks
+## 8. Remaining validation tasks
 
-1. Obtain/inspect the IBA event-page network requests for one completed team event, one completed singles event, and one completed doubles event.
-2. Identify confirmed stable source identifiers for programs, events, entries, flights, rounds, matches, players/teams, and result/placement rows.
-3. Confirm whether all tabs' data are publicly accessible, require login, or are exposed through a supported export.
-4. Capture examples of scheduled, in-progress, complete, bye, forfeit, withdrawal, and changed-result states.
-5. Validate event-specific and program-level metadata against the four user-supplied examples and representative seasonal, Hard Luck, and Shootout events.
-6. Only then finalize the schema and refresh reconciliation contract. No SQL, importer, or UI should precede this gate.
+1. Validate the same contract against the completed 2025 Midwest Championship Open Championship.
+2. Confirm whether all captured identifiers remain stable across reloads and repeated tab navigation.
+3. Capture representative bye, forfeit, withdrawal, and changed-result states before finalizing reconciliation behavior.
+4. Validate the same event/placement contract against one completed seasonal Championship if needed.
+5. Then finalize schema/importer implementation. No production ingestion or UI is authorized until this validation gate is complete.
