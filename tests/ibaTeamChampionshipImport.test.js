@@ -8,7 +8,7 @@ const actualResultsHtml = `
     <tr class="tr-primary clickable" data-type="Team" data-event="284!7329639">
       <td id="Place"> 33rd/48th</td>
       <td id="Name">Shots Fired</td>
-      <td id="Record"><span class="win">W</span><span class="loss">L</span><span class="win">W</span><span class="win">W</span></td>
+      <td id="Record"><span class="win">W</span><span class="loss">L</span><span class="win">W</span><span class="win">W</span><span class="loss">L</span></td>
       <td id="Prize">$175.00</td>
       <td id="Matches" style="display:none;">4</td>
       <td id="Wins" style="display:none;">2</td>
@@ -75,10 +75,11 @@ describe("IBA official Team Championship Results parser", () => {
     expect(parsed.available).toBe(true);
     expect(parsed.results[0]).toMatchObject({
       place: "33rd/48th", name: "Shots Fired",
-      matchRecord: ["W", "L", "W", "W"], wins: 3, losses: 1,
+      matchRecord: ["W", "L", "W", "W", "L"], wins: 3, losses: 2,
       matches: 4, earnings: "$175.00",
     });
     expect(parsed.results[0].reportedWins).toBe(2);
+    expect(parsed.results[1].teamSourceId).toBe("294!8106374");
   });
   it("reports unavailable when no Results table exists", () => {
     expect(parseIbaTeamChampionshipResultsHtml("<h2>Schedule</h2><table><tr><th>Flight</th></tr></table>")).toEqual({ available: false, results: [] });
