@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { PageHeader, TabBar, shellCss, AccessDenied } from "./Shell";
 import { css } from "./AdminApp";
@@ -76,7 +76,7 @@ export function TournamentsPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
-  const [expandedFlights, setExpandedFlights] = useState({});
+  const [selectedMatchId, setSelectedMatchId] = useState(null);
   const refresh = useCallback(async () => {
     setError("");
     const { data, error: queryError } = await supabase.from("iba_team_championship_events").select("*")
@@ -137,24 +137,45 @@ export function TournamentsPage() {
           <section className="tour-section"><h3>Official team placements</h3>
             {entries.length ? <div className="tour-entry-list">{entries.map(entry => <div className="tour-entry" key={entry.id}><span>{[entry.source_team_number, entry.team_name].filter(Boolean).join(" · ") || "Team"}</span><strong>{entry.placement || "Not provided by current import"}{entry.source_payload?.officialResult?.matchRecord?.length ? ` · ${entry.source_payload.officialResult.matchRecord.join(" ")}` : ""}</strong></div>)}</div> : <p className="tour-muted">No team entries were saved for this event.</p>}
           </section>
-          <section className="tour-section"><h3>Brackets and match results</h3>
-            {!matches.length ? <p className="tour-muted">No match rows were saved for this event.</p> : flights.map(flight => {
-              const rows = matches.filter(match => flightLabel(match) === flight);
-              const expanded = expandedFlights[flight] ?? flights.length === 1;
-              return <div className="tour-flight" key={flight}>
-                <button type="button" className="tour-flight__toggle" aria-expanded={expanded} onClick={() => setExpandedFlights(current => ({ ...current, [flight]: !expanded }))}>
-                  <span>{flight}</span><span>{rows.filter(row => !row.is_bye).length} matches</span>{expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                </button>
-                {expanded && <div className="tour-match-list">{rows.map(match => {
-                  const home = entryById.get(match.home_entry_id), away = entryById.get(match.away_entry_id), winner = entryById.get(match.winner_entry_id);
-                  return <div className="tour-match" key={match.id}>
-                    <div className="tour-match__code">{match.match_code || "Match"}</div>
-                    {match.is_bye ? <div className="tour-match__result">{winner ? displayEntry(winner) : "Bye"} advances</div> :
-                      <><div className="tour-match__teams"><span>{displayEntry(home)}</span><strong>{match.score?.home ?? "—"} – {match.score?.away ?? "—"}</strong><span>{displayEntry(away)}</span></div><div className="tour-match__winner">Winner: {displayEntry(winner)}</div></>}
-                  </div>;
-                })}</div>}
+          <section className="tour-section"><h3>Bracket and match results</h3>
+            <p className="tour-muted">Select any match to see its score and source details. Flights are kept separate as published by IBA. Round-to-round connector paths will be shown when the source bracket positions are captured and stored; they are not inferred from match codes.</p>
+            {!matches.length ? <p className="tour-muted">No match rows were saved for this event.</p> : <div className="tour-bracket-scroll">
+              <div className="tour-bracket-lanes">{flights.map(flight => {
+                const rows = matches.filter(match => flightLabel(match) === flight);
+                return <section className="tour-bracket-lane" key={flight} aria-label={flight}>
+                  <div className="tour-bracket-lane__heading"><strong>{flight}</strong><span>{rows.filter(row => !row.is_bye).length} played matches</span></div>
+                  <div className="tour-bracket-lane__matches">{rows.map(match => {
+                    const home = entryById.get(match.home_entry_id), away = entryById.get(match.away_entry_id), winner = entryById.get(match.winner_entry_id);
+                    const active = selectedMatchId === match.id;
+                    return <button type="button" className={`tour-bracket-match${active ? " is-selected" : ""}`} key={match.id} onClick={() => setSelectedMatchId(active ? null : match.id)} aria-pressed={active}>
+                      <span className="tour-bracket-match__top"><span>{match.match_code || "Match"}</span><span>{match.is_bye ? "BYE" : "VIEW MATCH"}</span></span>
+                      {match.is_bye ? <span className="tour-bracket-match__bye">{winner ? displayEntry(winner) : "Team"} advances</span> : <>
+                        <span className={`tour-bracket-match__team${winner?.id === home?.id ? " is-winner" : ""}`}><span>{displayEntry(home)}</span><strong>{match.score?.home ?? "—"}</strong></span>
+                        <span className={`tour-bracket-match__team${winner?.id === away?.id ? " is-winner" : ""}`}><span>{displayEntry(away)}</span><strong>{match.score?.away ?? "—"}</strong></span>
+                      </>}
+                    </button>;
+                  })}</div>
+                </section>;
+              })}</div>
+            </div>}
+            {matches.some(match => match.id === selectedMatchId) && (() => {
+              const match = matches.find(row => row.id === selectedMatchId);
+              const home = entryById.get(match.home_entry_id), away = entryById.get(match.away_entry_id), winner = entryById.get(match.winner_entry_id);
+              return <div className="tour-match-detail" aria-live="polite">
+                <div className="tour-match-detail__heading"><strong>{flightLabel(match)} · {match.match_code || "Match"}</strong><button type="button" onClick={() => setSelectedMatchId(null)} aria-label="Close match details">×</button></div>
+                {match.is_bye ? <p>{winner ? displayEntry(winner) : "The advancing team"} received a bye; no match score is recorded.</p> : <>
+                  <div className="tour-match-detail__score"><span>{displayEntry(home)}</span><strong>{match.score?.home ?? "—"} – {match.score?.away ?? "—"}</strong><span>{displayEntry(away)}</span></div>
+                  <p>Winner: <strong>{displayEntry(winner)}</strong></p>
+                </>}
+                <div className="tour-match-detail__meta">
+                  {match.source_payload?.scheduled && <span>Scheduled: {match.source_payload.scheduled}</span>}
+                  {match.source_payload?.started && <span>Started: {match.source_payload.started}</span>}
+                  {match.source_payload?.ended && <span>Ended: {match.source_payload.ended}</span>}
+                  {match.tables && <span>Table: {Array.isArray(match.tables) ? match.tables.join(", ") : match.tables}</span>}
+                  {match.duration_minutes != null && <span>Duration: {match.duration_minutes} min</span>}
+                </div>
               </div>;
-            })}
+            })()}
           </section>
         </>}
       </>}
@@ -167,5 +188,5 @@ function displayEntry(entry) {
 }
 
 const tournamentCss = `
-.tour-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.tour-muted{color:#999;font-size:12px;line-height:1.5}.tour-refresh{border:1px solid #333;background:#202020;color:#ddd;border-radius:8px;padding:8px;display:flex;align-items:center}.tour-label,.tour-import__form label{display:block;color:#aaa;font-size:11px;font-weight:700;margin:12px 0 6px}.tour-select,.tour-import__form select,.tour-import__form input,.tour-import__form textarea{box-sizing:border-box;width:100%;background:#202020;color:#fff;border:1px solid #383838;border-radius:8px;padding:11px;font:inherit}.tour-event-meta{display:flex;justify-content:space-between;gap:8px;color:#888;font-size:10px;margin:10px 0 18px}.tour-section{margin-top:20px}.tour-section h3{font-size:13px;color:#eee;margin:0 0 10px}.tour-entry-list,.tour-match-list{border-top:1px solid #303030}.tour-entry,.tour-match{padding:10px 2px;border-bottom:1px solid #292929}.tour-entry{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#eee}.tour-entry strong{font-size:11px;color:#9fc4b4;text-align:right}.tour-performance{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(32px,.55fr));gap:6px;align-items:center}.tour-performance>span:not(:first-child),.tour-performance>strong{text-align:right;font-variant-numeric:tabular-nums}.tour-performance--header{padding:7px 2px;color:#888;font-size:9px;text-transform:uppercase;letter-spacing:.04em}.tour-performance--header span:not(:first-child){text-align:right}.tour-flight{border-bottom:1px solid #303030}.tour-flight__toggle{width:100%;display:flex;align-items:center;gap:9px;padding:12px 2px;border:0;background:transparent;color:#eee;font:inherit;text-align:left}.tour-flight__toggle span:nth-child(2){margin-left:auto;color:#888;font-size:10px}.tour-match__code{font-size:10px;color:#8fbaaa;margin-bottom:5px}.tour-match__teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;font-size:11px;color:#eee}.tour-match__teams span:last-child{text-align:right}.tour-match__teams strong{font-size:12px;white-space:nowrap}.tour-match__winner{font-size:10px;color:#9fc4b4;margin-top:5px}.tour-match__result{font-size:11px;color:#ddd}.tour-import{max-width:650px}.tour-import__form{display:flex;flex-direction:column;gap:7px;margin-top:14px}.tour-import__form label{margin:8px 0 0}.tour-primary{margin-top:10px;background:#16734c;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700}.tour-primary:disabled{opacity:.6}.tour-error,.tour-success{font-size:12px;padding:10px;border-radius:7px;background:#2a2020;color:#ffaaaa}.tour-success{background:#172b22;color:#9fe0bb}
+.tour-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.tour-muted{color:#999;font-size:12px;line-height:1.5}.tour-refresh{border:1px solid #333;background:#202020;color:#ddd;border-radius:8px;padding:8px;display:flex;align-items:center}.tour-label,.tour-import__form label{display:block;color:#aaa;font-size:11px;font-weight:700;margin:12px 0 6px}.tour-select,.tour-import__form select,.tour-import__form input,.tour-import__form textarea{box-sizing:border-box;width:100%;background:#202020;color:#fff;border:1px solid #383838;border-radius:8px;padding:11px;font:inherit}.tour-event-meta{display:flex;justify-content:space-between;gap:8px;color:#888;font-size:10px;margin:10px 0 18px}.tour-section{margin-top:20px}.tour-section h3{font-size:13px;color:#eee;margin:0 0 10px}.tour-entry-list{border-top:1px solid #303030}.tour-entry{padding:10px 2px;border-bottom:1px solid #292929;display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#eee}.tour-entry strong{font-size:11px;color:#9fc4b4;text-align:right}.tour-performance{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(32px,.55fr));gap:6px;align-items:center}.tour-performance>span:not(:first-child),.tour-performance>strong{text-align:right;font-variant-numeric:tabular-nums}.tour-performance--header{padding:7px 2px;color:#888;font-size:9px;text-transform:uppercase;letter-spacing:.04em}.tour-performance--header span:not(:first-child){text-align:right}.tour-bracket-scroll{overflow-x:auto;padding:2px 0 12px}.tour-bracket-lanes{display:flex;align-items:stretch;gap:14px;min-width:max-content}.tour-bracket-lane{width:280px;max-width:80vw;position:relative}.tour-bracket-lane__heading{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;margin-bottom:10px;border-bottom:1px solid #3a3a3a;color:#eee;font-size:12px}.tour-bracket-lane__heading span{color:#888;font-size:10px}.tour-bracket-lane__matches{display:flex;flex-direction:column;gap:14px;padding:3px 12px 3px 0}.tour-bracket-match{position:relative;width:100%;display:flex;flex-direction:column;gap:0;padding:0;border:1px solid #3b3b3b;border-radius:9px;background:#202020;color:#eee;text-align:left;overflow:visible}.tour-bracket-match::after{content:"";position:absolute;left:100%;top:50%;width:13px;border-top:1px solid #454545}.tour-bracket-match.is-selected{border-color:#64a88b;box-shadow:0 0 0 1px #64a88b}.tour-bracket-match__top{display:flex;justify-content:space-between;padding:7px 9px;border-bottom:1px solid #353535;color:#8fbaaa;font-size:9px;letter-spacing:.04em}.tour-bracket-match__top span:last-child{color:#777}.tour-bracket-match__team{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 9px;font-size:11px}.tour-bracket-match__team+.tour-bracket-match__team{border-top:1px solid #353535}.tour-bracket-match__team span{overflow-wrap:anywhere}.tour-bracket-match__team strong{font-variant-numeric:tabular-nums}.tour-bracket-match__team.is-winner{color:#a8dfc3;font-weight:700}.tour-bracket-match__bye{padding:12px 9px;font-size:11px;color:#ddd}.tour-match-detail{margin-top:14px;padding:13px;border:1px solid #3c604f;border-radius:10px;background:#1b2822;color:#ddd;font-size:12px}.tour-match-detail__heading{display:flex;justify-content:space-between;align-items:center;color:#a8dfc3}.tour-match-detail__heading button{border:0;background:transparent;color:#ddd;font-size:22px;line-height:1}.tour-match-detail__score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:14px 0}.tour-match-detail__score span:last-child{text-align:right}.tour-match-detail__score strong{white-space:nowrap;font-size:15px}.tour-match-detail__meta{display:flex;flex-wrap:wrap;gap:7px 14px;color:#aaa;font-size:10px}.tour-import{max-width:650px}.tour-import__form{display:flex;flex-direction:column;gap:7px;margin-top:14px}.tour-import__form label{margin:8px 0 0}.tour-primary{margin-top:10px;background:#16734c;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700}.tour-primary:disabled{opacity:.6}.tour-error,.tour-success{font-size:12px;padding:10px;border-radius:7px;background:#2a2020;color:#ffaaaa}.tour-success{background:#172b22;color:#9fe0bb}
 `;
