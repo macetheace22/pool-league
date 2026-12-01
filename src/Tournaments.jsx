@@ -7,12 +7,6 @@ import { supabase } from "./supabaseClient";
 import { buildIbaTeamPerformance } from "./ibaTeamPerformance";
 import { parseIbaTeamChampionshipCatalog } from "./ibaTournamentDiscovery";
 
-const IMPORT_PRESETS = [
-  { key: "masters-2025", label: "2025 Midwest Championship · Masters", eventId: "284!7329639", bracketIds: ["188!8105745", "188!8105765", "188!8105785", "188!8105805", "188!8105825", "188!8105845", "188!8105865", "188!8105885", "188!8107254"] },
-  { key: "open-2025", label: "2025 Midwest Championship · Open", eventId: "284!7329640", bracketIds: ["188!8107287"] },
-  { key: "custom", label: "Other completed Team Championship event", eventId: "", bracketIds: [] },
-];
-
 function ImportPage() {
   const [events, setEvents] = useState([]);
   const [statusFilter, setStatusFilter] = useState("active");
