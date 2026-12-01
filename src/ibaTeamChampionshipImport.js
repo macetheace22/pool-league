@@ -8,15 +8,15 @@ import {
 
 export function parseIbaTeamChampionshipEventDetailsHtml(html, expectedEventId) {
   const source = String(html ?? "");
-  const root = source.match(/<input\b(?=[^>]*\bid=["']id["'])[^>]*>/gi) || [];
-  const values = root.map(tag => tag.match(/\bvalue=["']([^"']*)["']/i)?.[1] || "");
+  const root = source.match(/<input\\b(?=[^>]*\\bid=["']id["'])[^>]*>/gi) || [];
+  const values = root.map(tag => tag.match(/\\bvalue=["']([^"']*)["']/i)?.[1] || "");
   const sourceEventId = values[0] || "";
   const eventSlug = values[1] || "";
   if (sourceEventId && sourceEventId !== String(expectedEventId)) {
     throw new Error("IBA event details ID does not match the selected event.");
   }
   if (!eventSlug) throw new Error("IBA event details did not contain its source event slug.");
-  const formatMatch = eventSlug.match(/(?:^|-)\b(open|advanced|masters)\b(?:-|$)/i);
+  const formatMatch = eventSlug.match(/(?:^|-)\\b(open|advanced|masters)\\b(?:-|$)/i);
   if (!formatMatch) throw new Error("IBA event details did not identify the Open, Advanced, or Masters format.");
   const format = formatMatch[1][0].toUpperCase() + formatMatch[1].slice(1).toLowerCase();
   const name = eventSlug.split("-").filter(Boolean).map(part => part[0].toUpperCase() + part.slice(1)).join(" ");
@@ -77,12 +77,15 @@ export function buildIbaCompletedTeamChampionshipImport({
   if (unselected) throw new Error("IBA schedule contains a flight that was not included in the selected bracket responses.");
 
   const entries = [...allEntries.values()];
+  // Reconcile first so schedule byes can be distinguished from played W/L
+  // results. IBA's visible Results record includes a W for a first-round bye.
+  const reconciled = reconcileIbaScheduleWithBracketEntries(parsedSchedule.matches, entries);
   const officialResults = parseIbaTeamChampionshipResultsHtml(eventDetails.text);
   if (officialResults.available) {
-    const byName = new Map(entries.map(entry => [entry.name.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US"), entry]));
+    const byName = new Map(entries.map(entry => [entry.name.replace(/\\s+/g, " ").trim().toLocaleLowerCase("en-US"), entry]));
     const matched = new Set();
     for (const result of officialResults.results) {
-      const key = result.name.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US");
+      const key = result.name.replace(/\\s+/g, " ").trim().toLocaleLowerCase("en-US");
       const entry = byName.get(key);
       if (!entry) throw new Error('IBA official Results team "' + result.name + '" could not be matched to a bracket entry.');
       if (matched.has(entry.sourceId)) throw new Error('IBA official Results contains duplicate rows for team "' + result.name + '".');
@@ -90,15 +93,28 @@ export function buildIbaCompletedTeamChampionshipImport({
       if (result.teamSourceId && result.teamSourceId !== entry.sourceId) {
         throw new Error('IBA official Results team ID does not match the bracket entry for "' + result.name + '".');
       }
+      const byeWins = reconciled.filter(match => match.isBye && match.winnerTeamEntryId === entry.sourceId).length;
+      const playedWins = Math.max(0, result.wins - byeWins);
+      const playedMatches = result.matches;
       entry.placement = result.place;
-      entry.officialResult = result;
+      entry.officialResult = {
+        ...result,
+        byeWins,
+        wins: result.reportedWins ?? playedWins,
+        losses: result.losses,
+        matches: playedMatches,
+        rawRecordWins: result.wins,
+        rawRecordLosses: result.losses,
+      };
+      if (result.reportedWins != null && result.reportedWins !== playedWins) {
+        throw new Error('IBA official Results win total does not reconcile with the schedule bye count for "' + result.name + '".');
+      }
     }
     if (matched.size !== entries.length) {
       const missing = entries.filter(entry => !matched.has(entry.sourceId)).map(entry => entry.name);
       throw new Error("IBA official Results is missing bracket teams: " + missing.join(", ") + ".");
     }
   }
-  const reconciled = reconcileIbaScheduleWithBracketEntries(parsedSchedule.matches, entries);
   const matches = reconciled.map(match => ({
     sourceId: match.sourceId,
     bracketId: match.bracketId,
