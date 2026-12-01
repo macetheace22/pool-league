@@ -217,11 +217,11 @@ export default async function handler(req, res) {
       if (normalized.entries.length > MAX_ENTRIES || normalized.matches.length > MAX_MATCHES) {
         throw new Error("The IBA source response exceeds the supported import limits.");
       }
-      const rosterImport = await fetchAndPersistTeamRosters({ source, admin, normalized, importedAt });
       const result = await persistCompletedIbaTeamChampionship({
         client: admin, event: normalized.event, entries: normalized.entries,
         matches: normalized.matches, importedAt,
       });
+      const rosterImport = await fetchAndPersistTeamRosters({ source, admin, normalized, importedAt });
       return res.status(200).json({ ok: true, ...result, rosterImport, summary: normalized.summary });
     }
 
