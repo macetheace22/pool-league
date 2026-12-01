@@ -3723,6 +3723,37 @@ export async function listPlayerTeamHistory(playerNum) {
 // for a true career record. Generalizes what getMyStats() used to do
 // single-division-only; getMyStats() is left as-is since nothing else
 // calls it, but My Stats and Player Lookup both use this instead now.
+// Tournament participation is based on the event-time participant links saved
+// from IBA rosters. Team entry W/L remain team results; callers must not
+// present them as an individual's personal match record.
+export async function listPlayerTournamentHistory(playerNum) {
+  const number = String(playerNum ?? "").trim();
+  if (!number) return [];
+  const { data, error } = await supabase
+    .from("iba_tournament_entry_participants")
+    .select(`
+      id, position, participant:iba_tournament_participants!inner(league_player_num),
+      entry:iba_tournament_entries!inner(
+        id, entry_type, display_name, placement, finish_position, wins, losses, forfeits, league_team_id,
+        event:iba_tournament_events!inner(
+          id, event_name, event_type, event_format, event_state, starts_on, ends_on, event_url
+        )
+      )
+    `)
+    .eq("participant.league_player_num", number);
+  if (error) throw error;
+  return (data ?? [])
+    .filter(row => row.entry?.event)
+    .map(row => ({
+      id: row.id,
+      position: row.position,
+      entry: row.entry,
+      event: row.entry.event,
+    }))
+    .sort((a, b) => String(b.event.starts_on ?? b.event.ends_on ?? "").localeCompare(String(a.event.starts_on ?? a.event.ends_on ?? "")) ||
+      String(a.event.event_name ?? "").localeCompare(String(b.event.event_name ?? "")));
+}
+
 export async function getStatsForDivisions(playerNum, divisionIds) {
   const zero = { num: playerNum, sets: 0, wins: 0, losses: 0, forfeitWins: 0, pointsScored: 0, mvpRanking: 0 };
   if (!divisionIds || divisionIds.length === 0) return zero;
