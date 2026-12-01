@@ -100,8 +100,10 @@ export function buildIbaCompletedTeamChampionshipImport({
       // as a diagnostic rather than failing an otherwise importable event.
       const scheduleAdjustedWins = Math.max(0, result.wins - byeWins);
       const playedMatches = result.matches;
-      const playedWins = result.reportedWins ?? scheduleAdjustedWins;
-      const playedLosses = Math.max(0, playedMatches - playedWins - result.forfeits);
+      const playedWins = result.reportedWins ?? result.wins;
+      const playedLosses = result.matches != null
+        ? Math.max(0, playedMatches - playedWins - result.forfeits)
+        : result.losses;
       entry.placement = result.place;
       entry.officialResult = {
         ...result,
