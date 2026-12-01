@@ -89,11 +89,18 @@ export default async function handler(req, res) {
   try {
     if (body.action === "discover") {
       const source = createIbaTournamentSourceClient({ timeoutMs: 15_000 });
-      const catalog = await source.getEventsCatalog();
+      // Fetch only the two lightweight catalogues. Event details and match
+      // surfaces are requested only after a manager selects an event.
+      const [catalog, programs] = await Promise.all([
+        source.getEventsCatalog(),
+        source.getTournamentsCatalog(),
+      ]);
       return res.status(200).json({
         capturedAt: new Date().toISOString(),
         sourceUrl: catalog.url,
         eventsHtml: catalog.text,
+        tournamentsUrl: programs.url,
+        tournamentsHtml: programs.text,
       });
     }
 
