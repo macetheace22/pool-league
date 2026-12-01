@@ -73,12 +73,18 @@ export async function persistIbaTournamentRosterImport({
 
   try {
     const rosterByEntry = new Map(rosterResponses.map(item => [clean(item.sourceTeamEntryId), item]));
-    const savedEntries = new Map();
+    const snapshotEntryIds = new Set();
+    let participantsSeen = 0, matchedPlayers = 0;
     for (const entry of entries) {
       const sourceEntryId = required(entry.sourceId ?? entry.sourceTeamEntryId, "team-entry ID");
       const rosterResponse = rosterByEntry.get(sourceEntryId);
       if (!rosterResponse?.parsed?.players?.length) {
         throw new Error(`IBA roster for team entry ${sourceEntryId} is missing parsed players.`);
+      }
+      const expectedTeam = clean(entry.name ?? entry.teamName).replace(/\\s+/g, " ").toLocaleLowerCase("en-US");
+      const actualTeam = clean(rosterResponse.parsed.teamName).replace(/\\s+/g, " ").toLocaleLowerCase("en-US");
+      if (!expectedTeam || expectedTeam !== actualTeam) {
+        throw new Error(`IBA roster team name "${rosterResponse.parsed.teamName}" does not match selected bracket entry "${entry.name}".`);
       }
       const result = entry.officialResult || {};
       const row = {
@@ -102,8 +108,8 @@ export async function persistIbaTournamentRosterImport({
         .upsert(row, { onConflict: "event_id,source_entry_id" })
         .select("id,source_entry_id").single();
       if (saved.error) throw new Error(`Could not save IBA tournament entry ${sourceEntryId}: ${saved.error.message}`);
-      savedEntries.set(sourceEntryId, saved.data.id);
-      const teamLink = await linkIbaTournamentEntryByTeamNumber(client, saved.data.id, entry.teamNumber);
+      snapshotEntryIds.add(saved.data.id);
+      await linkIbaTournamentEntryByTeamNumber(client, saved.data.id, entry.teamNumber);
       const participants = [];
       for (const player of rosterResponse.parsed.players) {
         const savedParticipant = await upsertIbaTournamentParticipant({
@@ -117,6 +123,8 @@ export async function persistIbaTournamentRosterImport({
             sourceTeamEntryId: sourceEntryId,
           },
         });
+        if (savedParticipant.identityStatus === "matched") matchedPlayers++;
+        participantsSeen++;
         participants.push({
           entry_id: saved.data.id,
           participant_id: savedParticipant.participant.id,
@@ -143,21 +151,18 @@ export async function persistIbaTournamentRosterImport({
       if (snapshot.error) throw new Error(`Could not save roster history for team entry ${sourceEntryId}: ${snapshot.error.message}`);
     }
 
-    const matchedPlayers = rosterResponses.reduce((count, item) =>
-      count + item.parsed.players.filter(player => item.playerMatchStatus?.[player.playerNumber] === "matched").length, 0);
-    const participantCount = rosterResponses.reduce((count, item) => count + item.parsed.playerCount, 0);
     const completed = await client.from("iba_tournament_imports").update({
       import_state: "Succeeded",
       completed_at: importedAt,
       participants_seen: participantCount,
       warnings: [],
-      source_payload: { importType: "team-rosters", sourceEventId, rosterSnapshots: entries.length },
+      source_payload: { importType: "team-rosters", sourceEventId, rosterSnapshots: snapshotEntryIds.size, matchedPlayers, unmatchedPlayers: participantsSeen - matchedPlayers },
     }).eq("id", importId);
     if (completed.error) throw new Error(`Could not complete IBA roster import history: ${completed.error.message}`);
     return {
       importId,
       eventId,
-      rosterSnapshotsSaved: entries.length,
+      rosterSnapshotsSaved: snapshotEntryIds.size,
       participantsSeen: participantCount,
       matchedPlayers,
       unmatchedPlayers: participantCount - matchedPlayers,
