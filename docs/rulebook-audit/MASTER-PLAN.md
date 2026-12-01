@@ -1,10 +1,53 @@
-### IBA tournament network-source contract — 2025-12-01
+### IBA tournament network-source contract — completed Team Championship validation — 2026-12-01
 
-The completed 2025 Midwest Championship Masters Championship network capture now establishes a concrete source contract for the reusable IBA tournament integration foundation. The event page exposes a stable-looking event identity (`284!7329639`), distinct flight/bracket IDs, schedule/match records, official placement labels/ranges, and separate team-entry identities used by roster and MatchHistory requests. The capture also confirms that In Progress, Scheduled, and Complete are distinct schedule states.
+The completed 2025 Midwest Championship **Masters Championship** capture established the initial reusable source contract. The supplied completed **Open Championship** capture now validates that contract across a second Team Championship format/event record.
 
-This closes the generic source-discovery blocker. The next validation is a completed Open Championship from the same Midwest Championship program to confirm the contract across Team Championship formats. Do not implement production ingestion from the Masters capture alone; use the Open event as the cross-event validation before finalizing the importer/schema contract.
+**Open event identity and published details**
+- Event: **2025 Midwest Championship — Open Championship**
+- Event ID: `284!7329640`
+- Parent tournament: **2025 Midwest Championship**
+- Play: Team
+- Type: Double Elimination
+- Teams: 9
+- Rules: Open
+- Completed event page exposes the same event-level Details, Bracket, Schedule, Teams, and Match Times surfaces.
 
-**Current disposition:** Source discovery passed for design. Remaining work is focused contract validation and then importer/schema implementation. No SQL or UI is included in this discovery/validation step.
+**Open bracket/source identity**
+- The event exposes a single published bracket/flight: **Flight 1**, bracket ID `188!8107287`.
+- The bracket view is requested through the event Details POST using `view=Brackets&bracketId=188!8107287`.
+- The bracket response contains match codes, team pairings, scores, bye nodes, loser/winner routing, and published placement bands. This confirms that the flight/bracket is a child structure of the Team Championship event rather than a separate event record.
+
+**Open completed schedule/source identity**
+- The Schedule → Complete view is requested with `view=Schedule&schdView=Complete`.
+- The returned completed schedule includes flight, match code, scheduled/started/ended times, matchup, table(s), duration, and winner.
+- Observed match codes include `A1`, `B1`, `B2`, `B3`, `B4`, `C1`, `C2`, `D1`, `E1`, `F1`, `F2`, `F3`, `F4`, `G1`, `G2`, `H1`, `H2`, `I1`, `J1`, `K1`, and `L1`.
+- Bye rows are represented in the completed schedule with zero duration and the advancing team as winner; the importer must preserve the distinction between a played match and a bye rather than treating a bye as a completed match win for ranking purposes.
+
+**Open official results/source identity**
+- Details → Results publishes official placement labels including **1st, 2nd, 3rd, 4th, 5th/6th, 7th/8th, and 9th/12th**.
+- Result rows carry the event identity `284!7329640` and separate IBA team-entry identities.
+- The completed Open capture therefore confirms the same authoritative placement model observed in Masters: placement can be a shared range and must not be normalized into invented unique ordinal positions.
+
+**Open team roster and match-history source identity**
+- Selecting an Open result/team uses the team-entry ID in requests equivalent to `/Event/GetRoster?id=<IBA team ID>`.
+- Team history uses the event ID plus team-entry ID in a request equivalent to `/Event/MatchHistory?id=<IBA event ID>&teamId=<IBA team ID>`.
+- The captured MatchHistory response contains completed match codes, opponents, win/loss result, scores, and duration.
+- This confirms that event identity and team-entry identity remain distinct source keys across Team Championship formats.
+
+**Cross-event validation result**
+- The Masters and Open completed Team Championship captures now support a reusable event-scoped source model with stable event identity, child flight/bracket identity, separate team-entry identity, match identity, completed schedule records, official placement bands, roster lookup, and team match history.
+- IBA event type remains a structured event attribute; the importer must not infer Team Championship eligibility from finish position, bracket/flight, or generic tournament grouping.
+- IBA catalogue event types such as **MVP** and **Scotch Doubles** have **not** been validated by these captures and are intentionally outside the current implementation scope. Do not assume their source contract is identical to Team Championship events.
+- This validation covers **completed** Team Championship data only. It does **not** establish that the same requests, payloads, or fields are used before an event begins or while an event is In Progress/Scheduled. The reusable importer must therefore be designed around event-scoped refreshes and source-state-specific adapters/normalization rather than assuming the completed-event payload is the only representation.
+- The Open capture is sufficient to close the completed Team Championship cross-event discovery gate. It is not a reason to start MVP/Scotch Doubles discovery or to claim live/pre-event source validation is complete.
+
+**Import-size / operational boundary**
+- The captured Open HAR is approximately 376 KB and contains six requests; the prior Masters HAR was much larger. Production ingestion must not depend on importing a full browser HAR.
+- The planned importer should request only the event-scoped source records required for the current refresh: event details, published flights/brackets, schedule state(s), results/placements, team entries/rosters, and match history where needed.
+- Refreshes should be incremental and repeatable, preserving source IDs and historical relationships rather than storing raw HARs or replacing an entire tournament snapshot.
+- Fixtures/tests should use small extracted response payloads, not the full browser capture.
+
+**Current disposition:** Completed Team Championship source discovery is validated across Masters and Open. The generic design gate is closed. The next step is to audit the reusable importer/schema contract against these two validated Team Championship payloads and identify exactly what must be persisted for Regional ranking/history/statistics. Do not implement MVP or Scotch Doubles ingestion from assumption. No UI is included in this validation step and no SQL migration is authorized by this documentation-only PR.
 
 ## Current reconciliation through PR #386 — latest Section 5 audit (2026-11-30)
 
