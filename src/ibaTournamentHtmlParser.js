@@ -81,7 +81,7 @@ export function parseIbaTeamChampionshipScheduleHtml(html, { bracketIdByLabel = 
       raw: { flight, matchCode, scheduled: textContent(td[2]), started: textContent(td[3]), ended: textContent(td[4]), matchup: matchupParts, tables: textContent(td[6]), duration: textContent(td[7]), winner: winnerName },
     });
   }
-  return { eventId, matches, playedMatchCount: matches.filter(match => !match.isBye).length, byeCount: matches.filter(match => match.isBye).length };
+  return { eventId, matches, bracketIds: [...new Set(Object.values(resolvedBracketIds).filter(Boolean))], playedMatchCount: matches.filter(match => !match.isBye).length, byeCount: matches.filter(match => match.isBye).length };
 }
 
 /** Parse team-entry IDs from Brackets HTML. data-id is a team ID, not a match ID. */
