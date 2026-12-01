@@ -5,7 +5,7 @@ const scheduleRow = (code, home, homeScore, away, awayScore, winner, duration = 
 <tr class="tr-complete"><td>Flight 1</td><td>${code}</td><td>10:00 AM</td><td>10:00 AM</td><td>10:30 AM</td>
 <td><div>${home}</div><div><div>${homeScore}</div></div><div><div>${awayScore}</div></div><div>${away}</div></td>
 <td>Table 1</td><td>${duration}</td><td>${winner}</td></tr>`;
-const eventDetails = { url: "https://www.ibapool.com/Event/Details?id=284!7329639", text: "<html><head><title>2025 Midwest Championship Masters</title></head></html>" };
+const eventDetails = { url: "https://www.ibapool.com/Event/Details?id=284!7329639", text: '<input id="id" value="284!7329639"><input id="id" value="2025-masters-championship">' };
 const bracket = { bracketId: "188!8105745", response: { url: "https://www.ibapool.com/Event/Details?id=284!7329639&view=Brackets&bracketId=188!8105745", text: `
 <div data-id="294!8106298"><span id="name">15308 - Trou Humide</span></div>
 <div data-id="294!8106300"><span id="name">76A01 - The Corporation</span></div>
