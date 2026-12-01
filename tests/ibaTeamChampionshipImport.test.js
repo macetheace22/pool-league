@@ -88,7 +88,7 @@ describe("IBA official Team Championship Results parser", () => {
   it("excludes a first-round bye win from the played-match W-L totals", () => {
     const details = {
       url: "https://www.ibapool.com/Event/Details?id=284!7329639",
-      text: '<input id="id" value="284!7329639"><input id="id" value="2025-masters-championship">' + actualResultsHtml,
+      text: '<input id="id" value="284!7329639"><input id="id" value="2025-masters-championship">' + actualResultsHtml.replace('<td id="Matches" style="display:none;">3</td><td id="Wins" style="display:none;">1</td>', '<td id="Matches" style="display:none;">4</td><td id="Wins" style="display:none;">2</td>'),
     };
     const brackets = [{
       bracketId: "188!8105745",
