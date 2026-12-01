@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildIbaCompletedTeamChampionshipImport, parseIbaTeamChampionshipEventDetailsHtml } from "../src/ibaTeamChampionshipImport";
 import { parseIbaTeamChampionshipResultsHtml } from "../src/ibaTournamentHtmlParser";
 
-const actualResultsHtml = \`
+const actualResultsHtml = `
 <table>
   <tbody>
     <tr class="tr-primary clickable" data-type="Team" data-event="284!7329639" data-team="294!8106374">
@@ -19,7 +19,7 @@ const actualResultsHtml = \`
       <td id="Prize">$175.00</td><td id="Matches" style="display:none;">3</td><td id="Wins" style="display:none;">1</td>
     </tr>
   </tbody>
-</table>\`;
+</table>`;
 
 const scheduleRow = (code, home, homeScore, away, awayScore, winner, duration = "0 hrs 0 min") => `
 <tr class="tr-complete"><td>Flight 1</td><td>${code}</td><td>10:00 AM</td><td>10:00 AM</td><td>10:30 AM</td>
