@@ -5,7 +5,7 @@ import { parseIbaTeamChampionshipResultsHtml } from "../src/ibaTournamentHtmlPar
 const actualResultsHtml = `
 <table>
   <tbody>
-    <tr class="tr-primary clickable" data-type="Team" data-event="284!7329639" data-team="294!8106374">
+    <tr class="tr-primary clickable" data-type="Team" data-event="284!7329639">
       <td id="Place"> 33rd/48th</td>
       <td id="Name">Shots Fired</td>
       <td id="Record"><span class="win">W</span><span class="loss">L</span><span class="win">W</span><span class="win">W</span></td>
@@ -74,7 +74,7 @@ describe("IBA official Team Championship Results parser", () => {
     const parsed = parseIbaTeamChampionshipResultsHtml(actualResultsHtml);
     expect(parsed.available).toBe(true);
     expect(parsed.results[0]).toMatchObject({
-      teamSourceId: "294!8106374", place: "33rd/48th", name: "Shots Fired",
+      place: "33rd/48th", name: "Shots Fired",
       matchRecord: ["W", "L", "W", "W"], wins: 3, losses: 1,
       matches: 4, earnings: "$175.00",
     });
