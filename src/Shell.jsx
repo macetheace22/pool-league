@@ -50,6 +50,7 @@ export function NavHistoryProvider({ children }) {
 // scoped subset, a player sees just the shared reference pages.
 export const LEAGUE_OFFICE_ITEMS = [
   { key: "season-workspace", label: "Season Setup & Management", path: "/season-management", roles: ["manager"], icon: Calendar },
+  { key: "iba-tournament-import", label: "Tournament Setup & Management", path: "/iba-tournament-import", roles: ["manager"], icon: Award },
   { key: "access", label: "Manage App Access", path: "/access", roles: ["manager"], icon: Key },
   { key: "league-news", label: "Manage League News", path: "/league-news", roles: ["manager"], icon: Newspaper },
   { key: "makeup-deadlines", label: "Makeup Deadline Review", path: "/makeup-deadline-review", roles: ["manager"], icon: Scale },
