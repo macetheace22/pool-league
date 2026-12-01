@@ -105,3 +105,68 @@ Subject to source-contract confirmation:
 3. Capture representative bye, forfeit, withdrawal, and changed-result states before finalizing reconciliation behavior.
 4. Validate the same event/placement contract against one completed seasonal Championship if needed.
 5. Then finalize schema/importer implementation. No production ingestion or UI is authorized until this validation gate is complete.
+
+
+## 9. Historical tournament catalogue validation — 2026-12-01
+
+The public IBA catalogue was reviewed specifically to validate the proposed **Active / Completed tournament picker** and to broaden the source-contract evidence beyond the two completed 2025 Team Championship captures.
+
+The current IBA catalogue exposes both current/pending and completed programs. Examples include:
+
+- **2026 Midwest Championship** — 5 events, Pending, scheduled March 4–14, 2027.
+- **2026 Midwest Shootout** — 3 events, Pending, December 2–6, 2026.
+- **2026 Summer Seasonal** — 4 events, Complete.
+- **2026 Winter Seasonal** — 6 events, Complete.
+- **2025 Midwest Championship** — 12 events, Complete.
+- **2025 Midwest Shootout** — 4 events, Complete.
+- **2025 Summer Seasonal** — 4 events, Complete.
+- **2025 Winter Seasonal** — 6 events, Complete.
+- **2024 Midwest Championship** — 12 events, Complete.
+- **2024 Midwest Shootout** — 3 events, Complete.
+- **2024 Summer Seasonal** — 4 events, Complete.
+- **2023 Midwest Regional Championship** — 9 events, Complete.
+- **2023 Midwest Regional Shootout** — 4 events, Complete.
+- **2022 Midwest Regional Championship** — 10 events, Complete.
+- **2022 Midwest Regional Shootout** — 5 events, Complete.
+- **2021 Midwest Regional Championship** — 9 events, Complete.
+- **2021 Midwest Regional Shootout** — 4 events, Complete.
+- **2020 Midwest Regional Championship** — 7 events, Complete.
+
+This confirms that historical data is not a small afterthought: the catalogue provides a substantial multi-year source for both actual imports and source-contract regression research. The historical naming also demonstrates that the tournament program name itself can evolve over time (for example, Midwest Championship vs. Midwest Regional Championship) while retaining the same broad event-program concept.
+
+### Event variation confirmed by historical/current catalogue
+
+The M8 event listing demonstrates that a single tournament program can contain materially different event types and entry structures. For example, the 2025 Midwest Championship contains Team Championships, Singles Championship, multiple separately listed Scotch Doubles events, and Hard Luck events. The 2025 Midwest Shootout contains Round Robin Championship, MVP Championship, Scotch Doubles, and Hard Luck. The 2026 Midwest Championship currently lists Scotch Doubles, Advanced Championship, Single Championship, Master Championship, and Open Championship. citeturn572006search0turn572006search3
+
+This reinforces the requirement that the importer select a specific **event record** after the user selects a tournament program. A generic tournament-name import is insufficient.
+
+### Importer discovery UX requirement
+
+The planned admin workflow is now:
+
+1. Select **Active** or **Completed** tournaments.
+2. Select a tournament program from the filtered catalogue.
+3. Select the specific event within that program.
+4. Click **Import Results**.
+5. Retrieve and refresh only the selected event's source data.
+
+Active/Completed is a discovery filter only. It must not change the underlying event import contract: a selected event is imported by its confirmed source identity regardless of whether it is current or historical.
+
+The importer must support both:
+- **historical backfill**, where a completed event is imported for Regional ranking/history/statistics; and
+- **current-event refresh**, where the same event can be imported repeatedly as IBA publishes new schedules, results, placements, or match history.
+
+The current catalogue evidence supports this product direction, but does **not** by itself establish the machine-readable IDs/endpoints or source-state payload differences required for implementation.
+
+### Historical-source research boundary
+
+Historical catalogue availability is sufficient to establish that we should use older events for discovery and regression fixtures, but the catalogue page alone does not prove that every historical event exposes identical network payloads. Before production importer code is finalized, inspect representative historical event network traffic and compare at least:
+
+- a completed Team Championship from an older year;
+- a completed seasonal Team Championship;
+- a current/pending Team Championship;
+- a current/pending non-Team event only if needed to ensure the event-type selector does not accidentally cross event boundaries.
+
+Do not expand the Team Championship importer into MVP, Scotch Doubles, Singles, or Hard Luck ingestion merely because those events appear in the same catalogue. Their support remains a separate scope decision.
+
+**Disposition:** Historical catalogue validation is complete for the discovery/modeling requirement. The next technical gate is targeted network-contract comparison for historical completed and current/pending Team Championship events, followed by the reusable event-scoped importer contract. No SQL or production UI implementation is authorized by this documentation update alone.
