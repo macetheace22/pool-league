@@ -56,12 +56,16 @@ function response(status, body) {
 
 async function fetchAndPersistTeamRosters({ source, admin, normalized, importedAt }) {
   const rosterResponses = [];
-  for (const entry of normalized.entries) {
-    const sourceTeamEntryId = clean(entry.sourceId ?? entry.sourceTeamEntryId);
-    if (!sourceTeamEntryId) throw new Error("An imported IBA team is missing its source entry ID.");
-    const raw = await source.getRoster(sourceTeamEntryId);
-    const parsed = parseIbaTeamRosterResponse(raw.text);
-    rosterResponses.push({ sourceTeamEntryId, parsed, raw });
+  const entries = normalized.entries;
+  for (let offset = 0; offset < entries.length; offset += 6) {
+    const batch = entries.slice(offset, offset + 6);
+    const results = await Promise.all(batch.map(async entry => {
+      const sourceTeamEntryId = clean(entry.sourceId ?? entry.sourceTeamEntryId);
+      if (!sourceTeamEntryId) throw new Error("An imported IBA team is missing its source entry ID.");
+      const raw = await source.getRoster(sourceTeamEntryId);
+      return { sourceTeamEntryId, parsed: parseIbaTeamRosterResponse(raw.text), raw };
+    }));
+    rosterResponses.push(...results);
   }
   return persistIbaTournamentRosterImport({
     client: admin,
