@@ -142,7 +142,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Choose a supported import action." });
   } catch (error) {
     const message = error?.message || "IBA Team Championship import failed.";
-    const clientError = /required|valid|duplicate|no more than|Only completed|matching completed|At least one|Unsupported/.test(message);
+    const clientError = /required|valid|duplicate|no more than|Only completed|matching completed|At least one|Unsupported|exceeds|could not be mapped|does not match|missing|ambiguous|not found/.test(message);
     return res.status(clientError ? 400 : 502).json({ error: message });
   }
 }
