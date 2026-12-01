@@ -107,7 +107,7 @@ export default async function handler(req, res) {
         events: discovered,
         capturedAt,
         complete,
-        programsSeen: (String(programs.text).match(/\\/Tournament\\/Details/gi) || []).length,
+                programsSeen: (String(programs.text).match(/\/Tournament\/Details/gi) || []).length,
         sourceUrls: { events: catalog.url, tournaments: programs.url },
       });
       return res.status(200).json({
