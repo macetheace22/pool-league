@@ -94,21 +94,26 @@ export function buildIbaCompletedTeamChampionshipImport({
         throw new Error('IBA official Results team ID does not match the bracket entry for "' + result.name + '".');
       }
       const byeWins = reconciled.filter(match => match.isBye && match.winnerTeamEntryId === entry.sourceId).length;
-      const playedWins = Math.max(0, result.wins - byeWins);
+      // The hidden Matches/Wins values on the official Results row describe
+      // played matches. The visible W/L markers also include advancement byes,
+      // so use the hidden totals when available and retain the marker comparison
+      // as a diagnostic rather than failing an otherwise importable event.
+      const scheduleAdjustedWins = Math.max(0, result.wins - byeWins);
       const playedMatches = result.matches;
+      const playedWins = result.reportedWins ?? scheduleAdjustedWins;
+      const playedLosses = Math.max(0, playedMatches - playedWins - result.forfeits);
       entry.placement = result.place;
       entry.officialResult = {
         ...result,
         byeWins,
-        wins: result.reportedWins ?? playedWins,
-        losses: result.losses,
+        wins: playedWins,
+        losses: result.matches != null ? playedLosses : result.losses,
         matches: playedMatches,
         rawRecordWins: result.wins,
         rawRecordLosses: result.losses,
+        scheduleAdjustedRecordWins: scheduleAdjustedWins,
+        recordReconciles: result.reportedWins == null || result.reportedWins === scheduleAdjustedWins,
       };
-      if (result.reportedWins != null && result.reportedWins !== playedWins) {
-        throw new Error('IBA official Results win total does not reconcile with the schedule bye count for "' + result.name + '".');
-      }
     }
     if (matched.size !== entries.length) {
       const missing = entries.filter(entry => !matched.has(entry.sourceId)).map(entry => entry.name);
