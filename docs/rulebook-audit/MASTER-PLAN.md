@@ -711,3 +711,24 @@ For every implementation PR:
 - The RPC validates the full payload before mutation, then atomically replaces only generated regular-season placement and Division Championship match-win rows for the requested calendar year. Repeating the same refresh is idempotent; changed official standings replace the prior regular-season placement rather than leaving stale awards. Seasonal Championship placement rows are preserved and remain deferred until authoritative final-placement data is available.
 - Each playoff match win remains a separate 3-point ledger row keyed to its playoff match. The sets-played denominator is carried forward from official standings. Division identity is retained in award metadata because the ledger schema does not have a dedicated division_id column.
 - No UI is included. Automated tests cover persistence-payload readiness, supported categories, source identity, and the 3-point playoff rule; the SQL migration adds database-side validation and manager-only RPC execution. Live source-data acceptance and user application of the migration remain pending.
+
+
+### Historical IBA tournament catalogue / importer UX decision — 2026-12-01
+
+PR #405 validates the public IBA tournament catalogue as a useful multi-year source for both historical backfill and importer/source-contract research. The catalogue currently exposes Active/Pending and Completed programs across multiple years, including Midwest Championship, Midwest Shootout, Seasonal, and older Midwest Regional Championship programs. This confirms that the reusable tournament foundation must support historical as well as current events.
+
+**Agreed importer discovery workflow:**
+- Admin selects **Active** or **Completed** tournaments.
+- Admin selects the tournament program.
+- Admin selects the specific event within that program.
+- Admin clicks **Import Results**.
+- The importer retrieves and refreshes only the selected event.
+- The same selected event can be imported repeatedly as a refresh while current, or re-imported later as historical data.
+- Active/Completed is a discovery filter, not a different import contract.
+- Event identity must be based on the confirmed IBA source event identity, with tournament-program context retained.
+
+Historical catalogue evidence also confirms that one program can contain Team Championships, Singles, MVP, Scotch Doubles, Hard Luck, and other separately listed events. The importer must therefore never infer the target Team Championship from the tournament name alone.
+
+**Current evidence boundary:** The public catalogue validates the discovery/modeling requirement but does not establish the complete machine-readable network contract for historical and current/pending event states. The next technical gate is targeted network comparison of representative historical completed and current/pending Team Championship events. No SQL or UI implementation is claimed by this documentation step.
+
+**Next work:** complete the targeted network-contract comparison, then implement the event-scoped importer foundation and persistence contract once the source-state differences are understood.
