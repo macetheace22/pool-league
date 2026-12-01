@@ -1858,7 +1858,7 @@ function MyStatsPage({ profile }) {
             {(profile?.player_num || includePractice) && includedSources.length > 0 && (
               <PlayerStatsProfile playerNum={profile?.player_num ?? null} currentTeamId={primaryTeamId} playCategory="all" includedSources={profile?.player_num ? includedSources : includedSources.filter(source => source !== "league")} practiceGames={completedPractice} practiceGamesLoading={practiceGames === undefined} practiceGamesError={practiceGamesError} practiceProfile={profile} defaultCareer hideNameHeader />
             )}
-            {includeTournaments && !profile?.player_num && !includePractice && (
+            {includeTournaments && !profile?.player_num && (
               <div className="card">
                 <div className="card__title">Tournament Participation</div>
                 <div className="dash-empty">Connect your IBA player number in My Profile to view tournament participation linked by exact player number.</div>
