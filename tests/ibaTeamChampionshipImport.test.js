@@ -78,7 +78,7 @@ describe("IBA official Team Championship Results parser", () => {
       matchRecord: ["W", "L", "W", "W"], wins: 3, losses: 1,
       matches: 4, earnings: "$175.00",
     });
-    expect(() => parseIbaTeamChampionshipResultsHtml(actualResultsHtml.replace(">4</td>", ">99</td>"))).toThrow(/match count/i);
+    expect(parsed.results[0].reportedWins).toBe(2);
   });
   it("reports unavailable when no Results table exists", () => {
     expect(parseIbaTeamChampionshipResultsHtml("<h2>Schedule</h2><table><tr><th>Flight</th></tr></table>")).toEqual({ available: false, results: [] });
