@@ -68,6 +68,7 @@ export async function persistIbaTournamentRosterImport({
 
   try {
     const rosterByEntry = new Map(rosterResponses.map(item => [clean(item.sourceTeamEntryId), item]));
+    if (rosterByEntry.size !== entries.length) throw new Error("IBA roster responses contain duplicate or missing team-entry IDs.");
     const normalizedEntries = [];
     const rosterRows = [];
     const seenEntryIds = new Set();
@@ -99,11 +100,7 @@ export async function persistIbaTournamentRosterImport({
       });
       rosterRows.push({ sourceTeamEntryId, parsed: rosterResponse.parsed, raw: rosterResponse.raw });
       for (const player of rosterResponse.parsed.players) {
-        const previous = allPlayers.get(player.playerNumber);
-        if (previous && previous.name !== player.name) {
-          throw new Error(`IBA player number ${player.playerNumber} has conflicting names across team rosters.`);
-        }
-        allPlayers.set(player.playerNumber, player);
+        if (!allPlayers.has(player.playerNumber)) allPlayers.set(player.playerNumber, player);
       }
     }
 
@@ -118,6 +115,10 @@ export async function persistIbaTournamentRosterImport({
     for (const row of normalizedEntries) {
       const candidates = row.source_team_number ? (teamsByNumber.get(row.source_team_number) || []) : [];
       row.league_team_id = candidates.length === 1 ? candidates[0].id : null;
+      row.source_payload = {
+        ...row.source_payload,
+        teamNumberMatchStatus: !row.source_team_number ? "missing-number" : candidates.length === 1 ? "matched" : candidates.length > 1 ? "ambiguous-number" : "not-in-league",
+      };
     }
 
     const savedEntries = await client.from("iba_tournament_entries")
@@ -139,7 +140,11 @@ export async function persistIbaTournamentRosterImport({
         source_player_num: number,
         display_name: player.name,
         league_player_num: leagueNumbers.has(number) ? number : null,
-        source_payload: { eligibility: player.eligibility, rating: player.rating },
+        source_payload: {
+          eligibility: player.eligibility,
+          rating: player.rating,
+          identityStatus: leagueNumbers.has(number) ? "matched" : "not-in-league",
+        },
         updated_at: importedAt,
       };
     });
