@@ -1,8 +1,3 @@
-import {
-  linkIbaTournamentEntryByTeamNumber,
-  upsertIbaTournamentParticipant,
-} from "./ibaTournamentNumberIdentity";
-
 const clean = value => String(value ?? "").trim();
 const json = value => value == null ? {} : value;
 
@@ -73,99 +68,127 @@ export async function persistIbaTournamentRosterImport({
 
   try {
     const rosterByEntry = new Map(rosterResponses.map(item => [clean(item.sourceTeamEntryId), item]));
-    const snapshotEntryIds = new Set();
-    let participantsSeen = 0, matchedPlayers = 0;
+    const normalizedEntries = [];
+    const rosterRows = [];
+    const seenEntryIds = new Set();
+    const allPlayers = new Map();
+    const teamNumbers = [...new Set(entries.map(entry => clean(entry.teamNumber)).filter(Boolean))];
+
     for (const entry of entries) {
       const sourceEntryId = required(entry.sourceId ?? entry.sourceTeamEntryId, "team-entry ID");
+      if (seenEntryIds.has(sourceEntryId)) throw new Error(`Duplicate IBA team entry ${sourceEntryId} in roster import.`);
+      seenEntryIds.add(sourceEntryId);
       const rosterResponse = rosterByEntry.get(sourceEntryId);
-      if (!rosterResponse?.parsed?.players?.length) {
-        throw new Error(`IBA roster for team entry ${sourceEntryId} is missing parsed players.`);
-      }
-      const expectedTeam = clean(entry.name ?? entry.teamName).replace(/\\s+/g, " ").toLocaleLowerCase("en-US");
-      const actualTeam = clean(rosterResponse.parsed.teamName).replace(/\\s+/g, " ").toLocaleLowerCase("en-US");
+      if (!rosterResponse?.parsed?.players?.length) throw new Error(`IBA roster for team entry ${sourceEntryId} is missing parsed players.`);
+      const expectedTeam = clean(entry.name ?? entry.teamName).replace(/\s+/g, " ").toLocaleLowerCase("en-US");
+      const actualTeam = clean(rosterResponse.parsed.teamName).replace(/\s+/g, " ").toLocaleLowerCase("en-US");
       if (!expectedTeam || expectedTeam !== actualTeam) {
         throw new Error(`IBA roster team name "${rosterResponse.parsed.teamName}" does not match selected bracket entry "${entry.name}".`);
       }
       const result = entry.officialResult || {};
-      const row = {
-        event_id: eventId,
-        source_entry_id: sourceEntryId,
-        entry_type: "Team",
+      normalizedEntries.push({
+        event_id: eventId, source_entry_id: sourceEntryId, entry_type: "Team",
         display_name: required(entry.name ?? entry.teamName, "team name"),
         source_team_number: clean(entry.teamNumber) || null,
-        placement: clean(entry.placement) || null,
-        finish_position: placementNumber(entry.placement),
+        placement: clean(entry.placement) || null, finish_position: placementNumber(entry.placement),
         wins: Number.isInteger(result.wins) ? result.wins : null,
         losses: Number.isInteger(result.losses) ? result.losses : null,
         forfeits: Number.isInteger(result.forfeits) ? result.forfeits : null,
-        source_payload: {
-          ...json(entry.raw),
-          ...(entry.officialResult ? { officialResult: entry.officialResult } : {}),
-        },
+        source_payload: { ...json(entry.raw), ...(entry.officialResult ? { officialResult: entry.officialResult } : {}) },
         updated_at: importedAt,
-      };
-      const saved = await client.from("iba_tournament_entries")
-        .upsert(row, { onConflict: "event_id,source_entry_id" })
-        .select("id,source_entry_id").single();
-      if (saved.error) throw new Error(`Could not save IBA tournament entry ${sourceEntryId}: ${saved.error.message}`);
-      snapshotEntryIds.add(saved.data.id);
-      await linkIbaTournamentEntryByTeamNumber(client, saved.data.id, entry.teamNumber);
-      const participants = [];
-      for (const player of rosterResponse.parsed.players) {
-        const savedParticipant = await upsertIbaTournamentParticipant({
-          client,
-          sourceParticipantId: player.playerNumber,
-          sourcePlayerNum: player.playerNumber,
-          displayName: player.name,
-          sourcePayload: {
-            eligibility: player.eligibility,
-            rating: player.rating,
-            sourceTeamEntryId: sourceEntryId,
-          },
-        });
-        if (savedParticipant.identityStatus === "matched") matchedPlayers++;
-        participantsSeen++;
-        participants.push({
-          entry_id: saved.data.id,
-          participant_id: savedParticipant.participant.id,
-          participant_role: "Player",
-          position: player.position,
-          is_captain: false,
-        });
-      }
-      if (participants.length) {
-        const membership = await client.from("iba_tournament_entry_participants")
-          .upsert(participants, { onConflict: "entry_id,participant_id" });
-        if (membership.error) throw new Error(`Could not link roster players for team entry ${sourceEntryId}: ${membership.error.message}`);
-      }
-      const snapshot = await client.from("iba_tournament_roster_snapshots").insert({
-        import_id: importId,
-        event_id: eventId,
-        entry_id: saved.data.id,
-        source_team_entry_id: sourceEntryId,
-        team_name: rosterResponse.parsed.teamName,
-        captured_at: importedAt,
-        roster: rosterResponse.parsed.players,
-        source_payload: json(rosterResponse.raw),
       });
-      if (snapshot.error) throw new Error(`Could not save roster history for team entry ${sourceEntryId}: ${snapshot.error.message}`);
+      rosterRows.push({ sourceTeamEntryId, parsed: rosterResponse.parsed, raw: rosterResponse.raw });
+      for (const player of rosterResponse.parsed.players) {
+        const previous = allPlayers.get(player.playerNumber);
+        if (previous && previous.name !== player.name) {
+          throw new Error(`IBA player number ${player.playerNumber} has conflicting names across team rosters.`);
+        }
+        allPlayers.set(player.playerNumber, player);
+      }
     }
 
+    const teamLookup = teamNumbers.length
+      ? await client.from("teams").select("id,team_num").in("team_num", teamNumbers)
+      : { data: [], error: null };
+    if (teamLookup.error) throw new Error(`Could not resolve IBA team numbers: ${teamLookup.error.message}`);
+    const teamsByNumber = new Map();
+    for (const team of teamLookup.data || []) {
+      teamsByNumber.set(team.team_num, [...(teamsByNumber.get(team.team_num) || []), team]);
+    }
+    for (const row of normalizedEntries) {
+      const candidates = row.source_team_number ? (teamsByNumber.get(row.source_team_number) || []) : [];
+      row.league_team_id = candidates.length === 1 ? candidates[0].id : null;
+    }
+
+    const savedEntries = await client.from("iba_tournament_entries")
+      .upsert(normalizedEntries, { onConflict: "event_id,source_entry_id" })
+      .select("id,source_entry_id");
+    if (savedEntries.error) throw new Error(`Could not save IBA tournament entries: ${savedEntries.error.message}`);
+    const entryIds = new Map((savedEntries.data || []).map(row => [row.source_entry_id, row.id]));
+    if (entryIds.size !== normalizedEntries.length) throw new Error("IBA did not return every saved tournament entry.");
+
+    const playerNumbers = [...allPlayers.keys()];
+    const leaguePlayers = await client.from("players").select("num").in("num", playerNumbers);
+    if (leaguePlayers.error) throw new Error(`Could not resolve IBA player numbers: ${leaguePlayers.error.message}`);
+    const leagueNumbers = new Set((leaguePlayers.data || []).map(row => String(row.num)));
+    const existingParticipants = await client.from("iba_tournament_participants")
+      .select("id,source_player_num").eq("source_system", "IBA").in("source_player_num", playerNumbers);
+    if (existingParticipants.error) throw new Error(`Could not find existing IBA participants: ${existingParticipants.error.message}`);
+    const existingByNumber = new Map((existingParticipants.data || []).map(row => [String(row.source_player_num), row]));
+    const participantRows = playerNumbers.map(number => {
+      const player = allPlayers.get(number);
+      return {
+        source_system: "IBA",
+        source_participant_id: number,
+        source_player_num: number,
+        display_name: player.name,
+        league_player_num: leagueNumbers.has(number) ? number : null,
+        source_payload: { eligibility: player.eligibility, rating: player.rating },
+        updated_at: importedAt,
+      };
+    });
+    const savedParticipants = await client.from("iba_tournament_participants")
+      .upsert(participantRows, { onConflict: "source_system,source_player_num" })
+      .select("id,source_player_num");
+    if (savedParticipants.error) throw new Error(`Could not save IBA tournament participants: ${savedParticipants.error.message}`);
+    const participantIds = new Map((savedParticipants.data || []).map(row => [String(row.source_player_num), row.id]));
+    if (participantIds.size !== participantRows.length) throw new Error("IBA did not return every saved participant.");
+
+    const memberships = [];
+    const snapshots = [];
+    for (const roster of rosterRows) {
+      const entryId = entryIds.get(roster.sourceTeamEntryId);
+      for (const player of roster.parsed.players) {
+        memberships.push({
+          entry_id: entryId, participant_id: participantIds.get(player.playerNumber),
+          participant_role: "Player", position: player.position, is_captain: false,
+        });
+      }
+      snapshots.push({
+        import_id: importId, event_id: eventId, entry_id: entryId,
+        source_team_entry_id: roster.sourceTeamEntryId, team_name: roster.parsed.teamName,
+        captured_at: importedAt, roster: roster.parsed.players, source_payload: json(roster.raw),
+      });
+    }
+    const membership = await client.from("iba_tournament_entry_participants")
+      .upsert(memberships, { onConflict: "entry_id,participant_id" });
+    if (membership.error) throw new Error(`Could not link IBA tournament roster players: ${membership.error.message}`);
+    const snapshot = await client.from("iba_tournament_roster_snapshots").insert(snapshots);
+    if (snapshot.error) throw new Error(`Could not save IBA roster history: ${snapshot.error.message}`);
+
+    const participantsSeen = participantRows.length;
+    const matchedPlayers = participantRows.filter(row => row.league_player_num !== null).length;
     const completed = await client.from("iba_tournament_imports").update({
-      import_state: "Succeeded",
-      completed_at: importedAt,
-      participants_seen: participantCount,
-      warnings: [],
-      source_payload: { importType: "team-rosters", sourceEventId, rosterSnapshots: snapshotEntryIds.size, matchedPlayers, unmatchedPlayers: participantsSeen - matchedPlayers },
+      import_state: "Succeeded", completed_at: importedAt, participants_seen: participantsSeen,
+      warnings: [], source_payload: {
+        importType: "team-rosters", sourceEventId, rosterSnapshots: snapshots.length,
+        matchedPlayers, unmatchedPlayers: participantsSeen - matchedPlayers,
+      },
     }).eq("id", importId);
     if (completed.error) throw new Error(`Could not complete IBA roster import history: ${completed.error.message}`);
     return {
-      importId,
-      eventId,
-      rosterSnapshotsSaved: snapshotEntryIds.size,
-      participantsSeen: participantCount,
-      matchedPlayers,
-      unmatchedPlayers: participantCount - matchedPlayers,
+      importId, eventId, rosterSnapshotsSaved: snapshots.length,
+      participantsSeen, matchedPlayers, unmatchedPlayers: participantsSeen - matchedPlayers,
     };
   } catch (error) {
     await client.from("iba_tournament_imports").update({
