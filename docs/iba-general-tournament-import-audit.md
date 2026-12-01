@@ -109,6 +109,44 @@ The discovery scan should be bounded and cached/dated; do not recursively crawl 
 6. **Historical backfill:** import selected events from 2024 onward, validate each format against representative source events, and report source gaps.
 7. **Stats/league integration:** keep imported tournament stats separate from league/practice stats; add explicit player/team identity mapping only when a manager can verify the match.
 
+## League account, team, and overall-statistics integration
+
+Imported tournament history is intended to become part of the app's overall player and team statistics—not remain an isolated tournament archive. This is a required part of the overall design, but identity linking must be explicit and auditable.
+
+### Identity relationships
+
+1. **Player identity:** Link an IBA participant to an existing app player/profile only through a manager-reviewable identity mapping. Store the IBA source player ID when available, normalized source name, known aliases, mapping status, who confirmed it, and when. Names alone are not a safe unique key.
+2. **Team identity:** Link an IBA team entry to the correct app team and season where a reliable team number/source ID or manager confirmation exists. Team names can change and the same name can be reused; preserve the IBA team number/source identity and effective season.
+3. **Doubles identity:** A Scotch Doubles entry remains one event entry with two separately mapped player participants. Its team/pair result can contribute to each linked player's tournament history, but pair results must not be mistaken for ordinary league team results.
+4. **Team roster snapshots:** For team events, preserve the event-time roster when the source provides it. Do not assume today's roster or today's team membership was the roster at a historical tournament.
+5. **Unmatched records:** Keep imported results visible in tournament history as unlinked source identities. Never discard or silently attach them to a similarly named account.
+
+### Matching and manager workflow
+
+- Use stable IBA IDs and team numbers as strong matching evidence when available; use names only to propose candidates.
+- Present uncertain matches in a manager reconciliation screen showing IBA source identity, event/season, suggested app player/team, and supporting identifiers.
+- Require manager confirmation before an association affects account-level or team-level statistics.
+- Allow a mapping to be corrected, deactivated, or re-associated with an audit trail. Corrections should recalculate derived statistics without rewriting the original IBA source payload.
+- Keep player and team mappings separate; mapping a player must not automatically map a team, and vice versa.
+- Support historical season-specific team associations and player roster membership. A player may represent different teams across seasons or events.
+
+### Overall statistics behavior
+
+- Add tournament results as a selectable source in the existing My Stats experience alongside league and practice, retaining the existing source-selection behavior and ordering conventions where possible.
+- Once identity is confirmed, include relevant tournament appearances, matches, wins/losses, placements, earnings (where published), and format-specific measures in player tournament/overall stats.
+- Add team tournament history and results to the appropriate team views when the IBA entry is linked to an app team.
+- Preserve event format and context in every statistic (Team, Singles/MVP, Scotch Doubles, Hard Luck, etc.); do not collapse unlike formats into a misleading single performance rate.
+- Clearly distinguish league-season results from external IBA tournament results. Tournament stats must not alter weekly league standings, MVP standings, league handicaps, eligibility, or Regional ranking calculations unless a separate rulebook-approved integration explicitly authorizes it.
+- Avoid double counting: a team match and its individual player appearances are related views of the same tournament result, not separate wins in a combined total. Document aggregation rules for pair events and team roster participation.
+- Provide drill-through from an overall stat to the source tournament, entry, and match/result record.
+
+### Security and data integrity
+
+- Account mappings must reference the app's canonical player/profile and team records, not duplicate login credentials or create new user accounts automatically.
+- Do not expose private account identifiers in public tournament data. Respect existing profile visibility and role-based access.
+- Mapping actions are manager-authorized and audited. Imported source records remain immutable evidence; mappings and derived stats are separate, reversible layers.
+- Identity resolution and stats integration are not prerequisites for importing an event. Import first, reconcile identities when ready, then include only confirmed links in account/team aggregates.
+
 ## Acceptance criteria
 
 - All programs and event types visible in IBA's public catalogue from 2024 onward are discoverable without hardcoded event presets.
