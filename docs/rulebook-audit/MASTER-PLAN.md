@@ -770,3 +770,13 @@ The completed 2025 Midwest Championship Masters and Open captures establish a re
 **Remaining source gate:** capture one representative current/pending Team Championship network sequence. That capture is required to establish pre-completion identifiers, schedule-state payloads, mutable-vs-immutable surfaces, and the minimum safe refresh request set.
 
 **Next work:** once the current/pending capture is available, define the reusable event-scoped source adapter/request plan and persistence contract. No production UI or SQL is authorized by this documentation step.
+
+
+### IBA Team Championship importer — implementation status after PRs #408–#411
+
+- PR #408 adds the event-scoped source request client and completed/active refresh-plan boundary.
+- PR #409 adds the event, team-entry, and match persistence schema. The user confirmed applying its migration.
+- PR #410 adds idempotent persistence for normalized completed-event data, including source-keyed event/entry/match upserts, resolved entry foreign keys, published placement labels, and bye flags.
+- The next endpoint step is deliberately manager-only and completed-event-only. It retrieves the selected event details, explicitly selected bracket/flight responses, and one Complete schedule response in a bounded sequence. It does not crawl the IBA catalogue or request rosters/match histories that are not yet persisted.
+- The endpoint separates source retrieval from normalized persistence: the app must normalize the returned source capture, then submit the matching capture and normalized entries/matches for persistence. The capture is retained with the event source payload for traceability.
+- This endpoint does not claim that the HTML response parser, catalogue discovery, admin UI, or current/pending event import is complete. Those remain subsequent implementation/validation steps. No new SQL is required for the endpoint.
