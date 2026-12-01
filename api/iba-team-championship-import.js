@@ -34,33 +34,14 @@ export function validateSourceFetchRequest(body = {}) {
   return { eventId, bracketIds };
 }
 
-export function validateCompletedImportCapture(body = {}) {
+export function validateImportRequest(body = {}) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new Error("A completed IBA source capture is required.");
+    throw new Error("An IBA import request is required.");
   }
   const eventId = validSourceId(body.eventId, "event ID");
   const bracketIds = uniqueIds(body.bracketIds ?? [], "bracket IDs", MAX_BRACKETS);
   if (!bracketIds.length) throw new Error("At least one confirmed bracket ID is required.");
-  const capture = body.capture;
-  if (!capture || capture.eventId !== eventId ||
-      capture.scheduleState !== IBA_SCHEDULE_STATES.complete ||
-      !capture.eventDetails || typeof capture.eventDetails.text !== "string" ||
-      !capture.schedule || typeof capture.schedule.text !== "string" ||
-      !Array.isArray(capture.brackets) || capture.brackets.length !== bracketIds.length) {
-    throw new Error("A matching completed-event source capture is required before persistence.");
-  }
-  const capturedBracketIds = capture.brackets.map(item => validSourceId(item?.bracketId, "bracket ID"));
-  if (new Set(capturedBracketIds).size !== capturedBracketIds.length ||
-      bracketIds.some(id => !capturedBracketIds.includes(id)) ||
-      capturedBracketIds.some(id => !bracketIds.includes(id))) {
-    throw new Error("The captured IBA brackets do not match the selected bracket IDs.");
-  }
-  for (const item of capture.brackets) {
-    if (!item.response || typeof item.response.text !== "string") {
-      throw new Error("Every selected IBA bracket must include its fetched HTML response.");
-    }
-  }
-  return { eventId, bracketIds, capture };
+  return { eventId, bracketIds };
 }
 
 function response(status, body) {
@@ -128,21 +109,26 @@ export default async function handler(req, res) {
     }
 
     if (body.action === "persist") {
-      const payload = validateCompletedImportCapture(body);
+      const payload = validateImportRequest(body);
+      const source = createIbaTournamentSourceClient({ timeoutMs: 15_000 });
+      // Re-fetch every source surface on the server at commit time. The browser
+      // supplies only the selected IDs; it cannot forge the rows being stored.
+      const eventDetails = await source.getEventDetails(payload.eventId);
+      const brackets = [];
+      for (const bracketId of payload.bracketIds) {
+        brackets.push({ bracketId, response: await source.getBracket(payload.eventId, bracketId) });
+      }
+      const schedule = await source.getSchedule(payload.eventId, IBA_SCHEDULE_STATES.complete);
       const normalized = buildIbaCompletedTeamChampionshipImport({
         eventId: payload.eventId,
-        eventDetails: payload.capture.eventDetails,
-        brackets: payload.capture.brackets,
-        schedule: payload.capture.schedule,
+        eventDetails,
+        brackets,
+        schedule,
         importedAt: new Date().toISOString(),
       });
       if (normalized.entries.length > MAX_ENTRIES || normalized.matches.length > MAX_MATCHES) {
         throw new Error("The IBA source response exceeds the supported import limits.");
       }
-      normalized.event.raw = {
-        ...(normalized.event.raw || {}),
-        sourceCapture: payload.capture,
-      };
       const result = await persistCompletedIbaTeamChampionship({
         client: admin,
         event: normalized.event,
