@@ -152,12 +152,6 @@ function parseOfficialResultRow(row) {
   }
   const matches = resultNumber(row, "Matches");
   const winsTotal = resultNumber(row, "Wins");
-  if (matches !== null && matches !== matchRecord.length) {
-    throw new Error("IBA Results match count does not agree with the displayed record for " + name + ".");
-  }
-  if (winsTotal !== null && winsTotal !== matchRecord.filter(token => token === "W").length) {
-    throw new Error("IBA Results win count does not agree with the displayed record for " + name + ".");
-  }
   return {
     teamSourceId: String(row.attrs?.["data-team"] || "").trim(),
     place,
@@ -167,6 +161,7 @@ function parseOfficialResultRow(row) {
     losses: matchRecord.filter(token => token === "L").length,
     forfeits: matchRecord.filter(token => token === "F").length,
     matches: matches ?? matchRecord.length,
+    reportedWins: winsTotal,
     earnings: textContent(resultCell(row, "Prize") || ""),
     raw: directCells(row).map(textContent),
   };
