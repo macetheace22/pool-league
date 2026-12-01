@@ -69,7 +69,7 @@ export async function persistCompletedIbaTeamChampionship({
       source_team_number: entry.teamNumber == null ? null : String(entry.teamNumber),
       team_name: entry.name ?? entry.teamName ?? null,
       placement: entry.placement ?? null,
-      source_payload: jsonValue(entry.raw),
+      source_payload: { ...jsonValue(entry.raw), ...(entry.officialResult ? { officialResult: entry.officialResult } : {}) },
       updated_at: importedAt,
     };
   });
