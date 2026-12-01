@@ -84,4 +84,33 @@ describe("IBA official Team Championship Results parser", () => {
   it("reports unavailable when no Results table exists", () => {
     expect(parseIbaTeamChampionshipResultsHtml("<h2>Schedule</h2><table><tr><th>Flight</th></tr></table>")).toEqual({ available: false, results: [] });
   });
+
+  it("excludes a first-round bye win from the played-match W-L totals", () => {
+    const details = {
+      url: "https://www.ibapool.com/Event/Details?id=284!7329639",
+      text: '<input id="id" value="284!7329639"><input id="id" value="2025-masters-championship">' + actualResultsHtml,
+    };
+    const brackets = [{
+      bracketId: "188!8105745",
+      response: { url: "", text: '<div data-id="294!8106373"><span id="name">15320 - Shots Fired</span></div><div data-id="294!8106374"><span id="name">15321 - Two of Clubs</span></div>' },
+    }];
+    const rows = [
+      scheduleRow("A1", "Shots Fired", "", "Bye", "", "Shots Fired"),
+      scheduleRow("A2", "Shots Fired", "495", "Two of Clubs", "255", "Shots Fired"),
+      scheduleRow("A3", "Two of Clubs", "495", "Shots Fired", "255", "Two of Clubs"),
+      scheduleRow("A4", "Shots Fired", "495", "Two of Clubs", "255", "Shots Fired"),
+      scheduleRow("A5", "Two of Clubs", "495", "Shots Fired", "255", "Two of Clubs"),
+    ].join("");
+    const result = buildIbaCompletedTeamChampionshipImport({
+      eventId: "284!7329639",
+      eventDetails: details,
+      brackets,
+      schedule: { url: "", text: '<input id="id" value="284!7329639"><a id="188!8105745">Flight 1</a><table>' + rows + "</table>" },
+    });
+    const shotsFired = result.entries.find(entry => entry.name === "Shots Fired");
+    expect(shotsFired.officialResult).toMatchObject({
+      wins: 2, losses: 2, matches: 4, byeWins: 1, rawRecordWins: 3, rawRecordLosses: 2,
+    });
+  });
+
 });
