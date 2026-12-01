@@ -215,3 +215,97 @@ For completed events, the default behavior should favor a single bounded import.
 ### Boundary
 
 This is a design requirement, not a claim that the exact optimal request sequence has already been proven against IBA's live network contract. The next source-contract work must measure the actual requests needed for representative historical completed and current/pending Team Championship events and use those observations to finalize the importer request plan.
+
+
+## 11. Targeted Team Championship request-contract comparison — 2026-12-01
+
+The completed-event network captures now provide enough concrete evidence to define the comparison baseline without guessing production endpoints.
+
+### Completed 2025 Midwest Championship — Masters Championship
+
+Observed event identity:
+- Event ID: `284!7329639`
+- Team event, Masters, double elimination
+- 76 entries
+- Parent program: 2025 Midwest Championship
+
+Observed bracket identities:
+- Flight 1: `188!8105745`
+- Flight 2: `188!8105765`
+- Flight 3: `188!8105785`
+- Flight 4: `188!8105805`
+- Flight 5: `188!8105825`
+- Flight 6: `188!8105845`
+- Flight 7: `188!8105865`
+- Flight 8: `188!8105885`
+- Finals: `188!8107254`
+
+The captured network traffic establishes these event-scoped request families:
+
+1. **Bracket selection** — an event/bracket request equivalent to `view=Brackets&bracketId=188!8105745`.
+2. **Completed schedule** — a schedule request equivalent to `view=Schedule&schdView=Complete`.
+3. **Roster by team entry** — `/Event/GetRoster?id=<IBA team ID>`.
+4. **Match history by event/team entry** — `/Event/MatchHistory?id=<IBA event ID>&teamId=<IBA team ID>`.
+
+The completed schedule response supplies match-level fields including flight, match code, scheduled/started/ended times, matchup, table(s), duration, score, and winner. The bracket response supplies match codes, pairings, scores, bye/advancement relationships, and published placement bands.
+
+Observed match-code examples include `A1`, `B1`, `AA1`, `AA2`, `BB1`, and `KK1`.
+
+### Completed 2025 Midwest Championship — Open Championship
+
+Observed event identity:
+- Event ID: `284!7329640`
+- Team event, Open, double elimination
+- 9 entries
+- Parent program: 2025 Midwest Championship
+
+Observed bracket identity:
+- Flight 1: `188!8107287`
+
+The same request families are present:
+- bracket selection equivalent to `view=Brackets&bracketId=188!8107287`;
+- completed schedule equivalent to `view=Schedule&schdView=Complete`;
+- roster by team-entry ID;
+- match history by event ID plus team-entry ID.
+
+The completed schedule also confirms an important edge case: bye rows can appear in the completed schedule with zero duration and the advancing team as winner. A bye must therefore not be imported as a played match win.
+
+Observed Open match-code examples include `A1`, `B1`, `B2`, `B3`, `B4`, `C1`, `C2`, `D1`, `E1`, `F1`, `F2`, `F3`, `F4`, `G1`, `G2`, `H1`, `H2`, `I1`, `J1`, `K1`, and `L1`.
+
+### Contract comparison matrix
+
+| Source surface | Completed Masters | Completed Open | Current/pending |
+|---|---|---|---|
+| Event identity | Confirmed | Confirmed | **Not yet captured** |
+| Event → bracket/flight IDs | Confirmed | Confirmed | **Not yet captured** |
+| Bracket payload | Confirmed | Confirmed | **Not yet captured** |
+| Completed schedule payload | Confirmed | Confirmed | **Not yet captured** |
+| In-progress schedule payload | Not required for completed baseline | Not required for completed baseline | **Not yet captured** |
+| Scheduled schedule payload | Not required for completed baseline | Not required for completed baseline | **Not yet captured** |
+| Team roster request | Confirmed | Confirmed | **Not yet captured** |
+| Team match-history request | Confirmed | Confirmed | **Not yet captured** |
+| Placement labels | Confirmed | Confirmed | **Not yet captured** |
+| Bye representation | Confirmed | Confirmed | **Not yet captured** |
+
+### What this proves
+
+The importer can be designed around a bounded **event → bracket/flight → schedule/results → team-entry roster/history** retrieval model. The exact source identifiers observed in the completed captures are concrete evidence, not inferred URL patterns.
+
+It also establishes that the importer must treat the three schedule states separately:
+- **Scheduled**
+- **In Progress**
+- **Complete**
+
+The Completed Open capture additionally proves that schedule rows alone are not sufficient to distinguish a played win from a bye; bracket/advancement context must participate in normalization.
+
+### Remaining evidence gate
+
+The current/pending Team Championship contract is still the one material source-contract gap. It must be captured before production importer requests are finalized so we can determine:
+
+- whether the same event/bracket/schedule request families are used while an event is pending or in progress;
+- whether IDs are exposed before the event is completed;
+- whether scheduled and in-progress responses use the same match identity as completed results;
+- which surfaces actually change during a manual refresh;
+- whether the minimum refresh request set can omit immutable historical data after an event has progressed.
+
+No production importer, SQL, or UI is added by this comparison step. Once the current/pending capture is available, the next implementation step is the reusable event-scoped source adapter/request plan, followed by persistence and the explicit admin import workflow.
