@@ -52,7 +52,7 @@ function splitTeamLabel(value) { const match = String(value || "").match(/^\s*(\
 export function parseIbaTeamChampionshipScheduleHtml(html, { bracketIdByLabel = {} } = {}) {
   const root = parseHtml(html);
   const eventId = descendants(root, node => node.tag === "input" && node.attrs.id === "id")[0]?.attrs.value || "";
-  const sourceBracketIds = Object.fromEntries(descendants(root, node => node.tag === "a" && /^(Flight \\d+|Finals)$/.test(textContent(node)) && node.attrs.id).map(node => [textContent(node), node.attrs.id]));
+  const sourceBracketIds = Object.fromEntries(descendants(root, node => node.tag === "a" && /^(Flight \d+|Finals)$/.test(textContent(node)) && node.attrs.id).map(node => [textContent(node), node.attrs.id]));
   const resolvedBracketIds = { ...sourceBracketIds, ...bracketIdByLabel };
   const rows = descendants(root, node => node.tag === "tr" && hasClass(node, "tr-complete"));
   const matches = [];
