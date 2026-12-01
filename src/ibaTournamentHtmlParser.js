@@ -96,7 +96,7 @@ export function parseIbaTeamChampionshipBracketEntriesHtml(html) {
     if (!parsed.name) continue;
     const existing = entries.get(sourceId);
     if (existing && normalizedTeamName(existing.name) !== normalizedTeamName(parsed.name)) throw new Error("IBA team entry " + sourceId + " has conflicting names in bracket HTML.");
-    entries.set(sourceId, { sourceId, teamNumber: parsed.teamNumber, name: parsed.name, rawLabel: label });
+    entries.set(sourceId, { sourceId, teamNumber: parsed.teamNumber || existing?.teamNumber || "", name: parsed.name, rawLabel: existing?.teamNumber ? existing.rawLabel : label });
   }
   return [...entries.values()];
 }
