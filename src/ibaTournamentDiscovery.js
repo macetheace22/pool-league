@@ -33,7 +33,7 @@ export function parseIbaTeamChampionshipCatalog(html="") {
     const programName=cleanTitle(headings[1]||"");
     if(!TEAM_CHAMPIONSHIP.test(eventName)||EXCLUDED.test(eventName))continue;
     if(!/eight ball team/i.test(cardText))continue;
-    const state=/\bPending\b/i.test(cardText)?"active":/\bComplete(?:d)?\b/i.test(cardText)?"completed":"unknown";
+    const state=/\b(?:Pending|Active|In Progress)\b/i.test(cardText)?"active":"completed";
     const date=cardText.match(/(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+[^$]{0,45}?(?:20\d{2})/i)?.[0]||"";
     const entries=cardText.match(/([\d,]+)\s+Entries/i)?.[1]||"";
     const format=eventName.match(/^(Open|Advanced|Masters?)/i)?.[1]||"";
