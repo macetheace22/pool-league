@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useState } from "react";
+import { Award, ChevronDown, ChevronRight, RefreshCw, Upload } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useAuth } from "./AuthContext";
+import { PageHeader, TabBar, shellCss, AccessDenied } from "./Shell";
+import { css } from "./AdminApp";
+import { supabase } from "./supabaseClient";
+
+const IMPORT_PRESETS = [
+  { key: "masters-2025", label: "2025 Midwest Championship · Masters", eventId: "284!7329639", bracketIds: ["188!8105745", "188!8105765", "188!8105785", "188!8105805", "188!8105825", "188!8105845", "188!8105865", "188!8105885", "188!8107254"] },
+  { key: "open-2025", label: "2025 Midwest Championship · Open", eventId: "284!7329640", bracketIds: ["188!8107287"] },
+  { key: "custom", label: "Other completed Team Championship event", eventId: "", bracketIds: [] },
+];
+
+function ImportPage() {
+  const [presetKey, setPresetKey] = useState(IMPORT_PRESETS[0].key);
+  const [eventId, setEventId] = useState(IMPORT_PRESETS[0].eventId);
+  const [bracketIds, setBracketIds] = useState(IMPORT_PRESETS[0].bracketIds.join("\n"));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const choosePreset = key => {
+    const preset = IMPORT_PRESETS.find(item => item.key === key) || IMPORT_PRESETS[0];
+    setPresetKey(key); setEventId(preset.eventId); setBracketIds(preset.bracketIds.join("\n"));
+    setMessage(""); setError("");
+  };
+  const submit = async event => {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = data?.session?.access_token;
+      if (!token) throw new Error("Your session has expired. Sign in again.");
+      const ids = [...new Set(bracketIds.split(/[\\s,;]+/).map(value => value.trim()).filter(Boolean))];
+      if (!eventId.trim() || !ids.length) throw new Error("Enter an IBA event ID and at least one bracket ID.");
+      const response = await fetch("/api/iba-team-championship-import", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "persist", eventId: eventId.trim(), bracketIds: ids }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "IBA import failed.");
+      setMessage(`Import complete: ${result.entriesUpserted} teams and ${result.matchesUpserted} match rows saved. Re-importing refreshes this event.`);
+    } catch (cause) { setError(cause?.message || "IBA import failed."); }
+    finally { setBusy(false); }
+  };
+  return <section className="tour-import">
+    <p className="tour-muted">Select a known event or enter another completed IBA Team Championship. The server retrieves the event details, selected brackets, and completed schedule directly from IBA.</p>
+    <form onSubmit={submit} className="tour-import__form">
+      <label>Event</label>
+      <select value={presetKey} onChange={event => choosePreset(event.target.value)}>{IMPORT_PRESETS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+      <label>IBA event ID</label>
+      <input value={eventId} onChange={event => setEventId(event.target.value)} placeholder="Example: 284!7329639" />
+      <label>IBA bracket IDs (one per line)</label>
+      <textarea rows={5} value={bracketIds} onChange={event => setBracketIds(event.target.value)} placeholder="Enter each bracket ID" />
+      <button className="tour-primary" type="submit" disabled={busy}>{busy ? "Importing…" : "Import results"}</button>
+    </form>
+    {error && <p className="tour-error" role="alert">{error}</p>}
+    {message && <p className="tour-success" role="status">{message}</p>}
+  </section>;
+}
+
+export function TournamentImportPage() {
+  const { profile } = useAuth();
+  return <div className="app"><style>{css}</style><style>{shellCss}</style><style>{tournamentCss}</style>
+    <PageHeader title="IBA Tournament Results Import" />
+    <div className="tab-content">{profile?.role === "manager" ? <ImportPage /> : <AccessDenied />}</div>
+    <TabBar />
+  </div>;
+}
+
+export function TournamentsPage() {
+  const [events, setEvents] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [entries, setEntries] = useState([]);
+  const [matches, setMatches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [expandedFlights, setExpandedFlights] = useState({});
+  const refresh = useCallback(async () => {
+    setError("");
+    const { data, error: queryError } = await supabase.from("iba_team_championship_events").select("*")
+      .order("last_imported_at", { ascending: false, nullsFirst: false }).order("event_name");
+    if (queryError) throw queryError;
+    const rows = data || []; setEvents(rows);
+    setSelectedId(current => current && rows.some(row => row.id === current) ? current : (rows[0]?.id || null));
+  }, []);
+  useEffect(() => { let active = true; setLoading(true); refresh().catch(err => { if (active) setError(err.message || "Unable to load tournaments."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    if (!selectedId) { setEntries([]); setMatches([]); return () => { active = false; }; }
+    setDetailLoading(true);
+    Promise.all([
+      supabase.from("iba_team_championship_entries").select("*").eq("event_id", selectedId).order("placement", { nullsFirst: true }).order("team_name"),
+      supabase.from("iba_team_championship_matches").select("*").eq("event_id", selectedId).order("bracket_id").order("match_code"),
+    ]).then(([entryResult, matchResult]) => {
+      if (entryResult.error) throw entryResult.error;
+      if (matchResult.error) throw matchResult.error;
+      if (active) { setEntries(entryResult.data || []); setMatches(matchResult.data || []); setError(""); }
+    }).catch(err => { if (active) setError(err.message || "Unable to load tournament details."); }).finally(() => { if (active) setDetailLoading(false); });
+    return () => { active = false; };
+  }, [selectedId]);
+  const entryById = new Map(entries.map(entry => [entry.id, entry]));
+  const flights = [...new Set(matches.map(match => match.bracket_id || "Unassigned bracket"))];
+  const selected = events.find(event => event.id === selectedId);
+  return <div className="app"><style>{css}</style><style>{shellCss}</style><style>{tournamentCss}</style>
+    <PageHeader title="Tournaments" />
+    <div className="tab-content">
+      <div className="tour-toolbar"><span className="tour-muted">IBA Team Championship results</span><button type="button" className="tour-refresh" onClick={() => refresh().catch(err => setError(err.message))} aria-label="Refresh tournament list"><RefreshCw size={15} /></button></div>
+      {loading ? <div className="empty-state">Loading tournaments…</div> : error && !events.length ? <div className="empty-state">{error}</div> : !events.length ? <div className="empty-state">No tournament results have been imported yet.</div> : <>
+        <label className="tour-label" htmlFor="tour-event">Tournament</label>
+        <select id="tour-event" className="tour-select" value={selectedId || ""} onChange={event => setSelectedId(event.target.value)}>
+          {events.map(event => <option key={event.id} value={event.id}>{event.event_name} · {event.event_format}</option>)}
+        </select>
+        {selected && <div className="tour-event-meta"><span>{selected.event_format} Team Championship</span><span>Imported {selected.last_imported_at ? new Date(selected.last_imported_at).toLocaleDateString() : "date unavailable"}</span></div>}
+        {detailLoading ? <div className="empty-state">Loading event results…</div> : <>
+          <section className="tour-section"><h3>Team entries and placements</h3>
+            {entries.length ? <div className="tour-entry-list">{entries.map(entry => <div className="tour-entry" key={entry.id}><span>{[entry.source_team_number, entry.team_name].filter(Boolean).join(" · ") || "Team"}</span><strong>{entry.placement || "Placement not provided"}</strong></div>)}</div> : <p className="tour-muted">No team entries were saved for this event.</p>}
+          </section>
+          <section className="tour-section"><h3>Brackets and match results</h3>
+            {!matches.length ? <p className="tour-muted">No match rows were saved for this event.</p> : flights.map(flight => {
+              const rows = matches.filter(match => (match.bracket_id || "Unassigned bracket") === flight);
+              const expanded = expandedFlights[flight] ?? flights.length === 1;
+              return <div className="tour-flight" key={flight}>
+                <button type="button" className="tour-flight__toggle" aria-expanded={expanded} onClick={() => setExpandedFlights(current => ({ ...current, [flight]: !expanded }))}>
+                  <span>{flight}</span><span>{rows.filter(row => !row.is_bye).length} matches</span>{expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                </button>
+                {expanded && <div className="tour-match-list">{rows.map(match => {
+                  const home = entryById.get(match.home_entry_id), away = entryById.get(match.away_entry_id), winner = entryById.get(match.winner_entry_id);
+                  return <div className="tour-match" key={match.id}>
+                    <div className="tour-match__code">{match.match_code || "Match"}</div>
+                    {match.is_bye ? <div className="tour-match__result">{winner ? displayEntry(winner) : "Bye"} advances</div> :
+                      <><div className="tour-match__teams"><span>{displayEntry(home)}</span><strong>{match.score?.home ?? "—"} – {match.score?.away ?? "—"}</strong><span>{displayEntry(away)}</span></div><div className="tour-match__winner">Winner: {displayEntry(winner)}</div></>}
+                  </div>;
+                })}</div>}
+              </div>;
+            })}
+          </section>
+        </>}
+      </>}
+    </div><TabBar />
+  </div>;
+}
+
+function displayEntry(entry) {
+  return entry ? [entry.source_team_number, entry.team_name].filter(Boolean).join(" · ") : "Team unavailable";
+}
+
+const tournamentCss = `
+.tour-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.tour-muted{color:#999;font-size:12px;line-height:1.5}.tour-refresh{border:1px solid #333;background:#202020;color:#ddd;border-radius:8px;padding:8px;display:flex;align-items:center}.tour-label,.tour-import__form label{display:block;color:#aaa;font-size:11px;font-weight:700;margin:12px 0 6px}.tour-select,.tour-import__form select,.tour-import__form input,.tour-import__form textarea{box-sizing:border-box;width:100%;background:#202020;color:#fff;border:1px solid #383838;border-radius:8px;padding:11px;font:inherit}.tour-event-meta{display:flex;justify-content:space-between;gap:8px;color:#888;font-size:10px;margin:10px 0 18px}.tour-section{margin-top:20px}.tour-section h3{font-size:13px;color:#eee;margin:0 0 10px}.tour-entry-list,.tour-match-list{border-top:1px solid #303030}.tour-entry,.tour-match{padding:10px 2px;border-bottom:1px solid #292929}.tour-entry{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#eee}.tour-entry strong{font-size:11px;color:#9fc4b4;text-align:right}.tour-flight{border-bottom:1px solid #303030}.tour-flight__toggle{width:100%;display:flex;align-items:center;gap:9px;padding:12px 2px;border:0;background:transparent;color:#eee;font:inherit;text-align:left}.tour-flight__toggle span:nth-child(2){margin-left:auto;color:#888;font-size:10px}.tour-match__code{font-size:10px;color:#8fbaaa;margin-bottom:5px}.tour-match__teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;font-size:11px;color:#eee}.tour-match__teams span:last-child{text-align:right}.tour-match__teams strong{font-size:12px;white-space:nowrap}.tour-match__winner{font-size:10px;color:#9fc4b4;margin-top:5px}.tour-match__result{font-size:11px;color:#ddd}.tour-import{max-width:650px}.tour-import__form{display:flex;flex-direction:column;gap:7px;margin-top:14px}.tour-import__form label{margin:8px 0 0}.tour-primary{margin-top:10px;background:#16734c;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700}.tour-primary:disabled{opacity:.6}.tour-error,.tour-success{font-size:12px;padding:10px;border-radius:7px;background:#2a2020;color:#ffaaaa}.tour-success{background:#172b22;color:#9fe0bb}
+`;
