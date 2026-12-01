@@ -77,6 +77,9 @@ export function buildIbaCompletedTeamChampionshipImport({
   if (unselected) throw new Error("IBA schedule contains a flight that was not included in the selected bracket responses.");
 
   const entries = [...allEntries.values()];
+  // Reconcile first so schedule byes can be distinguished from played W/L
+  // results. IBA's visible Results record includes a W for a first-round bye.
+  const reconciled = reconcileIbaScheduleWithBracketEntries(parsedSchedule.matches, entries);
   const officialResults = parseIbaTeamChampionshipResultsHtml(eventDetails.text);
   if (officialResults.available) {
     const byName = new Map(entries.map(entry => [entry.name.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US"), entry]));
@@ -90,15 +93,35 @@ export function buildIbaCompletedTeamChampionshipImport({
       if (result.teamSourceId && result.teamSourceId !== entry.sourceId) {
         throw new Error('IBA official Results team ID does not match the bracket entry for "' + result.name + '".');
       }
+      const byeWins = reconciled.filter(match => match.isBye && match.winnerTeamEntryId === entry.sourceId).length;
+      // The hidden Matches/Wins values on the official Results row describe
+      // played matches. The visible W/L markers also include advancement byes,
+      // so use the hidden totals when available and retain the marker comparison
+      // as a diagnostic rather than failing an otherwise importable event.
+      const scheduleAdjustedWins = Math.max(0, result.wins - byeWins);
+      const playedMatches = result.matches;
+      const playedWins = result.reportedWins ?? result.wins;
+      const playedLosses = result.matches != null
+        ? Math.max(0, playedMatches - playedWins - result.forfeits)
+        : result.losses;
       entry.placement = result.place;
-      entry.officialResult = result;
+      entry.officialResult = {
+        ...result,
+        byeWins,
+        wins: playedWins,
+        losses: result.matches != null ? playedLosses : result.losses,
+        matches: playedMatches,
+        rawRecordWins: result.wins,
+        rawRecordLosses: result.losses,
+        scheduleAdjustedRecordWins: scheduleAdjustedWins,
+        recordReconciles: result.reportedWins == null || result.reportedWins === scheduleAdjustedWins,
+      };
     }
     if (matched.size !== entries.length) {
       const missing = entries.filter(entry => !matched.has(entry.sourceId)).map(entry => entry.name);
       throw new Error("IBA official Results is missing bracket teams: " + missing.join(", ") + ".");
     }
   }
-  const reconciled = reconcileIbaScheduleWithBracketEntries(parsedSchedule.matches, entries);
   const matches = reconciled.map(match => ({
     sourceId: match.sourceId,
     bracketId: match.bracketId,
