@@ -65,6 +65,11 @@ alter table public.iba_team_championship_events enable row level security;
 alter table public.iba_team_championship_entries enable row level security;
 alter table public.iba_team_championship_matches enable row level security;
 
+-- Explicitly remove default table privileges from PUBLIC and anon; RLS remains enabled.
+revoke all on table public.iba_team_championship_events from public, anon;
+revoke all on table public.iba_team_championship_entries from public, anon;
+revoke all on table public.iba_team_championship_matches from public, anon;
+
 grant select on public.iba_team_championship_events to authenticated;
 grant select on public.iba_team_championship_entries to authenticated;
 grant select on public.iba_team_championship_matches to authenticated;
