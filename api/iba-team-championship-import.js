@@ -3,6 +3,9 @@ import { createIbaTournamentSourceClient, IBA_SCHEDULE_STATES } from "../src/iba
 import { persistCompletedIbaTeamChampionship } from "../src/ibaTournamentPersistence";
 import { buildIbaCompletedTeamChampionshipImport } from "../src/ibaTeamChampionshipImport";
 import { parseIbaTeamChampionshipScheduleHtml } from "../src/ibaTournamentHtmlParser";
+import { parseIbaGeneralTournamentCatalog } from "../src/ibaGeneralTournamentDiscovery";
+import { isIbaEventCatalogueComplete } from "../src/ibaEventCatalogueCompleteness";
+import { persistIbaTournamentCatalogueScan } from "../src/ibaTournamentCataloguePersistence";
 
 const MAX_BRACKETS = 12;
 const MAX_ENTRIES = 100;
@@ -95,12 +98,26 @@ export default async function handler(req, res) {
         source.getEventsCatalog(),
         source.getTournamentsCatalog(),
       ]);
+      const capturedAt = new Date().toISOString();
+      const discovered = parseIbaGeneralTournamentCatalog(catalog.text);
+      if (!discovered.length) throw new Error("IBA Events catalogue returned no recognizable events; existing catalogue visibility was not changed.");
+      const complete = isIbaEventCatalogueComplete(catalog.text);
+      const reconciliation = await persistIbaTournamentCatalogueScan({
+        client: admin,
+        events: discovered,
+        capturedAt,
+        complete,
+                programsSeen: (String(programs.text).match(/\/Tournament\/Details/gi) || []).length,
+        sourceUrls: { events: catalog.url, tournaments: programs.url },
+      });
       return res.status(200).json({
-        capturedAt: new Date().toISOString(),
+        capturedAt,
         sourceUrl: catalog.url,
         eventsHtml: catalog.text,
         tournamentsUrl: programs.url,
         tournamentsHtml: programs.text,
+        discoveredCount: discovered.length,
+        reconciliation,
       });
     }
 
