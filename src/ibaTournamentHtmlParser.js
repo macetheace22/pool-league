@@ -120,3 +120,56 @@ export function reconcileIbaScheduleWithBracketEntries(matches, entries) {
     return { ...match, homeTeamEntryId, awayTeamEntryId, winnerTeamEntryId };
   });
 }
+
+
+function directCells(row) {
+  return (row.children || []).filter(child => typeof child !== "string" && (child.tag === "td" || child.tag === "th"));
+}
+
+function normalizeResultHeader(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z]/g, "");
+}
+
+/** Parse the official Results table embedded in an IBA event Details page. */
+export function parseIbaTeamChampionshipResultsHtml(html) {
+  const root = parseHtml(html);
+  for (const table of descendants(root, node => node.tag === "table")) {
+    const rows = descendants(table, node => node.tag === "tr");
+    const headerIndex = rows.findIndex(row => {
+      const headers = directCells(row).map(cell => normalizeResultHeader(textContent(cell)));
+      return headers.includes("place")
+        && (headers.includes("name") || headers.includes("team"))
+        && headers.includes("matchrecord");
+    });
+    if (headerIndex < 0) continue;
+    const headers = directCells(rows[headerIndex]).map(cell => normalizeResultHeader(textContent(cell)));
+    const placeIndex = headers.indexOf("place");
+    const nameIndex = Math.max(headers.indexOf("name"), headers.indexOf("team"));
+    const recordIndex = headers.indexOf("matchrecord");
+    const earningsIndex = headers.indexOf("earnings");
+    const results = [];
+    for (const row of rows.slice(headerIndex + 1)) {
+      const values = directCells(row).map(textContent);
+      if (values.length <= Math.max(placeIndex, nameIndex, recordIndex)) continue;
+      const place = values[placeIndex] || "";
+      const name = values[nameIndex] || "";
+      const record = values[recordIndex] || "";
+      if (!place || !name) continue;
+      const tokens = record.trim() ? record.trim().split(/\s+/) : [];
+      if (tokens.some(token => !/^[WLF]$/i.test(token))) {
+        throw new Error("IBA Results contains an unrecognized match-record token for " + name + ".");
+      }
+      results.push({
+        place, name,
+        matchRecord: tokens.map(token => token.toUpperCase()),
+        wins: tokens.filter(token => /^W$/i.test(token)).length,
+        losses: tokens.filter(token => /^L$/i.test(token)).length,
+        forfeits: tokens.filter(token => /^F$/i.test(token)).length,
+        earnings: earningsIndex >= 0 ? values[earningsIndex] || "" : "",
+        raw: values,
+      });
+    }
+    return { available: true, results };
+  }
+  return { available: false, results: [] };
+}
