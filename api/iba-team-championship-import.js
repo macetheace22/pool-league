@@ -6,6 +6,8 @@ import { parseIbaTeamChampionshipScheduleHtml } from "../src/ibaTournamentHtmlPa
 import { parseIbaGeneralTournamentCatalog } from "../src/ibaGeneralTournamentDiscovery";
 import { isIbaEventCatalogueComplete } from "../src/ibaEventCatalogueCompleteness";
 import { persistIbaTournamentCatalogueScan } from "../src/ibaTournamentCataloguePersistence";
+import { parseIbaTeamRosterResponse } from "../src/ibaTeamRosterParser";
+import { persistIbaTournamentRosterImport } from "../src/ibaTournamentRosterPersistence";
 
 const MAX_BRACKETS = 12;
 const MAX_ENTRIES = 100;
@@ -51,6 +53,25 @@ export function validateImportRequest(body = {}) {
 function response(status, body) {
   return { status, body };
 }
+
+async function fetchAndPersistTeamRosters({ source, admin, normalized, importedAt }) {
+  const rosterResponses = [];
+  for (const entry of normalized.entries) {
+    const sourceTeamEntryId = clean(entry.sourceId ?? entry.sourceTeamEntryId);
+    if (!sourceTeamEntryId) throw new Error("An imported IBA team is missing its source entry ID.");
+    const raw = await source.getRoster(sourceTeamEntryId);
+    const parsed = parseIbaTeamRosterResponse(raw.text);
+    rosterResponses.push({ sourceTeamEntryId, parsed, raw });
+  }
+  return persistIbaTournamentRosterImport({
+    client: admin,
+    event: normalized.event,
+    entries: normalized.entries,
+    rosterResponses,
+    importedAt,
+  });
+}
+
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -135,17 +156,21 @@ export default async function handler(req, res) {
       for (const bracketId of bracketIds) {
         brackets.push({ bracketId, response: await source.getBracket(eventId, bracketId) });
       }
+      const importedAt = new Date().toISOString();
       const normalized = buildIbaCompletedTeamChampionshipImport({
-        eventId, eventDetails, brackets, schedule, importedAt: new Date().toISOString(),
+        eventId, eventDetails, brackets, schedule, importedAt,
       });
       if (normalized.entries.length > MAX_ENTRIES || normalized.matches.length > MAX_MATCHES) {
         throw new Error("The IBA source response exceeds the supported import limits.");
       }
+      const rosterImport = await fetchAndPersistTeamRosters({ source, admin, normalized, importedAt });
       const result = await persistCompletedIbaTeamChampionship({
         client: admin, event: normalized.event, entries: normalized.entries,
-        matches: normalized.matches, importedAt: new Date().toISOString(),
+        matches: normalized.matches, importedAt,
       });
-      return res.status(200).json({ ok: true, ...result, summary: normalized.summary, bracketCount: bracketIds.length });
+      return res.status(200).json({
+        ok: true, ...result, rosterImport, summary: normalized.summary, bracketCount: bracketIds.length,
+      });
     }
 
     if (body.action === "fetch") {
@@ -181,24 +206,19 @@ export default async function handler(req, res) {
         brackets.push({ bracketId, response: await source.getBracket(payload.eventId, bracketId) });
       }
       const schedule = await source.getSchedule(payload.eventId, IBA_SCHEDULE_STATES.complete);
+      const importedAt = new Date().toISOString();
       const normalized = buildIbaCompletedTeamChampionshipImport({
-        eventId: payload.eventId,
-        eventDetails,
-        brackets,
-        schedule,
-        importedAt: new Date().toISOString(),
+        eventId: payload.eventId, eventDetails, brackets, schedule, importedAt,
       });
       if (normalized.entries.length > MAX_ENTRIES || normalized.matches.length > MAX_MATCHES) {
         throw new Error("The IBA source response exceeds the supported import limits.");
       }
+      const rosterImport = await fetchAndPersistTeamRosters({ source, admin, normalized, importedAt });
       const result = await persistCompletedIbaTeamChampionship({
-        client: admin,
-        event: normalized.event,
-        entries: normalized.entries,
-        matches: normalized.matches,
-        importedAt: new Date().toISOString(),
+        client: admin, event: normalized.event, entries: normalized.entries,
+        matches: normalized.matches, importedAt,
       });
-      return res.status(200).json({ ok: true, ...result, summary: normalized.summary });
+      return res.status(200).json({ ok: true, ...result, rosterImport, summary: normalized.summary });
     }
 
     return res.status(400).json({ error: "Choose a supported import action." });
