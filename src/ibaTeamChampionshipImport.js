@@ -4,27 +4,6 @@ import {
   reconcileIbaScheduleWithBracketEntries,
 } from "./ibaTournamentHtmlParser";
 
-function textFromHtml(html) {
-  return String(html ?? "")
-    .replace(/<script\\b[\\s\\S]*?<\\/script\\s*>/gi, " ")
-    .replace(/<style\\b[\\s\\S]*?<\\/style\\s*>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/\\s+/g, " ")
-    .trim();
-}
-
-function titleFromHtml(html) {
-  const source = String(html ?? "");
-  const title = source.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title\\s*>/i)?.[1];
-  if (title) return textFromHtml(title);
-  const heading = source.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1\\s*>/i)?.[1]
-    || source.match(/<h2\\b[^>]*>([\\s\\S]*?)<\\/h2\\s*>/i)?.[1];
-  return heading ? textFromHtml(heading) : "";
-}
 
 export function parseIbaTeamChampionshipEventDetailsHtml(html, expectedEventId) {
   const source = String(html ?? "");
