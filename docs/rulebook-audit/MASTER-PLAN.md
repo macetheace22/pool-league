@@ -1,3 +1,11 @@
+### IBA Team Championship importer/persistence contract audit — PR #419 baseline — 2026-12-01
+
+PR #419 is merged. Its bye-record correction uses the official hidden played-match totals where present, retains the visible Results markers, and keeps schedule byes separate from played-match wins. The PR-head CI test and production build passed.
+
+The completed Masters/Open source-discovery gate is closed. The next audit found that the existing importer is a completed-event results importer/viewer, not yet the full reusable tournament-history foundation. It currently persists event, team-entry, and schedule-match rows; official placement and W/L summary are retained in entry source payloads. It does not yet structure event-time team rosters, player participation/history, bracket progression, import-run history, or safe changed/removed-source reconciliation. The current import page also still uses hard-coded 2025 presets/manual IDs rather than the agreed Active/Completed → program → event discovery workflow.
+
+See `docs/iba-team-championship-import-contract-audit.md` for the detailed implemented-vs-missing matrix, §5.11 and stats implications, and the recommended incremental sequence. The next technical gate is bounded program/event discovery plus a representative current/pending Team Championship network capture; do not assume completed-event payloads apply to active events. No schema rewrite or SQL is authorized by this audit alone.
+
 ### IBA tournament network-source contract — completed Team Championship validation — 2026-12-01
 
 The completed 2025 Midwest Championship **Masters Championship** capture established the initial reusable source contract. The supplied completed **Open Championship** capture now validates that contract across a second Team Championship format/event record.
