@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createIbaTournamentSourceClient, IBA_SCHEDULE_STATES } from "../src/ibaTournamentSource";
 import { persistCompletedIbaTeamChampionship } from "../src/ibaTournamentPersistence";
 import { buildIbaCompletedTeamChampionshipImport } from "../src/ibaTeamChampionshipImport";
+import { parseIbaTeamChampionshipScheduleHtml } from "../src/ibaTournamentHtmlParser";
 
 const MAX_BRACKETS = 12;
 const MAX_ENTRIES = 100;
@@ -86,6 +87,43 @@ export default async function handler(req, res) {
 
   const body = req.body && typeof req.body === "object" ? req.body : {};
   try {
+    if (body.action === "discover") {
+      const source = createIbaTournamentSourceClient({ timeoutMs: 15_000 });
+      const catalog = await source.getEventsCatalog();
+      return res.status(200).json({
+        capturedAt: new Date().toISOString(),
+        sourceUrl: catalog.url,
+        eventsHtml: catalog.text,
+      });
+    }
+
+    if (body.action === "import") {
+      const eventId = validSourceId(body.eventId, "event ID");
+      const source = createIbaTournamentSourceClient({ timeoutMs: 15_000 });
+      const eventDetails = await source.getEventDetails(eventId);
+      const schedule = await source.getSchedule(eventId, IBA_SCHEDULE_STATES.complete);
+      const parsedSchedule = parseIbaTeamChampionshipScheduleHtml(schedule.text);
+      const bracketIds = parsedSchedule.bracketIds || [...new Set(parsedSchedule.matches.map(match => match.bracketId).filter(Boolean))];
+      if (!bracketIds.length || bracketIds.length > MAX_BRACKETS) {
+        throw new Error("IBA did not expose a supported set of completed Team Championship brackets for this event.");
+      }
+      const brackets = [];
+      for (const bracketId of bracketIds) {
+        brackets.push({ bracketId, response: await source.getBracket(eventId, bracketId) });
+      }
+      const normalized = buildIbaCompletedTeamChampionshipImport({
+        eventId, eventDetails, brackets, schedule, importedAt: new Date().toISOString(),
+      });
+      if (normalized.entries.length > MAX_ENTRIES || normalized.matches.length > MAX_MATCHES) {
+        throw new Error("The IBA source response exceeds the supported import limits.");
+      }
+      const result = await persistCompletedIbaTeamChampionship({
+        client: admin, event: normalized.event, entries: normalized.entries,
+        matches: normalized.matches, importedAt: new Date().toISOString(),
+      });
+      return res.status(200).json({ ok: true, ...result, summary: normalized.summary, bracketCount: bracketIds.length });
+    }
+
     if (body.action === "fetch") {
       const { eventId, bracketIds } = validateSourceFetchRequest(body);
       const source = createIbaTournamentSourceClient({ timeoutMs: 15_000 });
