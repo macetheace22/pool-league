@@ -714,13 +714,6 @@ export function LeagueOffice() {
             </Link>
           );
         })}
-        {profile.role === "manager" && (
-          <Link to="/iba-tournament-import" className="office-list-item">
-            <Award size={16} />
-            <span>IBA Tournament Results Import</span>
-            <ChevronRight size={14} style={{marginLeft:"auto"}} color="#6A6A6A" />
-          </Link>
-        )}
       </div>
       <TabBar />
     </div>
