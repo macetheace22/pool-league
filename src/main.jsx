@@ -14,6 +14,7 @@ import MakeupDeadlineReview from './MakeupDeadlineReview.jsx';
 import WeatherEmergency from './WeatherEmergency.jsx';
 import DropoutResolutionReview from './DropoutResolutionReview.jsx';
 import ReplacementTeamResolution from './ReplacementTeamResolution.jsx';
+import { TournamentsPage, TournamentImportPage } from './Tournaments.jsx';
 import { ActiveSessionProvider } from './ActiveSessionContext.jsx';
 
 // Reset the document scroll position whenever the active route changes.
@@ -118,7 +119,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="/league-office" element={<LeagueOffice />} />
             <Route path="/season-management" element={<SeasonManagementHub />} />
             <Route path="/practice" element={<Practice />} />
-            <Route path="/tournaments" element={<TournamentsPlaceholder />} />
+            <Route path="/tournaments" element={<TournamentsPage />} />
+            <Route path="/iba-tournament-import" element={<TournamentImportPage />} />
             <Route path="/seasons" element={<AdminApp page="seasons" />} />
             <Route path="/manage-divisions" element={<AdminApp page="divisions" />} />
             <Route path="/manage" element={<Navigate to="/season-management" replace />} />
