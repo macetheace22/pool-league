@@ -732,3 +732,23 @@ Historical catalogue evidence also confirms that one program can contain Team Ch
 **Current evidence boundary:** The public catalogue validates the discovery/modeling requirement but does not establish the complete machine-readable network contract for historical and current/pending event states. The next technical gate is targeted network comparison of representative historical completed and current/pending Team Championship events. No SQL or UI implementation is claimed by this documentation step.
 
 **Next work:** complete the targeted network-contract comparison, then implement the event-scoped importer foundation and persistence contract once the source-state differences are understood.
+
+
+### IBA importer request-minimization requirement — 2026-12-01
+
+The importer must minimize load on the IBA website. It should **not crawl, continuously poll, or repeatedly request broad tournament/event data**.
+
+The agreed design principles are:
+- use Active/Completed discovery only to narrow the tournament picker;
+- after tournament selection, retrieve only the event list needed for that tournament;
+- after event selection, import only the selected Team Championship and required child data;
+- avoid duplicate requests within an import by reusing retrieved identifiers/data;
+- make current-event refreshes explicit/user-triggered rather than continuously polling;
+- use staged, bounded requests and only fetch optional surfaces when required;
+- retain import state and use idempotent upserts so repeated imports do not create duplicate work/data;
+- back off on rate limiting, timeouts, and temporary source failures rather than retrying aggressively;
+- once source-state behavior is validated, limit active-event refreshes to mutable data where practical instead of reloading unchanged historical records.
+
+This requirement applies to the importer architecture and will be part of the acceptance criteria for the implementation. The exact request sequence remains subject to the next network-contract validation against representative historical and current/pending Team Championship events.
+
+**Next work:** perform the targeted network-contract comparison and document the minimum viable request set before production importer code is written.
