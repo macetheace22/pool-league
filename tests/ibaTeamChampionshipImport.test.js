@@ -13,7 +13,7 @@ const bracket = { bracketId: "188!8105745", response: { url: "https://www.ibapoo
 ` } };
 const schedule = { url: "https://www.ibapool.com/Event/Details?id=284!7329639&view=Schedule&schdView=Complete", text: `
 <input id="id" value="284!7329639"><a id="188!8105745">Flight 1</a><table>
-${scheduleRow("A1", "Oddballs", "2", "Bustin Balls", "5", "Bustin Balls", "1 hrs 5 min")}
+${scheduleRow("A1", "Oddballs", "255", "Bustin Balls", "495", "Bustin Balls", "1 hrs 5 min")}
 ${scheduleRow("A2", "Oddballs", "", "Bye", "", "Oddballs")}
 </table>` };
 
