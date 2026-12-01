@@ -12,7 +12,7 @@ function mockClient(existingIds = []) {
       select(){this._select=true;return this;},
       eq(key,value){this._filters.push([key,value]);return this;},
       maybeSingle(){return Promise.resolve({data:existingIds.includes(this._values?.source_event_id)?{id:"existing"}:null,error:null});},
-      single(){return Promise.resolve({data:{id:"scan-1"},error:null});},
+      single(){calls.push({table:this._table,op:this._op,values:this._values,filters:this._filters});return Promise.resolve({data:{id:"scan-1"},error:null});},
       then(resolve){calls.push({table:this._table,op:this._op,values:this._values,filters:this._filters});return Promise.resolve({data:[],error:null}).then(resolve);},
     };return chain;
   }};
