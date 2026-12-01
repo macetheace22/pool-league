@@ -1,5 +1,6 @@
 import {
   parseIbaTeamChampionshipBracketEntriesHtml,
+  parseIbaTeamChampionshipResultsHtml,
   parseIbaTeamChampionshipScheduleHtml,
   reconcileIbaScheduleWithBracketEntries,
 } from "./ibaTournamentHtmlParser";
@@ -76,6 +77,24 @@ export function buildIbaCompletedTeamChampionshipImport({
   if (unselected) throw new Error("IBA schedule contains a flight that was not included in the selected bracket responses.");
 
   const entries = [...allEntries.values()];
+  const officialResults = parseIbaTeamChampionshipResultsHtml(eventDetails.text);
+  if (officialResults.available) {
+    const byName = new Map(entries.map(entry => [entry.name.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US"), entry]));
+    const matched = new Set();
+    for (const result of officialResults.results) {
+      const key = result.name.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US");
+      const entry = byName.get(key);
+      if (!entry) throw new Error('IBA official Results team "' + result.name + '" could not be matched to a bracket entry.');
+      if (matched.has(entry.sourceId)) throw new Error('IBA official Results contains duplicate rows for team "' + result.name + '".');
+      matched.add(entry.sourceId);
+      entry.placement = result.place;
+      entry.officialResult = result;
+    }
+    if (matched.size !== entries.length) {
+      const missing = entries.filter(entry => !matched.has(entry.sourceId)).map(entry => entry.name);
+      throw new Error("IBA official Results is missing bracket teams: " + missing.join(", ") + ".");
+    }
+  }
   const reconciled = reconcileIbaScheduleWithBracketEntries(parsedSchedule.matches, entries);
   const matches = reconciled.map(match => ({
     sourceId: match.sourceId,
@@ -103,11 +122,13 @@ export function buildIbaCompletedTeamChampionshipImport({
       eventDetailsUrl: eventDetails.url || "",
       scheduleUrl: schedule.url || "",
       bracketUrls: brackets.map(item => ({ bracketId: item.bracketId, url: item.response.url || "" })),
+      officialResultsAvailable: officialResults.available,
+      officialResultsCount: officialResults.results.length,
       scheduleMatchCount: parsedSchedule.matches.length,
       playedMatchCount: parsedSchedule.playedMatchCount,
       byeCount: parsedSchedule.byeCount,
     },
   };
 
-  return { event, entries, matches, summary: { entries: entries.length, matches: matches.length, playedMatches: parsedSchedule.playedMatchCount, byes: parsedSchedule.byeCount } };
+  return { event, entries, matches, summary: { entries: entries.length, matches: matches.length, playedMatches: parsedSchedule.playedMatchCount, byes: parsedSchedule.byeCount, officialResults: officialResults.results.length } };
 }

@@ -135,7 +135,7 @@ export function TournamentsPage() {
             </div> : <p className="tour-muted">No team entries were saved for this event.</p>}
           </section>
           <section className="tour-section"><h3>Official team placements</h3>
-            {entries.length ? <div className="tour-entry-list">{entries.map(entry => <div className="tour-entry" key={entry.id}><span>{[entry.source_team_number, entry.team_name].filter(Boolean).join(" · ") || "Team"}</span><strong>{entry.placement || "Not provided by current import"}</strong></div>)}</div> : <p className="tour-muted">No team entries were saved for this event.</p>}
+            {entries.length ? <div className="tour-entry-list">{entries.map(entry => <div className="tour-entry" key={entry.id}><span>{[entry.source_team_number, entry.team_name].filter(Boolean).join(" · ") || "Team"}</span><strong>{entry.placement || "Not provided by current import"}{entry.source_payload?.officialResult?.matchRecord?.length ? ` · ${entry.source_payload.officialResult.matchRecord.join(" ")}` : ""}</strong></div>)}</div> : <p className="tour-muted">No team entries were saved for this event.</p>}
           </section>
           <section className="tour-section"><h3>Brackets and match results</h3>
             {!matches.length ? <p className="tour-muted">No match rows were saved for this event.</p> : flights.map(flight => {
