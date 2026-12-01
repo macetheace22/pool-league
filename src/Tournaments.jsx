@@ -41,6 +41,13 @@ function ImportPage() {
       if (!discovered.length) throw new Error("IBA's Events page did not return any recognizable event records. No data was imported.");
       setEvents(discovered);
       setScannedAt(result.capturedAt || new Date().toISOString());
+      const reconciliation = result.reconciliation;
+      if (reconciliation) {
+        const removalNote = reconciliation.catalogueComplete
+          ? ` ${reconciliation.eventsMarkedUnlisted} previously listed event(s) are no longer on IBA's catalogue; imported history remains stored.`
+          : " IBA pagination was detected, so missing events were not marked as removed.";
+        setMessage(`Catalogue saved: ${reconciliation.eventsSeen} events found, ${reconciliation.eventsAdded} new, ${reconciliation.eventsUpdated} refreshed.${removalNote}`);
+      }
       const programs = [...new Set(discovered.map(event => event.programName).filter(Boolean))];
       setProgramFilter(current => programs.includes(current) ? current : "");
       setSelectedEventId(current => discovered.some(event => event.eventId === current) ? current : "");
@@ -71,7 +78,7 @@ function ImportPage() {
   }, []);
 
   return <section className="tour-import">
-    <p className="tour-muted">Scan IBA's Events page to discover all published event types. Historical and unfamiliar event names remain visible; this first increment only enables completed Open, Advanced, and Masters Team Championships. No IDs or PDFs need to be entered manually.</p>
+    <p className="tour-muted">Scan IBA's Events page to discover and save the current event catalogue. Events that disappear from a complete IBA scan are removed from the import picker, but previously imported results and player links are retained.</p>
     <div className="tour-import__toolbar">
       <button type="button" className="tour-primary" onClick={scan} disabled={scanning || importing}>{scanning ? "Scanning IBA events…" : "Scan IBA events"}</button>
       {scannedAt && <span className="tour-muted">Scanned {new Date(scannedAt).toLocaleString()}</span>}
@@ -87,7 +94,7 @@ function ImportPage() {
           <span className="tour-import__event-title">{event.eventName}</span>
           <span className="tour-import__event-meta">{event.programName || "IBA program"} · {event.eventType} · {event.playType || "Format not listed"} · {event.date || "Date not listed"}</span>
           <span className="tour-import__event-meta">{event.entries ? `${event.entries} entries` : "Entries not listed"} · {event.state === "active" ? "Active / upcoming" : "Completed"}</span>
-        </button>) : <p className="tour-muted">No matching Team Championship events were found in this category.</p>}
+        </button>) : <p className="tour-muted">No matching IBA events were found in this category.</p>}
       </div>
       {selectedEvent && <div className="tour-import__selected">
         <div><strong>{selectedEvent.eventName}</strong><div className="tour-muted">{selectedEvent.programName} · {selectedEvent.format} · {selectedEvent.date || "Date not listed"}</div></div>
