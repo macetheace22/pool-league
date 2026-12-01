@@ -4,6 +4,10 @@ begin;
 alter table public.iba_tournament_imports
   add column if not exists completed_at timestamptz;
 
+drop index if exists public.idx_iba_tournament_participants_source_player_num;
+create unique index idx_iba_tournament_participants_source_player_num
+  on public.iba_tournament_participants(source_system, source_player_num);
+
 create table if not exists public.iba_tournament_roster_snapshots (
   id uuid primary key default gen_random_uuid(),
   import_id uuid not null references public.iba_tournament_imports(id) on delete cascade,
