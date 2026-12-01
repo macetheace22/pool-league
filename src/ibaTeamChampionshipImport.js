@@ -87,6 +87,9 @@ export function buildIbaCompletedTeamChampionshipImport({
       if (!entry) throw new Error('IBA official Results team "' + result.name + '" could not be matched to a bracket entry.');
       if (matched.has(entry.sourceId)) throw new Error('IBA official Results contains duplicate rows for team "' + result.name + '".');
       matched.add(entry.sourceId);
+      if (result.teamSourceId && result.teamSourceId !== entry.sourceId) {
+        throw new Error('IBA official Results team ID does not match the bracket entry for "' + result.name + '".');
+      }
       entry.placement = result.place;
       entry.officialResult = result;
     }
