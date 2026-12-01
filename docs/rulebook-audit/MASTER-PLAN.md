@@ -788,3 +788,15 @@ The completed 2025 Midwest Championship Masters and Open captures establish a re
 - The next endpoint step is deliberately manager-only and completed-event-only. It retrieves the selected event details, explicitly selected bracket/flight responses, and one Complete schedule response in a bounded sequence. It does not crawl the IBA catalogue or request rosters/match histories that are not yet persisted.
 - The endpoint separates source retrieval from normalized persistence: the app must normalize the returned source capture, then submit the matching capture and normalized entries/matches for persistence. The capture is retained with the event source payload for traceability.
 - This endpoint does not claim that the HTML response parser, catalogue discovery, admin UI, or current/pending event import is complete. Those remain subsequent implementation/validation steps. No new SQL is required for the endpoint.
+
+
+### IBA general tournament import expansion — 2026-12-01
+
+The scope has expanded beyond Team Championships. The manager should be able to discover and import all IBA catalogue event types from 2024 onward, including Hard Luck, Consolation, MVP, Singles, Scotch Doubles, Round Robin, qualifiers, and other published formats. Pending/Scheduled/In Progress events should support partial snapshots and repeat refreshes; Complete events receive final results. Preserve existing Team Championship tables and Regional ranking integration.
+
+See `docs/iba-general-tournament-import-audit.md` for the source coverage, generic data model, active-event semantics, UX, and staged acceptance criteria. This is an audit/documentation step only; no schema migration or SQL is authorized by this PR.
+
+
+### Tournament-to-league identity and statistics integration
+
+Imported IBA tournament results must ultimately link to verified app player accounts/profiles and app teams/seasons, then contribute to overall/My Stats and relevant team history. Use manager-confirmed, auditable mappings based on stable IBA IDs/team numbers where possible; names only propose candidates. Keep unmatched imports intact and unlinked. Preserve historical roster/season context, model Scotch Doubles as two participants, and prevent tournament results from changing league standings, handicaps, eligibility, or Regional ranking unless separately approved. See the identity-mapping and statistics section in `docs/iba-general-tournament-import-audit.md`.
