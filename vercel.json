@@ -14,6 +14,9 @@
   "functions": {
     "api/iba-schedule-monitor.js": {
       "maxDuration": 60
+    },
+    "api/iba-team-championship-import.js": {
+      "maxDuration": 60
     }
   }
 }
