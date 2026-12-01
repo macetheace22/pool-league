@@ -8,15 +8,15 @@ import {
 
 export function parseIbaTeamChampionshipEventDetailsHtml(html, expectedEventId) {
   const source = String(html ?? "");
-  const root = source.match(/<input\\b(?=[^>]*\\bid=["']id["'])[^>]*>/gi) || [];
-  const values = root.map(tag => tag.match(/\\bvalue=["']([^"']*)["']/i)?.[1] || "");
+  const root = source.match(/<input\b(?=[^>]*\bid=["']id["'])[^>]*>/gi) || [];
+  const values = root.map(tag => tag.match(/\bvalue=["']([^"']*)["']/i)?.[1] || "");
   const sourceEventId = values[0] || "";
   const eventSlug = values[1] || "";
   if (sourceEventId && sourceEventId !== String(expectedEventId)) {
     throw new Error("IBA event details ID does not match the selected event.");
   }
   if (!eventSlug) throw new Error("IBA event details did not contain its source event slug.");
-  const formatMatch = eventSlug.match(/(?:^|-)\\b(open|advanced|masters)\\b(?:-|$)/i);
+  const formatMatch = eventSlug.match(/(?:^|-)\b(open|advanced|masters)\b(?:-|$)/i);
   if (!formatMatch) throw new Error("IBA event details did not identify the Open, Advanced, or Masters format.");
   const format = formatMatch[1][0].toUpperCase() + formatMatch[1].slice(1).toLowerCase();
   const name = eventSlug.split("-").filter(Boolean).map(part => part[0].toUpperCase() + part.slice(1)).join(" ");
@@ -82,10 +82,10 @@ export function buildIbaCompletedTeamChampionshipImport({
   const reconciled = reconcileIbaScheduleWithBracketEntries(parsedSchedule.matches, entries);
   const officialResults = parseIbaTeamChampionshipResultsHtml(eventDetails.text);
   if (officialResults.available) {
-    const byName = new Map(entries.map(entry => [entry.name.replace(/\\s+/g, " ").trim().toLocaleLowerCase("en-US"), entry]));
+    const byName = new Map(entries.map(entry => [entry.name.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US"), entry]));
     const matched = new Set();
     for (const result of officialResults.results) {
-      const key = result.name.replace(/\\s+/g, " ").trim().toLocaleLowerCase("en-US");
+      const key = result.name.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US");
       const entry = byName.get(key);
       if (!entry) throw new Error('IBA official Results team "' + result.name + '" could not be matched to a bracket entry.');
       if (matched.has(entry.sourceId)) throw new Error('IBA official Results contains duplicate rows for team "' + result.name + '".');
