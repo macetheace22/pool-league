@@ -130,9 +130,63 @@ function normalizeResultHeader(value) {
   return String(value || "").toLowerCase().replace(/[^a-z]/g, "");
 }
 
-/** Parse the official Results table embedded in an IBA event Details page. */
+function resultCell(row, id) {
+  return directCells(row).find(cell => String(cell.attrs?.id || "").toLowerCase() === id.toLowerCase());
+}
+
+function resultNumber(row, id) {
+  const value = textContent(resultCell(row, id) || "");
+  const parsed = Number(value.replace(/[^0-9.-]/g, ""));
+  return value && Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseOfficialResultRow(row) {
+  const place = textContent(resultCell(row, "Place") || "");
+  const name = textContent(resultCell(row, "Name") || "");
+  const recordCell = resultCell(row, "Record");
+  if (!place || !name || !recordCell) return null;
+  const recordNodes = descendants(recordCell, node => node.tag === "span");
+  const matchRecord = recordNodes.map(node => textContent(node).toUpperCase()).filter(Boolean);
+  if (matchRecord.some(token => !["W", "L", "F"].includes(token))) {
+    throw new Error("IBA Results contains an unrecognized match-record token for " + name + ".");
+  }
+  const matches = resultNumber(row, "Matches");
+  const winsTotal = resultNumber(row, "Wins");
+  if (matches !== null && matches !== matchRecord.length) {
+    throw new Error("IBA Results match count does not agree with the displayed record for " + name + ".");
+  }
+  if (winsTotal !== null && winsTotal !== matchRecord.filter(token => token === "W").length) {
+    throw new Error("IBA Results win count does not agree with the displayed record for " + name + ".");
+  }
+  return {
+    teamSourceId: String(row.attrs?.["data-team"] || "").trim(),
+    place,
+    name,
+    matchRecord,
+    wins: matchRecord.filter(token => token === "W").length,
+    losses: matchRecord.filter(token => token === "L").length,
+    forfeits: matchRecord.filter(token => token === "F").length,
+    matches: matches ?? matchRecord.length,
+    earnings: textContent(resultCell(row, "Prize") || ""),
+    raw: directCells(row).map(textContent),
+  };
+}
+
+/** Parse the official Results rows embedded in an IBA event Details page. */
 export function parseIbaTeamChampionshipResultsHtml(html) {
   const root = parseHtml(html);
+  const resultRows = descendants(root, node =>
+    node.tag === "tr"
+    && node.attrs?.["data-type"] === "Team"
+    && Boolean(resultCell(node, "Place"))
+    && Boolean(resultCell(node, "Name"))
+    && Boolean(resultCell(node, "Record"))
+  );
+  if (resultRows.length) {
+    return { available: true, results: resultRows.map(parseOfficialResultRow).filter(Boolean) };
+  }
+
+  // Retain support for the earlier header-based fixture/source variant.
   for (const table of descendants(root, node => node.tag === "table")) {
     const rows = descendants(table, node => node.tag === "tr");
     const headerIndex = rows.findIndex(row => {
@@ -146,25 +200,22 @@ export function parseIbaTeamChampionshipResultsHtml(html) {
     const placeIndex = headers.indexOf("place");
     const nameIndex = Math.max(headers.indexOf("name"), headers.indexOf("team"));
     const recordIndex = headers.indexOf("matchrecord");
-    const earningsIndex = headers.indexOf("earnings");
+    const earningsIndex = headers.indexOf("earnings") >= 0 ? headers.indexOf("earnings") : headers.indexOf("prize");
     const results = [];
     for (const row of rows.slice(headerIndex + 1)) {
       const values = directCells(row).map(textContent);
       if (values.length <= Math.max(placeIndex, nameIndex, recordIndex)) continue;
-      const place = values[placeIndex] || "";
-      const name = values[nameIndex] || "";
-      const record = values[recordIndex] || "";
+      const place = values[placeIndex] || "", name = values[nameIndex] || "", record = values[recordIndex] || "";
       if (!place || !name) continue;
       const tokens = record.trim() ? record.trim().split(/\s+/) : [];
-      if (tokens.some(token => !/^[WLF]$/i.test(token))) {
-        throw new Error("IBA Results contains an unrecognized match-record token for " + name + ".");
-      }
+      if (tokens.some(token => !/^[WLF]$/i.test(token))) throw new Error("IBA Results contains an unrecognized match-record token for " + name + ".");
       results.push({
-        place, name,
-        matchRecord: tokens.map(token => token.toUpperCase()),
+        teamSourceId: String(row.attrs?.["data-team"] || "").trim(),
+        place, name, matchRecord: tokens.map(token => token.toUpperCase()),
         wins: tokens.filter(token => /^W$/i.test(token)).length,
         losses: tokens.filter(token => /^L$/i.test(token)).length,
         forfeits: tokens.filter(token => /^F$/i.test(token)).length,
+        matches: tokens.length,
         earnings: earningsIndex >= 0 ? values[earningsIndex] || "" : "",
         raw: values,
       });
