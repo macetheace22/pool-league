@@ -64,7 +64,7 @@ describe("IBA Team Championship source adapter", () => {
 
     expect(calls).toHaveLength(4);
     expect(calls[0]).toContain("view=Brackets");
-    expect(calls[0]).toContain("bracketId=188%2181057287");
+    expect(calls[0]).toContain("bracketId=188%218107287");
     expect(calls[1]).toContain("view=Schedule");
     expect(calls[1]).toContain("schdView=Complete");
     expect(calls[2]).toContain("/Event/GetRoster?id=294%21team-1");
