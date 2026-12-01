@@ -11,10 +11,7 @@ export async function resolveIbaPlayerNumber(client, sourcePlayerNum) {
     : { playerNum, leaguePlayerNum: null, status: "not-in-league" };
 }
 
-/**
- * Exact IBA team number -> public.teams.team_num.
- * A team number can occur in multiple divisions, so only a unique result is linked.
- */
+/** Exact team-number match; ambiguous numbers are deliberately left unlinked. */
 export async function resolveIbaTeamNumber(client, sourceTeamNumber) {
   const teamNum = clean(sourceTeamNumber);
   if (!teamNum) return { teamNum: null, leagueTeamId: null, status: "missing-number" };
@@ -26,7 +23,11 @@ export async function resolveIbaTeamNumber(client, sourceTeamNumber) {
   return { teamNum, leagueTeamId: null, status: "not-in-league" };
 }
 
-/** Persist a participant keyed by IBA player number and auto-link by exact league number. */
+/**
+ * Upsert without relying on inference of a partial unique index. The database
+ * enforces the source-number uniqueness; lookup/update avoids PostgREST's
+ * ON CONFLICT inference limitation for partial unique indexes.
+ */
 export async function upsertIbaTournamentParticipant({
   client, sourceSystem = "IBA", sourceParticipantId = null,
   sourcePlayerNum, displayName, firstName = null, lastName = null, sourcePayload = {},
@@ -35,8 +36,9 @@ export async function upsertIbaTournamentParticipant({
   const name = clean(displayName);
   if (!name) throw new Error("An IBA participant display name is required.");
   const resolved = await resolveIbaPlayerNumber(client, sourcePlayerNum);
+  const system = clean(sourceSystem) || "IBA";
   const row = {
-    source_system: clean(sourceSystem) || "IBA",
+    source_system: system,
     source_participant_id: clean(sourceParticipantId) || null,
     source_player_num: resolved.playerNum,
     display_name: name,
@@ -46,13 +48,19 @@ export async function upsertIbaTournamentParticipant({
     source_payload: sourcePayload ?? {},
     updated_at: new Date().toISOString(),
   };
-  const conflict = resolved.playerNum
-    ? "source_system,source_player_num"
-    : "source_system,source_participant_id";
-  const { data, error } = await client.from("iba_tournament_participants")
-    .upsert(row, { onConflict: conflict }).select("*").single();
-  if (error) throw new Error(`Could not save IBA participant ${name}: ${error.message}`);
-  return { participant: data, identityStatus: resolved.status };
+
+  let existingQuery = client.from("iba_tournament_participants").select("id");
+  existingQuery = resolved.playerNum
+    ? existingQuery.eq("source_system", system).eq("source_player_num", resolved.playerNum)
+    : existingQuery.eq("source_system", system).eq("source_participant_id", row.source_participant_id);
+  const existing = await existingQuery.maybeSingle();
+  if (existing.error) throw new Error(`Could not find IBA participant ${name}: ${existing.error.message}`);
+
+  const saved = existing.data
+    ? await client.from("iba_tournament_participants").update(row).eq("id", existing.data.id).select("*").single()
+    : await client.from("iba_tournament_participants").insert(row).select("*").single();
+  if (saved.error) throw new Error(`Could not save IBA participant ${name}: ${saved.error.message}`);
+  return { participant: saved.data, identityStatus: resolved.status };
 }
 
 /** Persist the league-team link using an exact, unique team number match. */

@@ -67,7 +67,7 @@ function ImportPage() {
     setImporting(true); setError(""); setMessage("");
     try {
       const result = await request({ action: "import", eventId: selectedEvent.eventId });
-      setMessage(`Import complete: ${result.entriesUpserted} teams and ${result.matchesUpserted} match rows saved across ${result.bracketCount} brackets. Re-scan and import again any time to refresh this event.`);
+      setMessage(`Import complete: ${result.entriesUpserted} teams, ${result.matchesUpserted} match rows, and ${result.rosterImport?.rosterSnapshotsSaved ?? 0} roster snapshots saved. ${result.rosterImport?.matchedPlayers ?? 0} players matched by IBA number; ${result.rosterImport?.unmatchedPlayers ?? 0} remain unmatched. Re-scan and import again any time to refresh this event.`);
     } catch (cause) {
       setError(cause?.message || "IBA import failed.");
     } finally { setImporting(false); }
