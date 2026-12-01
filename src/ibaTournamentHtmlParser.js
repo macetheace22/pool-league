@@ -52,6 +52,8 @@ function splitTeamLabel(value) { const match = String(value || "").match(/^\s*(\
 export function parseIbaTeamChampionshipScheduleHtml(html, { bracketIdByLabel = {} } = {}) {
   const root = parseHtml(html);
   const eventId = descendants(root, node => node.tag === "input" && node.attrs.id === "id")[0]?.attrs.value || "";
+  const sourceBracketIds = Object.fromEntries(descendants(root, node => node.tag === "a" && /^(Flight \\d+|Finals)$/.test(textContent(node)) && node.attrs.id).map(node => [textContent(node), node.attrs.id]));
+  const resolvedBracketIds = { ...sourceBracketIds, ...bracketIdByLabel };
   const rows = descendants(root, node => node.tag === "tr" && hasClass(node, "tr-complete"));
   const matches = [];
   const seen = new Set();
@@ -72,11 +74,11 @@ export function parseIbaTeamChampionshipScheduleHtml(html, { bracketIdByLabel = 
     if (!isBye && (!homeTeamName || !awayTeamName || homeScore === null || awayScore === null)) throw new Error("IBA played match " + key + " is missing a team name or score.");
     if (isBye && !winnerName) throw new Error("IBA bye row " + key + " is missing its advancing team.");
     matches.push({
-      sourceId: key, bracketId: bracketIdByLabel[flight] || "", flight, matchCode,
+      sourceId: key, bracketId: resolvedBracketIds[flight] || "", flight, matchCode,
       scheduledAt: textContent(td[2]), startedAt: textContent(td[3]), endedAt: textContent(td[4]),
       homeTeamName, awayTeamName, homeScore, awayScore, winnerName, tables: textContent(td[6]),
       durationMinutes: durationMinutes(textContent(td[7])), isBye,
-      raw: { flight: td[0], matchCode: td[1], scheduled: td[2], started: td[3], ended: td[4], matchup: td[5], tables: td[6], duration: td[7], winner: td[8] },
+      raw: { flight, matchCode, scheduled: textContent(td[2]), started: textContent(td[3]), ended: textContent(td[4]), matchup: matchupParts, tables: textContent(td[6]), duration: textContent(td[7]), winner: winnerName },
     });
   }
   return { eventId, matches, playedMatchCount: matches.filter(match => !match.isBye).length, byeCount: matches.filter(match => match.isBye).length };
