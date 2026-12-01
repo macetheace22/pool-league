@@ -131,9 +131,6 @@ export async function persistIbaTournamentRosterImport({
     const leaguePlayers = await client.from("players").select("num").in("num", playerNumbers);
     if (leaguePlayers.error) throw new Error(`Could not resolve IBA player numbers: ${leaguePlayers.error.message}`);
     const leagueNumbers = new Set((leaguePlayers.data || []).map(row => String(row.num)));
-    const existingParticipants = await client.from("iba_tournament_participants")
-      .select("id,source_player_num").eq("source_system", "IBA").in("source_player_num", playerNumbers);
-    if (existingParticipants.error) throw new Error(`Could not find existing IBA participants: ${existingParticipants.error.message}`);
     const participantRows = playerNumbers.map(number => {
       const player = allPlayers.get(number);
       return {
