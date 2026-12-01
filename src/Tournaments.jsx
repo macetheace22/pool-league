@@ -5,56 +5,97 @@ import { PageHeader, TabBar, shellCss, AccessDenied } from "./Shell";
 import { css } from "./AdminApp";
 import { supabase } from "./supabaseClient";
 import { buildIbaTeamPerformance } from "./ibaTeamPerformance";
-
-const IMPORT_PRESETS = [
-  { key: "masters-2025", label: "2025 Midwest Championship · Masters", eventId: "284!7329639", bracketIds: ["188!8105745", "188!8105765", "188!8105785", "188!8105805", "188!8105825", "188!8105845", "188!8105865", "188!8105885", "188!8107254"] },
-  { key: "open-2025", label: "2025 Midwest Championship · Open", eventId: "284!7329640", bracketIds: ["188!8107287"] },
-  { key: "custom", label: "Other completed Team Championship event", eventId: "", bracketIds: [] },
-];
+import { parseIbaTeamChampionshipCatalog } from "./ibaTournamentDiscovery";
 
 function ImportPage() {
-  const [presetKey, setPresetKey] = useState(IMPORT_PRESETS[0].key);
-  const [eventId, setEventId] = useState(IMPORT_PRESETS[0].eventId);
-  const [bracketIds, setBracketIds] = useState(IMPORT_PRESETS[0].bracketIds.join("\n"));
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [events, setEvents] = useState([]);
+  const [statusFilter, setStatusFilter] = useState("active");
+  const [programFilter, setProgramFilter] = useState("");
+  const [selectedEventId, setSelectedEventId] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [scannedAt, setScannedAt] = useState("");
   const [error, setError] = useState("");
-  const choosePreset = key => {
-    const preset = IMPORT_PRESETS.find(item => item.key === key) || IMPORT_PRESETS[0];
-    setPresetKey(key); setEventId(preset.eventId); setBracketIds(preset.bracketIds.join("\n"));
-    setMessage(""); setError("");
+  const [message, setMessage] = useState("");
+
+  const request = async (body) => {
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = data?.session?.access_token;
+    if (!token) throw new Error("Your session has expired. Sign in again.");
+    const response = await fetch("/api/iba-team-championship-import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "IBA request failed.");
+    return result;
   };
-  const submit = async event => {
-    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+
+  const scan = async () => {
+    setScanning(true); setError(""); setMessage("");
     try {
-      const { data, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const token = data?.session?.access_token;
-      if (!token) throw new Error("Your session has expired. Sign in again.");
-      const ids = [...new Set(bracketIds.split(/[\\s,;]+/).map(value => value.trim()).filter(Boolean))];
-      if (!eventId.trim() || !ids.length) throw new Error("Enter an IBA event ID and at least one bracket ID.");
-      const response = await fetch("/api/iba-team-championship-import", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: "persist", eventId: eventId.trim(), bracketIds: ids }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "IBA import failed.");
-      setMessage(`Import complete: ${result.entriesUpserted} teams and ${result.matchesUpserted} match rows saved. Re-importing refreshes this event.`);
-    } catch (cause) { setError(cause?.message || "IBA import failed."); }
-    finally { setBusy(false); }
+      const result = await request({ action: "discover" });
+      const discovered = parseIbaTeamChampionshipCatalog(result.eventsHtml || "");
+      if (!discovered.length) throw new Error("IBA's Events page did not return any recognizable Open, Advanced, or Masters Team Championship events. No data was imported.");
+      setEvents(discovered);
+      setScannedAt(result.capturedAt || new Date().toISOString());
+      const programs = [...new Set(discovered.map(event => event.programName).filter(Boolean))];
+      setProgramFilter(current => programs.includes(current) ? current : "");
+      setSelectedEventId(current => discovered.some(event => event.eventId === current) ? current : "");
+    } catch (cause) {
+      setError(cause?.message || "Unable to scan IBA events.");
+    } finally { setScanning(false); }
   };
+
+  const visibleEvents = events.filter(event =>
+    event.state === statusFilter && (!programFilter || event.programName === programFilter)
+  );
+  const programs = [...new Set(events.filter(event => event.state === statusFilter).map(event => event.programName).filter(Boolean))];
+  const selectedEvent = visibleEvents.find(event => event.eventId === selectedEventId) || null;
+
+  const importSelected = async () => {
+    if (!selectedEvent || selectedEvent.state !== "completed") return;
+    setImporting(true); setError(""); setMessage("");
+    try {
+      const result = await request({ action: "import", eventId: selectedEvent.eventId });
+      setMessage(`Import complete: ${result.entriesUpserted} teams and ${result.matchesUpserted} match rows saved across ${result.bracketCount} brackets. Re-scan and import again any time to refresh this event.`);
+    } catch (cause) {
+      setError(cause?.message || "IBA import failed.");
+    } finally { setImporting(false); }
+  };
+
+  useEffect(() => {
+    scan();
+  }, []);
+
   return <section className="tour-import">
-    <p className="tour-muted">Select a known event or enter another completed IBA Team Championship. The server retrieves the event details, selected brackets, and completed schedule directly from IBA.</p>
-    <form onSubmit={submit} className="tour-import__form">
-      <label>Event</label>
-      <select value={presetKey} onChange={event => choosePreset(event.target.value)}>{IMPORT_PRESETS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
-      <label>IBA event ID</label>
-      <input value={eventId} onChange={event => setEventId(event.target.value)} placeholder="Example: 284!7329639" />
-      <label>IBA bracket IDs (one per line)</label>
-      <textarea rows={5} value={bracketIds} onChange={event => setBracketIds(event.target.value)} placeholder="Enter each bracket ID" />
-      <button className="tour-primary" type="submit" disabled={busy}>{busy ? "Importing…" : "Import results"}</button>
-    </form>
+    <p className="tour-muted">Scan IBA's Events page to find available Open, Advanced, and Masters Team Championships. The app discovers the event and bracket IDs; the server fetches and validates the source data when you import. No IDs or PDFs need to be entered manually.</p>
+    <div className="tour-import__toolbar">
+      <button type="button" className="tour-primary" onClick={scan} disabled={scanning || importing}>{scanning ? "Scanning IBA events…" : "Scan IBA events"}</button>
+      {scannedAt && <span className="tour-muted">Scanned {new Date(scannedAt).toLocaleString()}</span>}
+    </div>
     {error && <p className="tour-error" role="alert">{error}</p>}
+    {events.length > 0 && <>
+      <div className="tour-import__filters">
+        <label>Status<select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setProgramFilter(""); setSelectedEventId(""); setMessage(""); }}><option value="active">Active / upcoming</option><option value="completed">Completed</option></select></label>
+        <label>Program<select value={programFilter} onChange={event => { setProgramFilter(event.target.value); setSelectedEventId(""); setMessage(""); }}><option value="">All programs</option>{programs.map(program => <option key={program} value={program}>{program}</option>)}</select></label>
+      </div>
+      <div className="tour-import__event-list">
+        {visibleEvents.length ? visibleEvents.map(event => <button type="button" key={event.eventId} className={`tour-import__event${selectedEventId === event.eventId ? " is-selected" : ""}`} onClick={() => { setSelectedEventId(event.eventId); setMessage(""); }}>
+          <span className="tour-import__event-title">{event.eventName}</span>
+          <span className="tour-import__event-meta">{event.programName || "IBA program"} · {event.format} · {event.date || "Date not listed"}</span>
+          <span className="tour-import__event-meta">{event.entries ? `${event.entries} entries` : "Entries not listed"} · {event.state === "active" ? "Active / upcoming" : "Completed"}</span>
+        </button>) : <p className="tour-muted">No matching Team Championship events were found in this category.</p>}
+      </div>
+      {selectedEvent && <div className="tour-import__selected">
+        <div><strong>{selectedEvent.eventName}</strong><div className="tour-muted">{selectedEvent.programName} · {selectedEvent.format} · {selectedEvent.date || "Date not listed"}</div></div>
+        {selectedEvent.state === "completed"
+          ? <button type="button" className="tour-primary" onClick={importSelected} disabled={importing}>{importing ? "Importing results…" : "Import results"}</button>
+          : <p className="tour-muted">This event is active or upcoming. Its live schedule/bracket source still needs separate validation before importing it safely.</p>}
+      </div>}
+    </>}
     {message && <p className="tour-success" role="status">{message}</p>}
   </section>;
 }
@@ -188,5 +229,5 @@ function displayEntry(entry) {
 }
 
 const tournamentCss = `
-.tour-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.tour-muted{color:#999;font-size:12px;line-height:1.5}.tour-refresh{border:1px solid #333;background:#202020;color:#ddd;border-radius:8px;padding:8px;display:flex;align-items:center}.tour-label,.tour-import__form label{display:block;color:#aaa;font-size:11px;font-weight:700;margin:12px 0 6px}.tour-select,.tour-import__form select,.tour-import__form input,.tour-import__form textarea{box-sizing:border-box;width:100%;background:#202020;color:#fff;border:1px solid #383838;border-radius:8px;padding:11px;font:inherit}.tour-event-meta{display:flex;justify-content:space-between;gap:8px;color:#888;font-size:10px;margin:10px 0 18px}.tour-section{margin-top:20px}.tour-section h3{font-size:13px;color:#eee;margin:0 0 10px}.tour-entry-list{border-top:1px solid #303030}.tour-entry{padding:10px 2px;border-bottom:1px solid #292929;display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#eee}.tour-entry strong{font-size:11px;color:#9fc4b4;text-align:right}.tour-performance{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(32px,.55fr));gap:6px;align-items:center}.tour-performance>span:not(:first-child),.tour-performance>strong{text-align:right;font-variant-numeric:tabular-nums}.tour-performance--header{padding:7px 2px;color:#888;font-size:9px;text-transform:uppercase;letter-spacing:.04em}.tour-performance--header span:not(:first-child){text-align:right}.tour-bracket-scroll{overflow-x:auto;padding:2px 0 12px}.tour-bracket-lanes{display:flex;align-items:stretch;gap:14px;min-width:max-content}.tour-bracket-lane{width:280px;max-width:80vw;position:relative}.tour-bracket-lane__heading{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;margin-bottom:10px;border-bottom:1px solid #3a3a3a;color:#eee;font-size:12px}.tour-bracket-lane__heading span{color:#888;font-size:10px}.tour-bracket-lane__matches{display:flex;flex-direction:column;gap:14px;padding:3px 12px 3px 0}.tour-bracket-match{position:relative;width:100%;display:flex;flex-direction:column;gap:0;padding:0;border:1px solid #3b3b3b;border-radius:9px;background:#202020;color:#eee;text-align:left;overflow:visible}.tour-bracket-match::after{content:"";position:absolute;left:100%;top:50%;width:13px;border-top:1px solid #454545}.tour-bracket-match.is-selected{border-color:#64a88b;box-shadow:0 0 0 1px #64a88b}.tour-bracket-match__top{display:flex;justify-content:space-between;padding:7px 9px;border-bottom:1px solid #353535;color:#8fbaaa;font-size:9px;letter-spacing:.04em}.tour-bracket-match__top span:last-child{color:#777}.tour-bracket-match__team{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 9px;font-size:11px}.tour-bracket-match__team+.tour-bracket-match__team{border-top:1px solid #353535}.tour-bracket-match__team span{overflow-wrap:anywhere}.tour-bracket-match__team strong{font-variant-numeric:tabular-nums}.tour-bracket-match__team.is-winner{color:#a8dfc3;font-weight:700}.tour-bracket-match__bye{padding:12px 9px;font-size:11px;color:#ddd}.tour-match-detail{margin-top:14px;padding:13px;border:1px solid #3c604f;border-radius:10px;background:#1b2822;color:#ddd;font-size:12px}.tour-match-detail__heading{display:flex;justify-content:space-between;align-items:center;color:#a8dfc3}.tour-match-detail__heading button{border:0;background:transparent;color:#ddd;font-size:22px;line-height:1}.tour-match-detail__score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:14px 0}.tour-match-detail__score span:last-child{text-align:right}.tour-match-detail__score strong{white-space:nowrap;font-size:15px}.tour-match-detail__meta{display:flex;flex-wrap:wrap;gap:7px 14px;color:#aaa;font-size:10px}.tour-import{max-width:650px}.tour-import__form{display:flex;flex-direction:column;gap:7px;margin-top:14px}.tour-import__form label{margin:8px 0 0}.tour-primary{margin-top:10px;background:#16734c;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700}.tour-primary:disabled{opacity:.6}.tour-error,.tour-success{font-size:12px;padding:10px;border-radius:7px;background:#2a2020;color:#ffaaaa}.tour-success{background:#172b22;color:#9fe0bb}
+.tour-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.tour-muted{color:#999;font-size:12px;line-height:1.5}.tour-refresh{border:1px solid #333;background:#202020;color:#ddd;border-radius:8px;padding:8px;display:flex;align-items:center}.tour-label,.tour-import__form label{display:block;color:#aaa;font-size:11px;font-weight:700;margin:12px 0 6px}.tour-select,.tour-import__form select,.tour-import__form input,.tour-import__form textarea{box-sizing:border-box;width:100%;background:#202020;color:#fff;border:1px solid #383838;border-radius:8px;padding:11px;font:inherit}.tour-event-meta{display:flex;justify-content:space-between;gap:8px;color:#888;font-size:10px;margin:10px 0 18px}.tour-section{margin-top:20px}.tour-section h3{font-size:13px;color:#eee;margin:0 0 10px}.tour-entry-list{border-top:1px solid #303030}.tour-entry{padding:10px 2px;border-bottom:1px solid #292929;display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#eee}.tour-entry strong{font-size:11px;color:#9fc4b4;text-align:right}.tour-performance{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(32px,.55fr));gap:6px;align-items:center}.tour-performance>span:not(:first-child),.tour-performance>strong{text-align:right;font-variant-numeric:tabular-nums}.tour-performance--header{padding:7px 2px;color:#888;font-size:9px;text-transform:uppercase;letter-spacing:.04em}.tour-performance--header span:not(:first-child){text-align:right}.tour-bracket-scroll{overflow-x:auto;padding:2px 0 12px}.tour-bracket-lanes{display:flex;align-items:stretch;gap:14px;min-width:max-content}.tour-bracket-lane{width:280px;max-width:80vw;position:relative}.tour-bracket-lane__heading{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;margin-bottom:10px;border-bottom:1px solid #3a3a3a;color:#eee;font-size:12px}.tour-bracket-lane__heading span{color:#888;font-size:10px}.tour-bracket-lane__matches{display:flex;flex-direction:column;gap:14px;padding:3px 12px 3px 0}.tour-bracket-match{position:relative;width:100%;display:flex;flex-direction:column;gap:0;padding:0;border:1px solid #3b3b3b;border-radius:9px;background:#202020;color:#eee;text-align:left;overflow:visible}.tour-bracket-match::after{content:"";position:absolute;left:100%;top:50%;width:13px;border-top:1px solid #454545}.tour-bracket-match.is-selected{border-color:#64a88b;box-shadow:0 0 0 1px #64a88b}.tour-bracket-match__top{display:flex;justify-content:space-between;padding:7px 9px;border-bottom:1px solid #353535;color:#8fbaaa;font-size:9px;letter-spacing:.04em}.tour-bracket-match__top span:last-child{color:#777}.tour-bracket-match__team{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 9px;font-size:11px}.tour-bracket-match__team+.tour-bracket-match__team{border-top:1px solid #353535}.tour-bracket-match__team span{overflow-wrap:anywhere}.tour-bracket-match__team strong{font-variant-numeric:tabular-nums}.tour-bracket-match__team.is-winner{color:#a8dfc3;font-weight:700}.tour-bracket-match__bye{padding:12px 9px;font-size:11px;color:#ddd}.tour-match-detail{margin-top:14px;padding:13px;border:1px solid #3c604f;border-radius:10px;background:#1b2822;color:#ddd;font-size:12px}.tour-match-detail__heading{display:flex;justify-content:space-between;align-items:center;color:#a8dfc3}.tour-match-detail__heading button{border:0;background:transparent;color:#ddd;font-size:22px;line-height:1}.tour-match-detail__score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:14px 0}.tour-match-detail__score span:last-child{text-align:right}.tour-match-detail__score strong{white-space:nowrap;font-size:15px}.tour-match-detail__meta{display:flex;flex-wrap:wrap;gap:7px 14px;color:#aaa;font-size:10px}.tour-import{max-width:760px}.tour-import__toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}.tour-import__filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.tour-import__filters label{display:grid;gap:5px;color:#aaa;font-size:11px;font-weight:700}.tour-import__filters select{width:100%;box-sizing:border-box;background:#202020;color:#fff;border:1px solid #383838;border-radius:8px;padding:10px;font:inherit}.tour-import__event-list{display:grid;gap:7px}.tour-import__event{display:grid;gap:4px;width:100%;padding:12px;text-align:left;border:1px solid #353535;border-radius:8px;background:#202020;color:#eee}.tour-import__event.is-selected{border-color:#64a88b;box-shadow:0 0 0 1px #64a88b}.tour-import__event-title{font-size:13px;font-weight:700}.tour-import__event-meta{font-size:10px;color:#999}.tour-import__selected{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding:13px;border:1px solid #3a604e;border-radius:9px;background:#1b2822;color:#eee;font-size:12px}.tour-import__selected .tour-primary{margin:0}.tour-primary{margin-top:10px;background:#16734c;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700;cursor:pointer}.tour-primary:disabled{opacity:.6}.tour-error,.tour-success{font-size:12px;padding:10px;border-radius:7px;background:#2a2020;color:#ffaaaa}.tour-success{background:#172b22;color:#9fe0bb}
 `;
