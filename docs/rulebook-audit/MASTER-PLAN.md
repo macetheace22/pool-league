@@ -752,3 +752,21 @@ The agreed design principles are:
 This requirement applies to the importer architecture and will be part of the acceptance criteria for the implementation. The exact request sequence remains subject to the next network-contract validation against representative historical and current/pending Team Championship events.
 
 **Next work:** perform the targeted network-contract comparison and document the minimum viable request set before production importer code is written.
+
+
+### Targeted Team Championship request-contract comparison — PR #407 scope — 2026-12-01
+
+The completed 2025 Midwest Championship Masters and Open captures establish a reusable **completed Team Championship** request baseline. The comparison records concrete event IDs, bracket/flight IDs, event-scoped roster/history requests, completed schedule fields, placement bands, and bye representation. It does **not** claim that current/pending or in-progress events use the same payloads.
+
+**Completed-event baseline now documented:**
+- Event identity is distinct from tournament-program identity.
+- Flights/brackets are child structures of the selected Team Championship event.
+- Completed schedule, bracket, team roster, and team match-history are separate event-scoped source surfaces.
+- Match codes provide match identity within the event/bracket.
+- Official placements are published as exact labels/ranges.
+- Completed schedule rows can represent byes; a zero-duration advancing row must not become a played match-win award.
+- Scheduled, In Progress, and Complete are separate schedule states and must remain separate in the importer contract.
+
+**Remaining source gate:** capture one representative current/pending Team Championship network sequence. That capture is required to establish pre-completion identifiers, schedule-state payloads, mutable-vs-immutable surfaces, and the minimum safe refresh request set.
+
+**Next work:** once the current/pending capture is available, define the reusable event-scoped source adapter/request plan and persistence contract. No production UI or SQL is authorized by this documentation step.
