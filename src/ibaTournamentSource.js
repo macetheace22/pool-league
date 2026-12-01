@@ -63,7 +63,7 @@ export function createIbaTournamentSourceClient({
   }
 
   return {
-    async getEventDetails(eventId) {
+    async getEventsCatalog() {\n      return request("/Events");\n    },\n\n    async getEventDetails(eventId) {
       return request(endpointPaths.eventDetails, { id: requireValue(eventId, "event ID") });
     },
 
