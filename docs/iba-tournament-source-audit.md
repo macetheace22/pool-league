@@ -170,3 +170,48 @@ Historical catalogue availability is sufficient to establish that we should use 
 Do not expand the Team Championship importer into MVP, Scotch Doubles, Singles, or Hard Luck ingestion merely because those events appear in the same catalogue. Their support remains a separate scope decision.
 
 **Disposition:** Historical catalogue validation is complete for the discovery/modeling requirement. The next technical gate is targeted network-contract comparison for historical completed and current/pending Team Championship events, followed by the reusable event-scoped importer contract. No SQL or production UI implementation is authorized by this documentation update alone.
+
+
+## 10. IBA request minimization / site-load requirement — 2026-12-01
+
+The importer must deliberately minimize interaction with the live IBA site. The app should treat IBA as a source to query **only when needed**, not as a site to continuously poll or crawl.
+
+### Request-minimization principles
+
+1. **Never crawl the IBA site.** Do not recursively discover pages, follow every event, or download unrelated tournament data.
+2. **Use the user's selection to bound the work.** Active/Completed filters should first identify candidate tournament programs; after the user selects a tournament, retrieve only the events needed to populate that tournament's event picker.
+3. **Import only the selected event.** The Import Results action should request the selected Team Championship event and its required child data, not every event in the tournament program.
+4. **Avoid redundant requests within one import.** Reuse event, team-entry, roster, bracket, and schedule identifiers/data already obtained during the import instead of requesting the same source record repeatedly.
+5. **Do not poll continuously.** A manual refresh is an explicit user action. Current-event refreshes should not run on a timer unless a future requirement explicitly calls for scheduled synchronization.
+6. **Use a staged request plan.** Fetch the minimum metadata needed to determine what additional event-scoped records are actually required, then request those records. Do not fetch optional surfaces unless they are needed for the application's supported results/statistics.
+7. **Prefer bounded, event-scoped calls over broad catalogue downloads.** Historical backfill should still operate on one selected event at a time.
+8. **Make imports idempotent and cache-aware.** The application should retain the last successful source identity/import state so an unchanged selection does not cause unnecessary duplicate work. Where source freshness cannot be determined without a request, make the smallest request needed to establish it.
+9. **Respect failures and throttling.** Treat HTTP errors, rate limiting, timeouts, and temporary source failures as reasons to stop/back off rather than immediately retrying aggressively.
+10. **Separate discovery from import.** The tournament/event picker may use lightweight catalogue requests, while the heavier event import happens only after the user clicks Import Results.
+
+### Intended interaction pattern
+
+The importer should ultimately follow this pattern:
+
+**Admin opens importer**
+→ lightweight tournament discovery  
+→ **Active / Completed** filter  
+→ select tournament  
+→ lightweight event discovery  
+→ select Team Championship event  
+→ **Import Results**  
+→ bounded event-scoped retrieval  
+→ upsert/refresh locally  
+→ record import outcome.
+
+The app should not repeatedly revisit the IBA catalogue or event page after the data has been imported unless the user explicitly asks to refresh.
+
+### Refresh behavior
+
+For an active event, repeated imports are expected to be useful, but they remain **user-triggered**. The importer should not assume that every refresh requires a full reload of every historical child record. Once the source contract establishes which records change during an event, refresh can be limited to mutable surfaces such as scheduled/in-progress/completed matches and current placements while preserving already imported historical facts.
+
+For completed events, the default behavior should favor a single bounded import. A later manual re-import is available for correction/reconciliation or when the administrator deliberately wants to refresh the source.
+
+### Boundary
+
+This is a design requirement, not a claim that the exact optimal request sequence has already been proven against IBA's live network contract. The next source-contract work must measure the actual requests needed for representative historical completed and current/pending Team Championship events and use those observations to finalize the importer request plan.
