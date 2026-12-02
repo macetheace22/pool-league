@@ -3429,6 +3429,14 @@ export async function undoLastPracticeGameResult(practiceGameId) {
   if (error) throw error;
   return data;
 }
+export async function deleteDnoProgression(progressionId) {
+  if (!progressionId) throw new Error("A Double or Nothing progression is required.");
+  const { error } = await supabase.rpc("delete_dno_progression", {
+    p_progression_id: progressionId,
+  });
+  if (error) throw error;
+}
+
 export async function discardPracticeGame(practiceGameId) {
   if (!practiceGameId) throw new Error("A practice game is required.");
   const { error } = await supabase.rpc("discard_practice_game", {
