@@ -97,7 +97,8 @@ begin
 
   select * into v_parent
   from public.practice_games
-  where id = p_practice_game_id and created_by = (select auth.uid())
+  where id = p_practice_game_id
+    and (created_by = (select auth.uid()) or shared_with_profile_id = (select auth.uid()))
   for update;
 
   if not found then raise exception 'Practice session not found or access denied'; end if;
