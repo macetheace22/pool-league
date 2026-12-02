@@ -532,7 +532,14 @@ export default function Practice() {
   }
   if (phase === "play") {
     return wrap(<PlayStep profile={profile} session={session} setSession={setSession}
-      onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }} onDnoEnded={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }} onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
+      onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }}
+      onDnoEnded={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }}
+      onContinueDno={(finalSession) => {
+        setSessionState(finalSession);
+        setPhase("config");
+        setActiveSession({ type: "practice", ownerId: profile?.id, route: "/practice", title: finalSession.opponentName ? `vs ${finalSession.opponentName}` : "Practice session", subtitle: "Continue Double or Nothing", data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(finalSession) } });
+      }}
+      onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
   }
   if (phase === "done") {
     return wrap(<DoneStep profile={profile} session={session}
@@ -1869,7 +1876,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
 }
 
 // ─── Step 5: play (running tally) ───────────────────────────────────────────
-function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, onReturnToPracticeHome, onDiscard }) {
+function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinueDno, onBack, onReturnToPracticeHome, onDiscard }) {
   const [recordStatus, setRecordStatus] = useState("checking");
   const [recordError, setRecordError] = useState("");
   const [recordAttempt, setRecordAttempt] = useState(0);
@@ -2146,12 +2153,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
   };
 
   const endDno = async () => {
-    if (savingResult || !session.dnoProgressionId || winner !== "me") return;
+    if (savingResult || !session.dnoProgressionId) return;
     setSavingResult(true);
     setErr("");
     try {
-      const saved = await db.finishPracticeGame(session.gameId);
-      if (!saved) throw new Error("The completed DNO match could not be saved. Please try again.");
       const ended = await db.endDnoProgression(session.dnoProgressionId);
       if (!ended || ended.status !== "ended") {
         throw new Error("The DNO progression did not confirm that it ended. Please try again.");
@@ -2160,13 +2165,37 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
         ...session,
         myScore,
         opponentScore: oppScore,
-        winner,
+        winner: winner === "me" ? null : winner,
         gameLog,
-        completedAt: session.completedAt ?? new Date().toISOString(),
-        alreadyCompleted: true,
+        completedAt: session.completedAt ?? null,
+        alreadyCompleted: false,
       });
     } catch (error) {
       setErr(error?.message || "The DNO progression could not be ended. Please try again.");
+    } finally {
+      setSavingResult(false);
+    }
+  };
+
+  const continueDno = async () => {
+    if (savingResult || !session.dnoProgressionId || winner !== "me") return;
+    setSavingResult(true);
+    setErr("");
+    try {
+      const saved = await db.finishPracticeGame(session.gameId);
+      if (!saved) throw new Error("The completed DNO match could not be saved. Please try again.");
+      onContinueDno?.({
+        ...session,
+        myScore,
+        opponentScore: oppScore,
+        winner,
+        gameLog,
+        completedAt: new Date().toISOString(),
+        alreadyCompleted: true,
+        gameId: null,
+      });
+    } catch (error) {
+      setErr(error?.message || "The DNO match could not be completed. Please try again.");
     } finally {
       setSavingResult(false);
     }
@@ -2305,11 +2334,20 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
         {winner && (
           <div className="card" style={{textAlign:"center",borderColor:"#1F6B4A",background:"#0F2D1F"}}>
             <Trophy size={22} color="#5FCF9E" style={{margin:"0 auto 8px"}}/>
-            <div className="card__title" style={{color:"#5FCF9E"}}>{winner === "me" ? "You win!" : `${session.opponentName} wins!`}</div>
+            <div className="card__title" style={{color:"#5FCF9E"}}>
+              {session.betMode === "double_or_nothing" && session.dnoProgressionId
+                ? (winner === "me" ? "You won the last match for Double or Nothing" : `${session.opponentName} won the last match for Double or Nothing`)
+                : (winner === "me" ? "You win!" : `${session.opponentName} wins!`)}
+            </div>
             {session.betMode === "double_or_nothing" && session.dnoProgressionId && winner === "me" ? (
-              <button className="btn-primary" style={{marginTop:10}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
-                {savingResult ? "Ending…" : "End Double or Nothing"}
-              </button>
+              <>
+                <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
+                  {savingResult ? "Saving…" : "Continue Double or Nothing"}
+                </button>
+                <button className="btn-secondary" style={{marginTop:8}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
+                  {savingResult ? "Saving…" : "End Double or Nothing"}
+                </button>
+              </>
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
             )}
