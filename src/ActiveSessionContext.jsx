@@ -78,14 +78,18 @@ export function ActiveSessionProvider({ children }) {
 
   const isViewingSession = activeSession?.route?.split("?")[0] === location.pathname;
   const isOnPracticePage = location.pathname === "/practice";
+  const isHomePage = location.pathname === "/";
   const activeDnoIds = new Set(activeDnoProgressions.map(item => String(item.progression?.id)));
   const activeSessionDnoId = activeSession?.type === "practice"
     ? activeSession.data?.session?.dnoProgressionId
     : null;
   const activeSessionIsDno = activeSessionDnoId && activeDnoIds.has(String(activeSessionDnoId));
-  const showPracticeResume = activeSession && activeSession.ownerId === profileId
-    && !isViewingSession && !activeSessionIsDno && !isOnPracticePage;
-  const showDnoResume = activeDnoProgressions.length > 0 && !isOnPracticePage;
+  // The global Resume surface belongs on Home. Practice renders its own DNO
+  // resume card, and other pages should never have a fixed card covering page
+  // controls (especially League Office/admin screens).
+  const showPracticeResume = isHomePage && activeSession && activeSession.ownerId === profileId
+    && !isViewingSession && !activeSessionIsDno;
+  const showDnoResume = isHomePage && activeDnoProgressions.length > 0;
 
   // A shared Practice match can be completed by the other player on a
   // different device. The local Resume card is only a cached snapshot, so
