@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPracticeOpponentShortcuts, practiceOpponentNet } from "../src/practiceOpponentShortcuts";
+import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, practiceOpponentNet } from "../src/practiceOpponentShortcuts";
 
 describe("buildPracticeOpponentShortcuts", () => {
   it("includes league players from completed Practice history and deduplicates by player number", () => {
@@ -62,37 +62,44 @@ describe("practiceOpponentNet", () => {
   });
 
 
-  it("allocates a positive DNO settlement evenly across its matches with cent-safe rounding", () => {
+  it("allocates a positive DNO settlement evenly across matches with cent-safe rounding", () => {
     const history = [
-      { id: "dno-3", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 40, completed_at: "2026-11-03", opponent_player_num: "12345" },
-      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 40, completed_at: "2026-11-01", opponent_player_num: "12345" },
-      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 40, completed_at: "2026-11-02", opponent_player_num: "12345" },
+      { id: "dno-3", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 40, completed_at: "2026-11-03" },
+      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 40, completed_at: "2026-11-01" },
+      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 40, completed_at: "2026-11-02" },
     ];
-    expect(practiceOpponentNet(history, { type: "player", num: "12345" })).toBe(40);
-    const shares = history.map(game => {
-      const oneGame = [game];
-      // The full progression is needed to calculate each row's share; the
-      // aggregate itself must still equal the final settled amount.
-      return practiceOpponentNet(history, { type: "player", num: "12345" });
-    });
-    expect(shares[0]).toBe(40);
+    const shares = allocateDnoProgressionShares(history);
+    expect(shares.get("dno-1")).toBe(13.34);
+    expect(shares.get("dno-2")).toBe(13.33);
+    expect(shares.get("dno-3")).toBe(13.33);
+    expect([...shares.values()].reduce((sum, value) => sum + value, 0)).toBe(40);
+    expect(practiceOpponentNet(history.map(game => ({ ...game, opponent_player_num: "12345" })), { type: "player", num: "12345" })).toBe(40);
   });
 
-  it("counts a losing DNO progression as zero rather than a loss of the final wager", () => {
+  it("allocates zero across every match after a losing DNO progression", () => {
     const history = [
-      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 0, opponent_player_num: "12345", my_winnings: 20 },
-      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 0, opponent_player_num: "12345", my_winnings: 40 },
-      { id: "dno-3", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 0, opponent_player_num: "12345", opponent_winnings: 80 },
+      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 0, completed_at: "2026-11-01" },
+      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 0, completed_at: "2026-11-02" },
+      { id: "dno-3", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 0, completed_at: "2026-11-03" },
     ];
-    expect(practiceOpponentNet(history, { type: "player", num: "12345" })).toBe(0);
+    expect([...allocateDnoProgressionShares(history).values()]).toEqual([0, 0, 0]);
   });
 
-  it("reverses the allocated DNO settlement for the linked opponent", () => {
+  it("reverses allocated DNO shares for the linked opponent", () => {
     const history = [
-      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 30, opponent_player_num: "12345", viewer_perspective: "linked" },
-      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 30, opponent_player_num: "12345", viewer_perspective: "linked" },
+      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 30, completed_at: "2026-11-01", viewer_perspective: "linked" },
+      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 30, completed_at: "2026-11-02", viewer_perspective: "linked" },
     ];
-    expect(practiceOpponentNet(history, { type: "player", num: "12345" })).toBe(-30);
+    expect([...allocateDnoProgressionShares(history).values()]).toEqual([-15, -15]);
+    expect(practiceOpponentNet(history.map(game => ({ ...game, owner_player_num: "12345" })), { type: "player", num: "12345" })).toBe(-30);
+  });
+
+  it("does not allocate an active DNO progression before settlement", () => {
+    const history = [
+      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: null },
+      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: null },
+    ];
+    expect(allocateDnoProgressionShares(history).size).toBe(0);
   });
 
   it("counts a history row only once when both the league number and guest ID match", () => {
