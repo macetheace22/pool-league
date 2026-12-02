@@ -927,7 +927,7 @@ function PracticeTypeStep({ session, setSession, onNext, onCancel }) {
 // Inline search to link a manually-typed practice opponent to a real
 // account. The scoped RPC returns full name and username, not private contact
 // details; the account holder must still confirm the link.
-function PracticeLinkCodeEntry({ onLinked }) {
+function PracticeLinkCodeEntry({ onLinked, contextual = false }) {
   const [code, setCode] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
@@ -958,9 +958,11 @@ function PracticeLinkCodeEntry({ onLinked }) {
 
   return (
     <div className="card" style={{marginBottom:14}}>
-      <div className="card__title">Connect a Practice identity</div>
+      <div className="card__title">{contextual ? "Connect your Practice history" : "Connect a Practice identity"}</div>
       <div className="practice-claim-code-entry__help">
-        If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account. You can also manage linking codes in <Link to="/me">My Profile</Link>.
+        {contextual
+          ? "If your opponent has already created Practice sessions under your name, ask them for a linking code. Enter it here to connect those sessions to your account."
+          : "If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account."} You can also manage linking codes in <Link to="/me">My Profile</Link>.
       </div>
       <div className="practice-claim-code-entry__row">
         <input className="input practice-claim-code-entry__input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} />
@@ -2303,6 +2305,9 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="error-msg">{recordError}</div>
             <button className="btn-secondary" style={{marginTop:10}} onClick={() => { setRecordStatus("checking"); setRecordAttempt(n => n + 1); }}>Retry</button>
           </div>
+        )}
+        {recordStatus === "ready" && session.practiceType === "opponent" && session.opponentType === "manual" && !session.opponentLinkedProfileId && (
+          <PracticeLinkCodeEntry contextual />
         )}
         {recordStatus === "ready" && session.practiceType === "opponent" && session.opponentType === "manual" && session.opponentId && (
           <div className="card" style={{marginBottom:10}}>
