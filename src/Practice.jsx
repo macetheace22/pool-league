@@ -331,6 +331,7 @@ export default function Practice() {
       if (activeSession?.data?.session?.gameId === game.id) clearActiveSession();
       refreshUnfinishedGames();
       refreshHistory();
+      db.listMyActiveDnoProgressions(profile.id).then(setActiveDnoResumes).catch(() => {});
     } catch (error) {
       window.alert(error?.message || "The practice session could not be discarded. Please try again.");
     }
@@ -682,6 +683,11 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
               {(activeDnoResumes ?? []).map(item => {
                 const progression = item.progression;
+                const unfinishedDnoGame = (unfinishedGames ?? []).find(game =>
+                  String(game.dno_progression_id) === String(progression?.id)
+                  && game.winner == null
+                  && !game.completed_at
+                );
                 const earned = Number(progression?.current_earned ?? 0);
                 const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
                 return (
@@ -689,6 +695,10 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     <div style={{fontSize:12,fontWeight:800}}>vs {item.opponentName || progression?.opponent_name || "Opponent"}</div>
                     <div style={{fontSize:10.5,color:"#9FC4B4"}}>Next wager: {"$"}{nextWager.toFixed(2)}</div>
                     <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Resume Practice</button>
+                    {unfinishedDnoGame && (
+                      <button type="button" className="btn-secondary" style={{color:"#F87171",borderColor:"#7F3030"}}
+                        onClick={() => onDiscardUnfinished(unfinishedDnoGame)}>Discard unfinished match</button>
+                    )}
                   </div>
                 );
               })}
