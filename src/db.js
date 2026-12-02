@@ -3254,13 +3254,28 @@ export async function createPracticeGame(row) {
   const { data, error } = await supabase.from("practice_games").insert(row).select().single();
   return error ? null : data;
 }
-export async function getActiveDnoProgression({ profileId, opponentPlayerNum = null, opponentId = null }) {
+export async function getActiveDnoProgression({
+  profileId,
+  profilePlayerNum = null,
+  opponentPlayerNum = null,
+  opponentId = null,
+}) {
   if (!profileId || (!opponentPlayerNum && !opponentId)) return null;
-  let query = supabase.from("practice_dno_progressions").select("*")
+
+  let ownQuery = supabase.from("practice_dno_progressions").select("*")
     .eq("created_by", profileId).eq("status", "active");
-  if (opponentId) query = query.eq("opponent_id", opponentId);
-  else query = query.eq("opponent_player_num", opponentPlayerNum);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (opponentId) ownQuery = ownQuery.eq("opponent_id", opponentId);
+  else ownQuery = ownQuery.eq("opponent_player_num", opponentPlayerNum);
+  const { data: ownData, error: ownError } = await ownQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!ownError && ownData) return ownData;
+
+  // If the opponent won the prior DNO match, the active progression belongs
+  // to that opponent. Read it through the protected RPC rather than bypassing
+  // the progression RLS policy from the browser.
+  if (!profilePlayerNum) return null;
+  const { data, error } = await supabase.rpc("get_active_dno_progression", {
+    p_opponent_player_num: profilePlayerNum,
+  });
   return error ? null : data;
 }
 export async function createDnoProgression(row) {

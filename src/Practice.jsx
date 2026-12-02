@@ -1053,6 +1053,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
     setLoadingDnoProgression(true);
     db.getActiveDnoProgression({
       profileId: profile?.id,
+      profilePlayerNum: profile?.player_num ?? null,
       opponentPlayerNum: session.opponentType === "player" ? session.opponentPlayerNum : null,
       opponentId: session.opponentType === "manual" ? session.opponentId : null,
     }).then(value => {
@@ -1070,6 +1071,10 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
       ? Number(activeDnoProgression.current_earned)
       : Number(betAmount || 0))
     : Number(betAmount || 0);
+  useEffect(() => {
+    if (betMode !== "double_or_nothing" || !activeDnoProgression || String(betAmount ?? "").trim() !== "") return;
+    setBetAmount(String(activeDnoProgression.starting_amount ?? ""));
+  }, [activeDnoProgression, betMode]);
 
   useEffect(() => {
     if (session.practiceType !== "opponent" || scoringMethod !== "race_to_points") {
@@ -1248,9 +1253,14 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
                   <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$5" />
                 </div>
-                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for your next completed match against this opponent; a loss resets it to the starting amount."}</div>
-                {scoringMethod !== "single_game" && betMode === "double_or_nothing" && <div style={{fontSize:11,color:"#9FC4B4",marginTop:6}}>Next match wager: <strong>${effectiveDnoAmount.toFixed(2)}</strong>{effectiveDnoAmount > Number(betAmount || 0) ? " · doubled from your previous win" : " · starting amount"}</div>}
-              </div>
+                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for the next completed match; a loss ends that progression at $0."}</div>
+                {scoringMethod !== "single_game" && betMode === "double_or_nothing" && (
+                  <div style={{fontSize:11,color:"#9FC4B4",marginTop:6}}>
+                    {activeDnoProgression
+                      ? <>Active DNO with <strong>{session.opponentName}</strong> · next match: <strong>$${effectiveDnoAmount.toFixed(2)}</strong> · continue this progression.</>
+                      : <>Starting DNO: <strong>$${effectiveDnoAmount.toFixed(2)}</strong></>}
+                  </div>
+                )}              </div>
             </>
           )}
 
