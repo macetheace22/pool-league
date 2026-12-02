@@ -157,7 +157,7 @@ export function ActiveSessionProvider({ children }) {
                 <div className="next-match-card__eyebrow">Double or Nothing in Progress</div>
                 <div className="next-match-card__opponent">{item.opponentName || progression?.opponent_name || "Opponent"} · Next wager: ${nextWager.toFixed(2)}</div>
                 <div style={{marginTop:8}}>
-                  <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(progression.id)}`)}>Resume Double or Nothing</button>
+                  <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(progression.id)}`)}>Resume Practice</button>
                 </div>
               </div>
             );
