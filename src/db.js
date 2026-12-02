@@ -3217,6 +3217,28 @@ export async function createPracticeGame(row) {
   const { data, error } = await supabase.from("practice_games").insert(row).select().single();
   return error ? null : data;
 }
+export async function getActiveDnoProgression({ profileId, opponentPlayerNum = null, opponentId = null }) {
+  if (!profileId || (!opponentPlayerNum && !opponentId)) return null;
+  let query = supabase.from("practice_dno_progressions").select("*")
+    .eq("created_by", profileId).eq("status", "active");
+  if (opponentId) query = query.eq("opponent_id", opponentId);
+  else query = query.eq("opponent_player_num", opponentPlayerNum);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  return error ? null : data;
+}
+export async function createDnoProgression(row) {
+  const { data, error } = await supabase.from("practice_dno_progressions").insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+export async function endDnoProgression(progressionId) {
+  if (!progressionId) return null;
+  const { data, error } = await supabase.rpc("end_dno_progression", {
+    p_progression_id: progressionId,
+  });
+  if (error) throw error;
+  return data;
+}
 export async function getPracticeGame(id, profileId) {
   if (!id || !profileId) return null;
   const { data, error } = await supabase.from("practice_games").select("*")
