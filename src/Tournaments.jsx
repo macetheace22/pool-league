@@ -73,6 +73,28 @@ function ImportPage() {
     } finally { setImporting(false); }
   };
 
+  const importGeneralEvent = async () => {
+    if (!selectedEvent || selectedEvent.state !== "completed" || selectedEvent.supportedTeamChampionship) return;
+    setImporting(true); setError(""); setMessage("");
+    try {
+      const result = await request({
+        action: "import-general-event",
+        eventId: selectedEvent.eventId,
+        eventName: selectedEvent.eventName,
+        eventType: selectedEvent.eventType,
+        format: selectedEvent.format,
+        playType: selectedEvent.playType,
+        sourceUrl: selectedEvent.sourceUrl,
+        date: selectedEvent.date,
+      });
+      setMessage(`Import complete: ${result.entriesUpserted} ${result.summary?.entryType || "event"} result entries saved. Re-scan and import again any time to refresh this event.`);
+    } catch (cause) {
+      setError(cause?.message || "IBA event import failed.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
   useEffect(() => {
     scan();
   }, []);
@@ -102,7 +124,7 @@ function ImportPage() {
           ? <p className="tour-muted">Pending or active event. Partial import support is the next implementation stage.</p>
           : selectedEvent.supportedTeamChampionship
             ? <button type="button" className="tour-primary" onClick={importSelected} disabled={importing}>{importing ? "Importing results…" : "Import results"}</button>
-            : <p className="tour-muted">Discovered and classified. A format-specific importer is required before these results can be imported.</p>}
+            : <button type="button" className="tour-primary" onClick={importGeneralEvent} disabled={importing}>{importing ? "Importing results…" : "Import event results"}</button>}
       </div>}
     </>}
     {message && <p className="tour-success" role="status">{message}</p>}
