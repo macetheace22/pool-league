@@ -469,7 +469,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
               {opponents.map(o => {
                 const isManual = o.key.startsWith("o:");
-                const isLeaguePlayer = o.key.startsWith("p:") && !!o.playerNum;
                 const linked = isManual ? rawById[o.opponentId]?.linked_profile_id : null;
                 return (
                   <div key={o.key}>
