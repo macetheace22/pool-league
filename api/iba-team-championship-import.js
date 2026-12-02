@@ -8,6 +8,8 @@ import { isIbaEventCatalogueComplete } from "../src/ibaEventCatalogueCompletenes
 import { persistIbaTournamentCatalogueScan } from "../src/ibaTournamentCataloguePersistence";
 import { parseIbaTeamRosterResponse } from "../src/ibaTeamRosterParser";
 import { persistIbaTournamentRosterImport } from "../src/ibaTournamentRosterPersistence";
+import { parseIbaGeneralTournamentResults } from "../src/ibaGeneralTournamentResultsParser";
+import { persistIbaGeneralTournamentResults } from "../src/ibaGeneralTournamentResultsPersistence";
 
 const MAX_BRACKETS = 12;
 const MAX_ENTRIES = 100;
@@ -146,6 +148,15 @@ export default async function handler(req, res) {
       });
     }
 
+    if (body.action === "import-general-event") {
+      const eventId = validSourceId(body.eventId, "event ID");
+      const source = createIbaTournamentSourceClient({ timeoutMs: 15_000 });
+      const eventDetails = await source.getEventDetails(eventId);
+      const normalized = parseIbaGeneralTournamentResults({ html: eventDetails.text, event: { eventId, eventName: body.eventName, eventType: body.eventType, format: body.format, sourceUrl: body.sourceUrl, date: body.date, playType: body.playType } });
+      const importedAt = new Date().toISOString();
+      const result = await persistIbaGeneralTournamentResults({ client: admin, event: normalized.event, entries: normalized.entries, importedAt });
+      return res.status(200).json({ ok: true, ...result, summary: { eventType: normalized.event.eventType, entryType: normalized.entries[0]?.entryType, entries: normalized.entries.length } });
+    }
     if (body.action === "import") {
       const eventId = validSourceId(body.eventId, "event ID");
       const source = createIbaTournamentSourceClient({ timeoutMs: 15_000 });

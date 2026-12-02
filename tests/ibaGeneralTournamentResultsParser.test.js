@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+import { parseIbaGeneralTournamentResults } from "../src/ibaGeneralTournamentResultsParser";
+const html = `<table><tr><th>Place</th><th>Name</th><th>Match Record</th><th>Earnings</th></tr><tr><td>1st</td><td>T.J. Steinhaus</td><td>W W W W W W W W W</td><td>$1,400.00</td></tr><tr><td>5th/6th</td><td>Chris Olson</td><td>W W W W W W L F</td><td>$175.00</td></tr></table>`;
+describe("IBA general tournament results parser", () => {
+ it("parses MVP rows as player entries", () => { const result = parseIbaGeneralTournamentResults({html,event:{eventId:"284!1",eventName:"MVP Championship",eventType:"MVP",format:"Singles"}}); expect(result.entries[0]).toMatchObject({entryType:"Player",displayName:"T.J. Steinhaus",finishPosition:1,wins:9,losses:0}); expect(result.entries[1]).toMatchObject({entryType:"Player",displayName:"Chris Olson",finishPosition:5,wins:6,losses:1,forfeits:1,placement:"5th/6th"}); });
+ it("models Scotch Doubles as one pair entry", () => { const result = parseIbaGeneralTournamentResults({html:html.replace("T.J. Steinhaus","Miguel Ortuno & Vicente Ariza"),event:{eventId:"284!2",eventName:"Scotch Doubles",eventType:"Scotch Doubles",format:"Scotch Doubles"}}); expect(result.entries[0].entryType).toBe("Pair"); expect(result.entries[0].displayName).toBe("Miguel Ortuno & Vicente Ariza"); });
+ it("rejects pages without a Results table", () => { expect(() => parseIbaGeneralTournamentResults({html:"<div>Pending</div>",event:{eventId:"284!3",eventName:"Pending",eventType:"MVP"}})).toThrow(/Results table/); });
+});
