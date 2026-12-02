@@ -1536,3 +1536,22 @@ describe("shared DNO continuation after opponent win", () => {
     expect(sql).toContain("dno_progression_id = v_progression.id");
   });
 });
+
+
+describe("Double or Nothing progression deletion", () => {
+  it("deletes the full progression only through the participant-authorized RPC", () => {
+    const sql = read("supabase/migrations/20261202173000_delete_dno_progression.sql");
+    const db = read("src/db.js");
+    const practice = read("src/Practice.jsx");
+    expect(sql).toContain("public.delete_dno_progression");
+    expect(sql).toContain("progression.created_by = v_user_id");
+    expect(sql).toContain("shared_game.shared_with_profile_id = v_user_id");
+    expect(sql).toContain("delete from public.shot_events");
+    expect(sql).toContain("delete from public.practice_games");
+    expect(sql).toContain("delete from public.practice_dno_progressions");
+    expect(sql).toContain("grant execute on function public.delete_dno_progression(uuid) to authenticated");
+    expect(db).toContain('supabase.rpc("delete_dno_progression"');
+    expect(practice).toContain("Delete entire Double or Nothing history");
+    expect(practice).toContain("Every completed and unfinished match");
+  });
+});
