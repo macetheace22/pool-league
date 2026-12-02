@@ -5,8 +5,10 @@ import {
   Newspaper, Wrench, AlertCircle, Users, Check, TrendingUp, Settings2, Upload,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { useActiveSession } from "./ActiveSessionContext";
 import { PageHeader, TabBar, navItemsForRole, LEAGUE_NAV_ITEMS, shellCss, AccessDenied } from "./Shell";
 import { css, Loader } from "./AdminApp";
+import { isResumablePracticeSession } from "./activeSessionUtils";
 import * as db from "./db";
 import { getActiveTeamIds, getCaptainTeamIds, isCaptainOfTeam } from "./teamMembership";
 import { listCaptainPendingMakeups } from "./captainMakeups";
@@ -115,6 +117,7 @@ export function buildRecentActivity(teamOverviews, practiceGames) {
 // ─── Home ───────────────────────────────────────────────────────────────────
 export function Home() {
   const { profile } = useAuth();
+  const { activeSession } = useActiveSession();
   const navigate = useNavigate();
   // undefined = loading, [] = not linked to any current team. One entry per
   // Teams the user currently plays on or captains. Captain assignments are
@@ -201,6 +204,15 @@ export function Home() {
               <MatchRow key={match.id} item={match} overview={overview} clickable={false} />
             ))}
           </DashCard>
+        )}
+
+        {activeSession?.type === "practice" && profile?.id && activeSession.ownerId === profile.id && isResumablePracticeSession(activeSession) && (
+          <button type="button" className="next-match-card" onClick={() => navigate(`/practice?resume=1&game=${encodeURIComponent(activeSession?.data?.session?.gameId || "")}`)} style={{width:"100%",textAlign:"left",cursor:"pointer"}}>
+            <div className="next-match-card__eyebrow">Practice Session in Progress</div>
+            <div className="next-match-card__opponent">{activeSession.title || "Practice session"}</div>
+            <div className="next-match-card__meta">{activeSession.subtitle ? "Resume · " + activeSession.subtitle : "Resume your saved practice session"}</div>
+            <div style={{marginTop:10}}><span style={{display:"inline-block",borderRadius:9,padding:"9px 14px",background:"#5FCF9E",color:"#082719",fontWeight:800,fontSize:12}}>Resume</span></div>
+          </button>
         )}
 
         {nextMatches.map(nm => (
