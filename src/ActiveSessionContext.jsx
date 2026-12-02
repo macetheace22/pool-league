@@ -55,23 +55,17 @@ export function ActiveSessionProvider({ children }) {
     <ActiveSessionContext.Provider value={value}>
       {children}
       {activeSession && profileId && activeSession.ownerId === profileId && !isViewingSession && (
-        <div style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto",background:"#173A2B",border:"1px solid #3D8A67",borderRadius:14,boxShadow:"0 8px 28px rgba(0,0,0,.38)",padding:"14px 14px 13px",color:"#fff"}}>
-          <div style={{fontSize:10,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#9FC4B4",marginBottom:4}}>
-            Practice Session in Progress
-          </div>
-          <div style={{fontSize:14,fontWeight:800,lineHeight:1.3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
-            {activeSession.title || "Practice session"}
-          </div>
-          <div style={{fontSize:11,color:"#C5E3D3",marginTop:3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+        <div style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto",background:"#0F2D1F",border:"1.5px solid #1F6B4A",borderRadius:14,boxShadow:"0 8px 28px rgba(0,0,0,.38)",padding:"16px",color:"#FFF"}}>
+          <div className="next-match-card__eyebrow">Practice Session in Progress</div>
+          <div className="next-match-card__opponent">{activeSession.title || "Practice session"}</div>
+          <div style={{fontSize:11,color:"#9FC4B4",marginTop:4}}>
             {activeSession.subtitle ? "Resume · " + activeSession.subtitle : "Resume your saved practice session"}
           </div>
-          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10}}>
-            <button type="button" onClick={() => navigate(activeSession.type === "practice" ? "/practice?resume=1" : activeSession.route)} style={{border:0,borderRadius:9,padding:"9px 14px",background:"#5FCF9E",color:"#082719",fontWeight:800,fontSize:12,cursor:"pointer"}}>Resume</button>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:12}}>
+            <button type="button" onClick={() => navigate(activeSession.type === "practice" ? `/practice?resume=1&game=${encodeURIComponent(activeSession?.data?.session?.gameId || "")}` : activeSession.route)} style={{border:0,borderRadius:9,padding:"9px 14px",background:"#5FCF9E",color:"#082719",fontWeight:800,fontSize:12,cursor:"pointer"}}>Resume</button>
             {activeSession.type === "practice" && <button type="button" aria-label="End practice session" title="End practice session" onClick={async () => { if (!window.confirm("End this practice session? Any recorded games and scores will be saved.")) return; const gameId = activeSession?.data?.session?.gameId; const ok = gameId ? await db.finishPracticeGame(gameId) : true; if (ok) clearActiveSession(); else window.alert("The practice session could not be finished. Your recorded results are still saved; tap Resume to try again."); }} style={{border:0,background:"transparent",color:"#D5E9DF",padding:5,cursor:"pointer"}}><X size={17}/></button>}
           </div>
         </div>
-      )}
-    </ActiveSessionContext.Provider>
   );
 }
 
