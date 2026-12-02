@@ -76,12 +76,13 @@ export default function Practice() {
   const { profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const navigate = useNavigate();
   const requestedGameId = new URLSearchParams(location.search).get("game");
   const { activeSession, setActiveSession, clearActiveSession } = useActiveSession();
-  const resumeRequested = new URLSearchParams(location.search).get("resume") === "1";
+  const searchParams = new URLSearchParams(location.search);
+  const resumeRequested = searchParams.get("resume") === "1";
+  const resumeGameId = searchParams.get("game");
   const restoredPractice = resumeRequested && isResumablePracticeSession(activeSession) ? activeSession.data : null;
-  const needsResumeHydration = !!restoredPractice && (restoredPractice.phase === "play" || restoredPractice.phase === "skillsplay");
+  const needsResumeHydration = resumeRequested && !!(resumeGameId || restoredPractice?.session?.gameId);
   useEffect(() => {
     if (activeSession?.type === "practice" && activeSession.data?.phase === "done") clearActiveSession();
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
