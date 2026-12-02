@@ -4392,8 +4392,11 @@ function AccountSettings({ profile, onProfileRefresh }) {
     if (result.type === "practice") {
       setLinkCodeMessage("Practice identity request sent. The owner must approve before the history is linked.");
       await refreshPracticeLinkRequests();
-    } else {
+    } else if (result.player_num) {
       setLinkCodeMessage("Your IBA player identity is now connected. Matching historical Practice sessions will be available in your account.");
+      if (onProfileRefresh) await onProfileRefresh();
+    } else {
+      setLinkCodeMessage(`Account access updated — you're now ${ROLES[result.role]?.label ?? result.role}.`);
       if (onProfileRefresh) await onProfileRefresh();
     }
   };
