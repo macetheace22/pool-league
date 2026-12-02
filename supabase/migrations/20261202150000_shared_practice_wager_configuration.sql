@@ -64,12 +64,19 @@ begin
     select player_num into v_shared_player_num
     from public.profiles where id = v_game.shared_with_profile_id;
 
-    if v_progression.created_by not in (v_game.created_by, v_game.shared_with_profile_id)
-       or v_progression.opponent_player_num not in (v_creator_player_num, v_shared_player_num)
-       or v_progression.created_by = case
-          when v_progression.opponent_player_num = v_creator_player_num then v_game.created_by
-          else v_game.shared_with_profile_id
-       end then
+    if not (
+      (v_progression.created_by = v_game.created_by
+       and (
+         (v_game.opponent_player_num is not null
+          and v_progression.opponent_player_num = v_game.opponent_player_num)
+         or (v_game.opponent_id is not null
+             and v_progression.opponent_id = v_game.opponent_id)
+       ))
+      or
+      (v_game.shared_with_profile_id is not null
+       and v_progression.created_by = v_game.shared_with_profile_id
+       and v_progression.opponent_player_num = v_creator_player_num)
+    ) then
       raise exception 'The DNO progression does not belong to these match participants'
         using errcode = '42501';
     end if;
