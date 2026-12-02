@@ -464,7 +464,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           <div className="card">
             <div className="card__title">Your Opponents</div>
             <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginTop:4}}>
-              To help another player connect previous Practice sessions, generate a linking code in <Link to="/me">My Profile</Link>.
+              Want to see previous Practice sessions recorded before your account was linked? Redeem a linking code in <Link to="/me">My Profile</Link>.
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
               {opponents.map(o => {
