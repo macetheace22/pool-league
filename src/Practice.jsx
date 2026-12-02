@@ -594,7 +594,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
                         {g.practice_type !== "skills_drills" && <span style={{color:g.winner === "me" ? "#5FCF9E" : g.winner === "opponent" ? "#F87171" : "#A3A3A3",fontWeight:700,marginLeft:6}}>
                           {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
-                          {g.winner != null && <> {g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>}
+                          {g.winner != null && g.bet_mode !== "double_or_nothing" && <> {g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>}
                         </span>}
                       </span>
                       <span className="match-row__meta" style={{display:"block"}}>
