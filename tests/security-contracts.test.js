@@ -485,7 +485,10 @@ describe("practice session rating retention and discard", () => {
     const sql = read("supabase-schema-section-87-discard-practice-game.sql");
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
-    expect(sql).toContain("if v_created_by is distinct from auth.uid()");
+    expect(sql).toContain("created_by = (select auth.uid())");
+    expect(sql).toContain("or shared_with_profile_id = (select auth.uid())");
+    expect(sql).toContain("A completed practice match cannot be discarded");
+    expect(sql).toContain("not exists (");
     expect(sql).toContain("delete from public.shot_events");
     expect(sql).toContain("context_type = 'practice_game'");
     expect(sql).toContain("delete from public.practice_game_results");
@@ -498,10 +501,13 @@ describe("practice session rating retention and discard", () => {
   });
 
 
-  it("shows a delete action only for creator-owned incomplete practice history rows", () => {
+  it("shows a delete action for either participant on incomplete practice history rows", () => {
     const practice = read("src/Practice.jsx");
+    const migration = read("supabase/migrations/20261202170000_shared_unfinished_practice_discard.sql");
+    expect(migration).toContain("shared_with_profile_id = (select auth.uid())");
     expect(practice).toContain("onDeleteIncomplete");
-    expect(practice).toContain('g.viewer_perspective === "creator" && g.winner == null');
+    expect(practice).toContain('(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && g.winner == null');
+    expect(practice).toContain("Discard unfinished match");
     expect(practice).toContain('aria-label="Delete incomplete practice match"');
     expect(practice).toContain("await db.discardPracticeGame(game.id)");
     expect(practice).toContain("refreshHistory()");
