@@ -557,6 +557,10 @@ export default function Practice() {
 // ─── Landing ────────────────────────────────────────────────────────────────
 function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, onStart, onResume, onDiscardUnfinished, onDeleteIncomplete, onLinked, onWagersUpdated }) {
   const dnoShares = allocateDnoProgressionShares(history ?? []);
+  // DNO unfinished matches are resumed from the single progression entry,
+  // which opens the saved match automatically when one exists. Do not show
+  // the same match again in the generic unfinished-practice card.
+  const visibleUnfinishedGames = (unfinishedGames ?? []).filter(game => !game.dno_progression_id);
   const sessionsRef = useRef(null);
   const [filterOpponent, setFilterOpponent] = useState(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
@@ -637,14 +641,14 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         <div className="practice-identity-profile-link">
           Practice identity connections and claim codes are managed in <Link to="/me">My Profile</Link>.
         </div>
-        {(unfinishedGames ?? []).length > 0 && (
+        {visibleUnfinishedGames.length > 0 && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session in Progress</div>
             <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>
               Your unfinished practice session is saved. Resume it here. The session creator can discard it.
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
-              {(unfinishedGames ?? []).map(game => (
+              {visibleUnfinishedGames.map(game => (
                 <div key={game.id} className="readonly-bar" style={{display:"flex",flexDirection:"column",gap:7,background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:10,padding:12}}>
                   <div style={{fontSize:12,fontWeight:800}}>
                     {game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name || "Opponent"}`}

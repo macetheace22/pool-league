@@ -77,6 +77,15 @@ export function ActiveSessionProvider({ children }) {
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
 
   const isViewingSession = activeSession?.route?.split("?")[0] === location.pathname;
+  const isOnPracticePage = location.pathname === "/practice";
+  const activeDnoIds = new Set(activeDnoProgressions.map(item => String(item.progression?.id)));
+  const activeSessionDnoId = activeSession?.type === "practice"
+    ? activeSession.data?.session?.dnoProgressionId
+    : null;
+  const activeSessionIsDno = activeSessionDnoId && activeDnoIds.has(String(activeSessionDnoId));
+  const showPracticeResume = activeSession && activeSession.ownerId === profileId
+    && !isViewingSession && !activeSessionIsDno && !isOnPracticePage;
+  const showDnoResume = activeDnoProgressions.length > 0 && !isOnPracticePage;
 
   // A shared Practice match can be completed by the other player on a
   // different device. The local Resume card is only a cached snapshot, so
@@ -123,9 +132,9 @@ export function ActiveSessionProvider({ children }) {
   return (
     <ActiveSessionContext.Provider value={value}>
       {children}
-      {profileId && ((activeSession && activeSession.ownerId === profileId && !isViewingSession) || activeDnoProgressions.length > 0) && (
+      {profileId && (showPracticeResume || showDnoResume) && (
         <div className="next-match-card" style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto"}}>
-          {activeSession && activeSession.ownerId === profileId && !isViewingSession && (
+          {showPracticeResume && (
             <>
               <div className="next-match-card__eyebrow">Practice Session in Progress</div>
               <div className="next-match-card__opponent">{activeSession.subtitle ? "Resume - " + activeSession.subtitle.split(" · ").join(" - ") : "Resume your saved practice session"}</div>
@@ -135,12 +144,12 @@ export function ActiveSessionProvider({ children }) {
               </div>
             </>
           )}
-          {activeDnoProgressions.map((item, index) => {
+          {(showDnoResume ? activeDnoProgressions : []).map((item, index) => {
             const progression = item.progression;
             const earned = Number(progression?.current_earned ?? 0);
             const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
             return (
-              <div key={progression.id} style={{marginTop:activeSession && activeSession.ownerId === profileId && !isViewingSession || index > 0 ? 12 : 0,paddingTop:activeSession && activeSession.ownerId === profileId && !isViewingSession || index > 0 ? 10 : 0,borderTop:activeSession && activeSession.ownerId === profileId && !isViewingSession || index > 0 ? "1px solid rgba(255,255,255,.16)" : 0}}>
+              <div key={progression.id} style={{marginTop:showPracticeResume || index > 0 ? 12 : 0,paddingTop:showPracticeResume || index > 0 ? 10 : 0,borderTop:showPracticeResume || index > 0 ? "1px solid rgba(255,255,255,.16)" : 0}}>
                 <div className="next-match-card__eyebrow">Double or Nothing in Progress</div>
                 <div className="next-match-card__opponent">{item.opponentName || progression?.opponent_name || "Opponent"} · Next wager: ${nextWager.toFixed(2)}</div>
                 <div style={{marginTop:8}}>
