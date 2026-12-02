@@ -1478,6 +1478,11 @@ describe("Practice player-number account linking", () => {
 
 
 describe("unified Profile linking codes and conditional DNO guidance", () => {
+  it("shows the IBA linking prompt only when League stats are selected and no player number is linked", () => {
+    const admin = read("src/AdminApp.jsx");
+    expect(admin).toContain('{includeLeague && !profile?.player_num && (');
+  });
+
   it("routes both code types through one Profile redemption field while preserving their existing RPCs", () => {
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
