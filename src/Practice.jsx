@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useLocation, Link } from "react-router-dom";
+import { useLocation, Link, useNavigate } from "react-router-dom";
 import { Search, Check, ChevronRight, Trophy, Plus, Pencil, X, Trash2 } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { PageHeader, TabBar, shellCss } from "./Shell";
@@ -75,6 +75,7 @@ function practiceGameRow(profile, session) {
 export default function Practice() {
   const { profile } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const requestedGameId = new URLSearchParams(location.search).get("game");
   const { activeSession, setActiveSession, clearActiveSession } = useActiveSession();
   const resumeRequested = new URLSearchParams(location.search).get("resume") === "1";
@@ -257,7 +258,10 @@ export default function Practice() {
       subtitle: [gameTypeLabel(sessionToResume.gameType), `${sessionToResume.myScore}–${sessionToResume.opponentScore}`].filter(Boolean).join(" · "),
       data: { phase: nextPhase, startedByUser: true, session: practiceSessionSnapshot(sessionToResume) },
     });
-    setPhase(nextPhase);
+    // Use the same DB rehydration path as the Home/global Resume button.
+    // This prevents the Practice landing-page Resume action from entering
+    // PlayStep with only the lightweight unfinished-list snapshot.
+    navigate("/practice?resume=1");
   };
 
   const discardUnfinishedGame = async (game) => {
