@@ -319,7 +319,7 @@ export default function Practice() {
     // Use the same DB rehydration path as the Home/global Resume button.
     // This prevents the Practice landing-page Resume action from entering
     // PlayStep with only the lightweight unfinished-list snapshot.
-    navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`);
+    navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`, { replace: true });
   };
 
   const discardUnfinishedGame = async (game) => {
