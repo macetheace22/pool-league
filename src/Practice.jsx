@@ -561,7 +561,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </button>
                 )}
               </div>
-              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
+              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
             </div>
           ))}
           {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
@@ -610,7 +610,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     onClick={(event) => { event.preventDefault(); event.stopPropagation(); onDeleteIncomplete(g); }}
                     style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}><Trash2 size={15}/></button>}
                 </div>
-                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
+                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
               </div>
             ))}
           </div>
