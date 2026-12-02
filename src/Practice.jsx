@@ -78,9 +78,11 @@ export default function Practice() {
   const navigate = useNavigate();
   const requestedGameId = new URLSearchParams(location.search).get("game");
   const { activeSession, setActiveSession, clearActiveSession } = useActiveSession();
-  const resumeRequested = new URLSearchParams(location.search).get("resume") === "1";
+  const searchParams = new URLSearchParams(location.search);
+  const resumeRequested = searchParams.get("resume") === "1";
+  const resumeGameId = searchParams.get("game");
   const restoredPractice = resumeRequested && isResumablePracticeSession(activeSession) ? activeSession.data : null;
-  const needsResumeHydration = !!restoredPractice && (restoredPractice.phase === "play" || restoredPractice.phase === "skillsplay");
+  const needsResumeHydration = resumeRequested && !!(resumeGameId || restoredPractice?.session?.gameId);
   useEffect(() => {
     if (activeSession?.type === "practice" && activeSession.data?.phase === "done") clearActiveSession();
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
@@ -94,6 +96,58 @@ export default function Practice() {
   const setSession = (next) => setSessionState((current) =>
     typeof next === "function" ? next(current) : next
   );
+
+  useEffect(() => {
+    if (phase !== "resume" || !profile?.id || !resumeRequested) return undefined;
+    let cancelled = false;
+    const hydrateResume = async () => {
+      const gameId = resumeGameId || restoredPractice?.session?.gameId;
+      try {
+        if (!gameId) throw new Error("The saved Practice session is missing its game ID.");
+        const existing = await db.getPracticeGame(gameId, profile.id);
+        if (!existing) throw new Error("The saved Practice game could not be found.");
+        if (existing.completed_at) throw new Error("That Practice session is already complete.");
+        const viewerIsSharedParticipant = existing.created_by !== profile.id;
+        const results = existing.practice_type === "opponent" ? await db.listPracticeGameResults(gameId, viewerIsSharedParticipant) : [];
+        const stored = restoredPractice?.session ?? {};
+        const hydratedSession = {
+          ...stored,
+          practiceType: existing.practice_type ?? stored.practiceType ?? "opponent",
+          scoringMethod: existing.scoring_method ?? stored.scoringMethod ?? null,
+          opponentType: viewerIsSharedParticipant ? "player" : (existing.opponent_player_num ? "player" : (existing.opponent_id ? "manual" : stored.opponentType)),
+          opponentPlayerNum: existing.opponent_player_num ?? stored.opponentPlayerNum ?? null,
+          opponentId: existing.opponent_id ?? stored.opponentId ?? null,
+          opponentName: existing.opponent_name ?? stored.opponentName ?? "",
+          opponentRating: existing.opponent_rating ?? stored.opponentRating ?? null,
+          gameType: existing.game_type ?? stored.gameType ?? null,
+          format: existing.format ?? stored.format ?? null,
+          tableSizeFeet: existing.table_size_feet ?? stored.tableSizeFeet ?? null,
+          x: existing.target_games ?? stored.x ?? 5,
+          myRating: existing.my_rating ?? stored.myRating ?? null,
+          betMode: existing.bet_mode ?? stored.betMode ?? "single",
+          betAmount: existing.bet_amount ?? stored.betAmount ?? "",
+          gameId: existing.id,
+          myScore: viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0),
+          opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
+          viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+          practiceCreatorProfileId: existing.created_by,
+          gameLog: results.map(result => ({ id: result.id, gameNumber: result.game_number, myPoints: result.my_points, oppPoints: result.opponent_points, winner: result.winner, betMode: result.bet_mode ?? null, betAmount: result.bet_amount ?? null, myWinnings: result.my_winnings ?? 0, opponentWinnings: result.opponent_winnings ?? 0, myDnoValueAfter: result.my_dno_value_after ?? 0, opponentDnoValueAfter: result.opponent_dno_value_after ?? 0 })),
+          winner: null, myPts: "", oppPts: "",
+        };
+        if (cancelled) return;
+        setResumeError("");
+        setSessionState(hydratedSession);
+        setPhase(existing.practice_type === "skills_drills" ? "skillsplay" : "play");
+      } catch (error) {
+        if (cancelled) return;
+        setResumeError(error?.message || "The saved Practice session could not be recovered.");
+        setPhase("landing");
+      }
+    };
+    void hydrateResume();
+    return () => { cancelled = true; };
+  }, [phase, profile?.id, resumeRequested, resumeGameId, restoredPractice?.session?.gameId]);
+
 
   useEffect(() => {
     if (phase !== "resume" || !profile?.id || !restoredPractice) return undefined;
@@ -261,7 +315,7 @@ export default function Practice() {
     // Use the same DB rehydration path as the Home/global Resume button.
     // This prevents the Practice landing-page Resume action from entering
     // PlayStep with only the lightweight unfinished-list snapshot.
-    navigate("/practice?resume=1");
+    navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`);
   };
 
   const discardUnfinishedGame = async (game) => {
@@ -310,10 +364,7 @@ export default function Practice() {
       return;
     }
 
-    if (params.get("resume") === "1") {
-      setPhase(isResumablePracticeSession(activeSession) ? "resume" : "landing");
-      return;
-    }
+    if (params.get("resume") === "1") return;
 
     if (params.get("start") === "1" && phase === "landing") startSession();
     // The query string represents navigation intent. Do not rerun this effect
