@@ -2021,7 +2021,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
             {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
             <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game"
               ? "Single Game supports Single Wager only."
-              : selectedBetMode === "double_or_nothing"
+              : betMode === "double_or_nothing"
                 ? "DNO carries forward only after a completed win. A loss ends the progression at $0. End DNO after a completed win to lock in the amount already earned."
                 : null}</div>
           </div>
