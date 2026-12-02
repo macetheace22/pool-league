@@ -629,7 +629,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
   };
   const saveWagerEdit = async () => {
     const amount = Number(wagerDraft.betAmount);
-    if (!Number.isFinite(amount) || amount <= 0) { setWagerError("Enter a match wager greater than $0."); return; }
+    if (String(wagerDraft.betAmount).trim() === "" || !Number.isFinite(amount) || amount < 0) { setWagerError("Enter a match wager of $0 or more."); return; }
     setSavingWagers(true); setWagerError("");
     try {
       await db.updateCompletedPracticeWagers(game.id, { betMode: wagerDraft.betMode, betAmount: amount });
@@ -702,7 +702,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
                   </select>
                 </label>
                 <label>Starting wager ($)
-                  <input type="number" min="0.01" step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="5.00"/>
+                  <input type="number" min="0" step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="0.00"/>
                 </label>
               </div>
               {wagerError && <div className="error-msg">{wagerError}</div>}

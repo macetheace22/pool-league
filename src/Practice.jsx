@@ -1472,7 +1472,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
         next.opponentRating = opp;
       }
       const wager = Number(betAmount);
-      if (!Number.isFinite(wager) || wager <= 0) { setErr("Enter a wager amount greater than $0."); return; }
+      if (String(betAmount).trim() === "" || !Number.isFinite(wager) || wager < 0) { setErr("Enter a wager amount of $0 or more."); return; }
       if (selectedBetMode === "double_or_nothing" && loadingDnoProgression) {
         setErr("Your DNO progression is still loading. Please try again in a moment.");
         return;
@@ -1607,7 +1607,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
                 </div>
                 <div className="field" style={{marginTop:10}}>
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
-                  <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$5" />
+                  <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="$0" />
                 </div>
                 <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for the next completed match; a loss ends that progression at $0."}</div>
                 {scoringMethod !== "single_game" && betMode === "double_or_nothing" && (
