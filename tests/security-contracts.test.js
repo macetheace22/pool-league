@@ -481,8 +481,8 @@ describe("practice session rating retention and discard", () => {
     expect(practice).toContain("setSession(current => current?.myRating != null && current.myRating !== \"\"");
   });
 
-  it("discards only the authenticated owner's practice game and its dependent shot and result rows", () => {
-    const sql = read("supabase-schema-section-87-discard-practice-game.sql");
+  it("discards only unfinished practice games for an authorized participant and their dependent rows", () => {
+    const sql = read("supabase/migrations/20261202170000_shared_unfinished_practice_discard.sql");
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     expect(sql).toContain("created_by = (select auth.uid())");
