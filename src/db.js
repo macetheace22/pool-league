@@ -3216,7 +3216,11 @@ export async function redeemAccountLinkCode(code) {
   const leagueResult = await claimInviteCode(normalized);
   if (!leagueResult.error) return { type: "league", ...leagueResult };
 
-  const leagueIdentityError = /PLAYER_ALREADY_CLAIMED|PLAYER_NUMBER_ALREADY_LINKED|PLAYER_NAME_MISMATCH|PROFILE_FULL_NAME_REQUIRED/.test(leagueResult.error);
+  const leagueIdentityError =
+    leagueResult.error.includes("already linked to another account") ||
+    leagueResult.error.includes("already linked to a different player number") ||
+    leagueResult.error.includes("do not match the IBA player record") ||
+    leagueResult.error.includes("Add your first and last name in Profile");
   if (leagueIdentityError) return { error: leagueResult.error };
 
   const practiceResult = await redeemPracticeOpponentClaimCode(normalized);
