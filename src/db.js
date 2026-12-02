@@ -3348,6 +3348,18 @@ export async function getPracticeGame(id, profileId) {
     .eq("id", id).maybeSingle();
   return error ? null : data;
 }
+export async function updatePracticeGameWagerConfig({ practiceGameId, betMode, betAmount, dnoProgressionId = null }) {
+  if (!practiceGameId || !betMode || !Number.isFinite(Number(betAmount))) return null;
+  const { data, error } = await supabase.rpc("update_practice_game_wager_config", {
+    p_practice_game_id: practiceGameId,
+    p_bet_mode: betMode,
+    p_bet_amount: Number(betAmount),
+    p_dno_progression_id: dnoProgressionId,
+  });
+  if (error) throw error;
+  return data;
+}
+
 export async function updatePracticeGame(id, profileId, row) {
   if (!id || !profileId) return null;
   const { data, error } = await supabase.from("practice_games").update(row)
