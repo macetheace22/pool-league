@@ -78,14 +78,83 @@ export default function Practice() {
   const requestedGameId = new URLSearchParams(location.search).get("game");
   const { activeSession, setActiveSession, clearActiveSession } = useActiveSession();
   const restoredPractice = isResumablePracticeSession(activeSession) ? activeSession.data : null;
+  const needsResumeHydration = !!restoredPractice && (restoredPractice.phase === "play" || restoredPractice.phase === "skillsplay");
   useEffect(() => {
     if (activeSession?.type === "practice" && activeSession.data?.phase === "done") clearActiveSession();
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
-  const [phase, setPhase] = useState(restoredPractice?.phase ?? "landing"); // landing | type | opponent | gametype | scoring | config | play | skillsplay | done
-  const [session, setSessionState] = useState(restoredPractice?.session ?? null);
+  // Never render the live play screen directly from localStorage. The persisted
+  // snapshot intentionally omits mutable game state, so Resume first rehydrates
+  // the parent practice_game row and its saved game results. This also keeps a
+  // stale/incomplete browser snapshot from crashing the Practice screen.
+  const [phase, setPhase] = useState(needsResumeHydration ? "resume" : (restoredPractice?.phase ?? "landing")); // landing | type | opponent | gametype | scoring | config | play | skillsplay | done | resume
+  const [session, setSessionState] = useState(needsResumeHydration ? null : (restoredPractice?.session ?? null));
+  const [resumeError, setResumeError] = useState("");
   const setSession = (next) => setSessionState((current) =>
     typeof next === "function" ? next(current) : next
   );
+
+  useEffect(() => {
+    if (phase !== "resume" || !profile?.id || !restoredPractice) return undefined;
+    let cancelled = false;
+    const hydrateResume = async () => {
+      const stored = restoredPractice.session;
+      if (!stored?.gameId) {
+        clearActiveSession();
+        if (!cancelled) {
+          setResumeError("The saved Practice session is missing its game ID.");
+          setPhase("landing");
+        }
+        return;
+      }
+      try {
+        const existing = await db.getPracticeGame(stored.gameId, profile.id);
+        if (!existing) throw new Error("The saved Practice game could not be found.");
+        const viewerIsSharedParticipant = existing.created_by !== profile.id;
+        const results = existing.practice_type === "opponent"
+          ? await db.listPracticeGameResults(stored.gameId, viewerIsSharedParticipant)
+          : [];
+        const hydratedSession = {
+          ...stored,
+          gameId: existing.id,
+          myScore: viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0),
+          opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
+          viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+          practiceCreatorProfileId: existing.created_by,
+          gameLog: results.map(result => ({
+            id: result.id,
+            gameNumber: result.game_number,
+            myPoints: result.my_points,
+            oppPoints: result.opponent_points,
+            winner: result.winner,
+            betMode: result.bet_mode ?? null,
+            betAmount: result.bet_amount ?? null,
+            myWinnings: result.my_winnings ?? 0,
+            opponentWinnings: result.opponent_winnings ?? 0,
+            myDnoValueAfter: result.my_dno_value_after ?? 0,
+            opponentDnoValueAfter: result.opponent_dno_value_after ?? 0,
+          })),
+          winner: null,
+          myPts: "",
+          oppPts: "",
+        };
+        if (cancelled) return;
+        setResumeError("");
+        setSessionState(hydratedSession);
+        setPhase(restoredPractice.phase);
+        setActiveSession(current => current?.type === "practice"
+          ? { ...current, data: { ...current.data, session: practiceSessionSnapshot(hydratedSession) } }
+          : current);
+      } catch (error) {
+        if (cancelled) return;
+        setResumeError(error?.message || "The saved Practice session could not be recovered.");
+        setPhase("landing");
+        clearActiveSession();
+        refreshUnfinishedGames();
+      }
+    };
+    hydrateResume();
+    return () => { cancelled = true; };
+  }, [phase, profile?.id, restoredPractice?.session?.gameId, restoredPractice?.phase, clearActiveSession, setActiveSession]);
   const changePhase = (nextPhase) => setPhase(nextPhase);
 
   useEffect(() => {
@@ -294,8 +363,12 @@ export default function Practice() {
     </div>
   );
 
+  if (phase === "resume") {
+    return wrap(<><PageHeader title="Practice" hideBack /><div className="tab-content"><div className="card"><Loader /><div className="card__title">Recovering your practice session…</div><div style={{fontSize:11,color:"#8A8A8A",marginTop:6}}>Loading the saved score and game state before reopening the match.</div></div></div></>);
+  }
+
   if (phase === "landing" && profile && (history === undefined || unfinishedGames === undefined || opponents === undefined)) {
-    return wrap(<><PageHeader title="Practice" /><div className="tab-content"><Loader /></div></>);
+    return wrap(<><PageHeader title="Practice" /><div className="tab-content">{resumeError && <div className="error-msg" style={{marginBottom:10}}>{resumeError}</div>}<Loader /></div></>);
   }
 
   if (phase === "type") {
@@ -697,8 +770,7 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
   const [saving, setSaving] = useState(false);
   const [editingOpponentId, setEditingOpponentId] = useState(null);
   const [editFirstName, setEditFirstName] = useState("");
-  const [editLastName, setEditLastName] = useState("");
-  const [editMessage, setEditMessage] = useState("");
+  const [editLastName, setEditLastName] = useState("");  const [editMessage, setEditMessage] = useState("");
   const [removeMessage, setRemoveMessage] = useState("");
   const [createMessage, setCreateMessage] = useState("");
 
@@ -1398,7 +1470,6 @@ function ConfigStep({ profile, session, setSession, onNext, onBack, onCancel }) 
   const [err, setErr] = useState("");
   const [betMode, setBetMode] = useState(session.betMode ?? "single");
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
-
   useEffect(() => {
     if (session.format !== "match") { setLoadingMyRating(false); return; }
     // A rating entered in an earlier setup pass is authoritative for this
