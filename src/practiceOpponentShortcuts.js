@@ -55,7 +55,9 @@ export function allocateDnoProgressionShares(history = []) {
 
   const shares = new Map();
   for (const [id, games] of groups) {
-    const finalResult = Number(games[0]?.dno_progression_result);
+    const rawFinalResult = games.find(game => game.dno_progression_result != null)?.dno_progression_result;
+    if (rawFinalResult == null) continue; // Active progression: not settled yet.
+    const finalResult = Number(rawFinalResult);
     if (!Number.isFinite(finalResult)) continue;
     const ordered = [...games].sort((a, b) => {
       const aTime = new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime();
