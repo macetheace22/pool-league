@@ -1844,6 +1844,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
       const saved = await db.finishPracticeGame(session.gameId);
       if (!saved) throw new Error("The match could not be ended. Your scores and shot history are still saved; please try again.");
       setShowEndMatchOptions(false);
+      if (session.betMode === "double_or_nothing" && session.dnoProgressionId) {
+        onDnoEnded?.();
+        return;
+      }
       onDone({ ...session, myScore, opponentScore: oppScore, winner: null, gameLog, completedAt: new Date().toISOString() });
     } catch (error) {
       setErr(error?.message || "The match could not be ended. Please try again.");
