@@ -5,7 +5,6 @@ import {
   Newspaper, Wrench, AlertCircle, Users, Check, TrendingUp, Settings2, Upload,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
-import { useActiveSession } from "./ActiveSessionContext";
 import { PageHeader, TabBar, navItemsForRole, LEAGUE_NAV_ITEMS, shellCss, AccessDenied } from "./Shell";
 import { css, Loader } from "./AdminApp";
 import * as db from "./db";
@@ -13,7 +12,6 @@ import { getActiveTeamIds, getCaptainTeamIds, isCaptainOfTeam } from "./teamMemb
 import { listCaptainPendingMakeups } from "./captainMakeups";
 import TeamContextSelector from "./TeamContextSelector";
 import Scoresheet from "./Scoresheet";
-import { isResumablePracticeSession } from "./activeSessionUtils";
 
 // Free-text schedule dates are typically M/D/YYYY (same format used
 // throughout the rest of the app) -- an unparseable value is treated as
@@ -117,7 +115,6 @@ export function buildRecentActivity(teamOverviews, practiceGames) {
 // ─── Home ───────────────────────────────────────────────────────────────────
 export function Home() {
   const { profile } = useAuth();
-  const { activeSession } = useActiveSession();
   const navigate = useNavigate();
   // undefined = loading, [] = not linked to any current team. One entry per
   // Teams the user currently plays on or captains. Captain assignments are
@@ -204,14 +201,6 @@ export function Home() {
               <MatchRow key={match.id} item={match} overview={overview} clickable={false} />
             ))}
           </DashCard>
-        )}
-
-        {activeSession?.type === "practice" && profile?.id && activeSession.ownerId === profile.id && isResumablePracticeSession(activeSession) && (
-          <button type="button" className="next-match-card" onClick={() => navigate("/practice?resume=1")} style={{width:"100%",textAlign:"left",cursor:"pointer"}}>
-            <div className="next-match-card__eyebrow">Practice Session in Progress</div>
-            <div className="next-match-card__opponent">{activeSession.title || "Practice session"}</div>
-            <div className="next-match-card__meta">{activeSession.subtitle ? "Resume · " + activeSession.subtitle : "Resume your saved practice session"}</div>
-          </button>
         )}
 
         {nextMatches.map(nm => (
