@@ -3392,6 +3392,7 @@ export async function listMyUnfinishedPracticeGames(profileId) {
     .or(`created_by.eq.${profileId},shared_with_profile_id.eq.${profileId}`)
     .is("winner", null)
     .is("completed_at", null)
+    .is("dno_progression_result", null)
     .order("played_at", { ascending: false });
   if (error) throw error;
   const sharedGames = (data ?? []).filter(game => game.shared_with_profile_id === profileId && game.created_by !== profileId);

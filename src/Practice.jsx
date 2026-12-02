@@ -1372,8 +1372,12 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
           )}
 
           {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
-          <button className="btn-primary" style={{marginTop:12}} onClick={start}>
-            {session.practiceType === "skills_drills" ? "Start Playing" : "Start Practice"}
+          <button className="btn-primary" style={{marginTop:12}} onClick={start} disabled={loadingDnoProgression}>
+            {session.practiceType === "skills_drills"
+              ? "Start Playing"
+              : activeDnoProgression && betMode === "double_or_nothing"
+                ? "Continue Double or Nothing"
+                : "Start Practice"}
           </button>
         </div>
         <div style={{display:"flex",gap:8}}>
@@ -2081,9 +2085,9 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
           <div className="card" style={{textAlign:"center",borderColor:"#1F6B4A",background:"#0F2D1F"}}>
             <Trophy size={22} color="#5FCF9E" style={{margin:"0 auto 8px"}}/>
             <div className="card__title" style={{color:"#5FCF9E"}}>{winner === "me" ? "You win!" : `${session.opponentName} wins!`}</div>
-            {session.betMode === "double_or_nothing" && session.dnoProgressionId ? (
-              <button className="btn-primary" style={{marginTop:10}} onClick={winner === "me" ? endDno : finish} disabled={recordStatus !== "ready" || savingResult}>
-                {savingResult ? (winner === "me" ? "Ending DNO…" : "Finishing…") : winner === "me" ? "End Double or Nothing" : "Finish Practice"}
+            {session.betMode === "double_or_nothing" && session.dnoProgressionId && winner === "me" ? (
+              <button className="btn-primary" style={{marginTop:10}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
+                {savingResult ? "Ending…" : "End Double or Nothing"}
               </button>
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
