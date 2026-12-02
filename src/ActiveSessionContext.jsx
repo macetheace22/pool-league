@@ -55,14 +55,20 @@ export function ActiveSessionProvider({ children }) {
     <ActiveSessionContext.Provider value={value}>
       {children}
       {activeSession && profileId && activeSession.ownerId === profileId && !isViewingSession && (
-        <div style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto",background:"#173A2B",border:"1px solid #3D8A67",borderRadius:14,boxShadow:"0 8px 28px rgba(0,0,0,.38)",padding:"10px 12px",display:"flex",alignItems:"center",gap:10,color:"#fff"}}>
-          <div style={{width:34,height:34,borderRadius:10,background:"#24563F",display:"grid",placeItems:"center",flexShrink:0}}><Play size={16}/></div>
-          <div style={{minWidth:0,flex:1}}>
-            <div style={{fontSize:12,fontWeight:800,lineHeight:1.3}}>{activeSession.type === "practice" ? "Practice session in progress" : "Live match in progress"}</div>
-            <div style={{fontSize:11,color:"#C5E3D3",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{activeSession.title}{activeSession.subtitle ? " · " + activeSession.subtitle : ""}</div>
+        <div style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto",background:"#173A2B",border:"1px solid #3D8A67",borderRadius:14,boxShadow:"0 8px 28px rgba(0,0,0,.38)",padding:"14px 14px 13px",color:"#fff"}}>
+          <div style={{fontSize:10,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#9FC4B4",marginBottom:4}}>
+            Practice Session in Progress
           </div>
-          <button type="button" onClick={() => navigate(activeSession.type === "practice" ? "/practice?resume=1" : activeSession.route)} style={{border:0,borderRadius:9,padding:"9px 12px",background:"#5FCF9E",color:"#082719",fontWeight:800,fontSize:12,cursor:"pointer"}}>Resume</button>
-          {activeSession.type === "practice" && <button type="button" aria-label="End practice session" title="End practice session" onClick={async () => { if (!window.confirm("End this practice session? Any recorded games and scores will be saved.")) return; const gameId = activeSession?.data?.session?.gameId; const ok = gameId ? await db.finishPracticeGame(gameId) : true; if (ok) clearActiveSession(); else window.alert("The practice session could not be finished. Your recorded results are still saved; tap Resume to try again."); }} style={{border:0,background:"transparent",color:"#D5E9DF",padding:5,cursor:"pointer"}}><X size={17}/></button>}
+          <div style={{fontSize:14,fontWeight:800,lineHeight:1.3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+            {activeSession.title || "Practice session"}
+          </div>
+          <div style={{fontSize:11,color:"#C5E3D3",marginTop:3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+            {activeSession.subtitle ? "Resume · " + activeSession.subtitle : "Resume your saved practice session"}
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10}}>
+            <button type="button" onClick={() => navigate(activeSession.type === "practice" ? "/practice?resume=1" : activeSession.route)} style={{border:0,borderRadius:9,padding:"9px 14px",background:"#5FCF9E",color:"#082719",fontWeight:800,fontSize:12,cursor:"pointer"}}>Resume</button>
+            {activeSession.type === "practice" && <button type="button" aria-label="End practice session" title="End practice session" onClick={async () => { if (!window.confirm("End this practice session? Any recorded games and scores will be saved.")) return; const gameId = activeSession?.data?.session?.gameId; const ok = gameId ? await db.finishPracticeGame(gameId) : true; if (ok) clearActiveSession(); else window.alert("The practice session could not be finished. Your recorded results are still saved; tap Resume to try again."); }} style={{border:0,background:"transparent",color:"#D5E9DF",padding:5,cursor:"pointer"}}><X size={17}/></button>}
+          </div>
         </div>
       )}
     </ActiveSessionContext.Provider>
