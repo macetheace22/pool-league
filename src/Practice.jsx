@@ -10,7 +10,7 @@ import { useActiveSession } from "./ActiveSessionContext";
 import { isResumablePracticeSession } from "./activeSessionUtils";
 import ShotTracker, { shotTrackerCss } from "./ShotTracker";
 import Scoresheet from "./Scoresheet";
-import { buildPracticeOpponentShortcuts, practiceOpponentNet } from "./practiceOpponentShortcuts";
+import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, practiceOpponentNet } from "./practiceOpponentShortcuts";
 
 const PRACTICE_TYPES = [
   { key: "skills_drills", label: "Practice Skills & Drills", desc: "Work on your own game with Track a Rack and focused practice drills — no opponent or match result." },
@@ -343,6 +343,7 @@ export default function Practice() {
 
 // ─── Landing ────────────────────────────────────────────────────────────────
 function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, onStart, onResume, onDiscardUnfinished, onDeleteIncomplete, onLinked, onWagersUpdated }) {
+  const dnoShares = allocateDnoProgressionShares(history ?? []);
   const sessionsRef = useRef(null);
   const [filterOpponent, setFilterOpponent] = useState(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
@@ -531,7 +532,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
                       {g.practice_type !== "skills_drills" && <span style={{color: g.winner === "me" ? "#5FCF9E" : "#F87171", fontWeight:700, marginLeft:6}}>
                         {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "—"}
-                        {g.winner != null && g.bet_mode !== "double_or_nothing" && <> {g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>}
+                        {g.winner != null && (g.bet_mode === "double_or_nothing" ? (() => { const amount = Number(dnoShares.get(g.id) ?? 0); return <> {amount > 0 ? "+" : amount < 0 ? "−" : ""}${Math.abs(amount).toFixed(2)}</>; })() : <> {g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>)}
                       </span>}
                     </span>
                     <span className="match-row__meta" style={{display:"block"}}>
@@ -594,7 +595,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
                         {g.practice_type !== "skills_drills" && <span style={{color:g.winner === "me" ? "#5FCF9E" : g.winner === "opponent" ? "#F87171" : "#A3A3A3",fontWeight:700,marginLeft:6}}>
                           {g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
-                          {g.winner != null && g.bet_mode !== "double_or_nothing" && <> {g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>}
+                          {g.winner != null && (g.bet_mode === "double_or_nothing" ? (() => { const amount = Number(dnoShares.get(g.id) ?? 0); return <> {amount > 0 ? "+" : amount < 0 ? "−" : ""}${Math.abs(amount).toFixed(2)}</>; })() : <> {g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)}</>)}
                         </span>}
                       </span>
                       <span className="match-row__meta" style={{display:"block"}}>
