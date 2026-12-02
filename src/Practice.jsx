@@ -326,7 +326,14 @@ export default function Practice() {
       return;
     }
 
-    if (params.get("resume") === "1") return;
+    if (params.get("resume") === "1") {
+      // Practice may already be mounted when Resume is clicked from its own
+      // unfinished-session card. In that case useState's initial phase does
+      // not run again, so explicitly start the same hydration path as a
+      // Resume navigation from Home.
+      setPhase("resume");
+      return;
+    }
 
     if (params.get("start") === "1" && phase === "landing") startSession();
     // The query string represents navigation intent. Do not rerun this effect
