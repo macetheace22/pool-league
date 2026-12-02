@@ -3309,6 +3309,26 @@ export async function listMyActiveDnoProgressions(profileId) {
   );
 }
 
+export async function getOrCreateDnoProgression({
+  profileId,
+  opponentPlayerNum = null,
+  opponentId = null,
+  opponentName = null,
+  startingAmount,
+}) {
+  if (!profileId || (!opponentPlayerNum && !opponentId)) {
+    throw new Error("A DNO opponent is required.");
+  }
+  const { data, error } = await supabase.rpc("get_or_create_dno_progression", {
+    p_opponent_player_num: opponentPlayerNum ? String(opponentPlayerNum) : null,
+    p_opponent_id: opponentId || null,
+    p_opponent_name: opponentName || null,
+    p_starting_amount: Number(startingAmount),
+  });
+  if (error) throw error;
+  return data;
+}
+
 export async function createDnoProgression(row) {
   const { data, error } = await supabase.from("practice_dno_progressions").insert(row).select().single();
   if (error) throw error;
