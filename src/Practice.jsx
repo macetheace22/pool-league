@@ -149,68 +149,6 @@ export default function Practice() {
   }, [phase, profile?.id, resumeRequested, resumeGameId, restoredPractice?.session?.gameId]);
 
 
-  useEffect(() => {
-    if (phase !== "resume" || !profile?.id || !restoredPractice) return undefined;
-    let cancelled = false;
-    const hydrateResume = async () => {
-      const stored = restoredPractice.session;
-      if (!stored?.gameId) {
-        clearActiveSession();
-        if (!cancelled) {
-          setResumeError("The saved Practice session is missing its game ID.");
-          setPhase("landing");
-        }
-        return;
-      }
-      try {
-        const existing = await db.getPracticeGame(stored.gameId, profile.id);
-        if (!existing) throw new Error("The saved Practice game could not be found.");
-        const viewerIsSharedParticipant = existing.created_by !== profile.id;
-        const results = existing.practice_type === "opponent"
-          ? await db.listPracticeGameResults(stored.gameId, viewerIsSharedParticipant)
-          : [];
-        const hydratedSession = {
-          ...stored,
-          gameId: existing.id,
-          myScore: viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0),
-          opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
-          viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
-          practiceCreatorProfileId: existing.created_by,
-          gameLog: results.map(result => ({
-            id: result.id,
-            gameNumber: result.game_number,
-            myPoints: result.my_points,
-            oppPoints: result.opponent_points,
-            winner: result.winner,
-            betMode: result.bet_mode ?? null,
-            betAmount: result.bet_amount ?? null,
-            myWinnings: result.my_winnings ?? 0,
-            opponentWinnings: result.opponent_winnings ?? 0,
-            myDnoValueAfter: result.my_dno_value_after ?? 0,
-            opponentDnoValueAfter: result.opponent_dno_value_after ?? 0,
-          })),
-          winner: null,
-          myPts: "",
-          oppPts: "",
-        };
-        if (cancelled) return;
-        setResumeError("");
-        setSessionState(hydratedSession);
-        setPhase(restoredPractice.phase);
-        setActiveSession(current => current?.type === "practice"
-          ? { ...current, data: { ...current.data, session: practiceSessionSnapshot(hydratedSession) } }
-          : current);
-      } catch (error) {
-        if (cancelled) return;
-        setResumeError(error?.message || "The saved Practice session could not be recovered.");
-        setPhase("landing");
-        clearActiveSession();
-        refreshUnfinishedGames();
-      }
-    };
-    hydrateResume();
-    return () => { cancelled = true; };
-  }, [phase, profile?.id, restoredPractice?.session?.gameId, restoredPractice?.phase, clearActiveSession, setActiveSession]);
   const changePhase = (nextPhase) => setPhase(nextPhase);
 
   useEffect(() => {
@@ -360,7 +298,7 @@ export default function Practice() {
     // means "show Practice home" for a normal visit, but it must not override
     // the resumable active session while its hydration is in progress.
     if (params.get("home") === "1") {
-      setPhase("landing");
+      if (params.get("resume") !== "1") setPhase("landing");
       return;
     }
 
