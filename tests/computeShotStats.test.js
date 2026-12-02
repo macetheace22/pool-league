@@ -58,7 +58,19 @@ describe("computeShotStats", () => {
     expect(stats.safeties).toEqual({ attempts: 2, successful: 1, pct: 50 });
     expect(stats.breaks).toEqual({ attempts: 1, made: 1, scratches: 1, eightBall: { attempts: 1, madeOnBreak: 3 } });
     expect(stats.runouts).toBe(2);
+    expect(stats.breakAndRuns).toBe(0);
     expect(stats.totalShots).toBe(0); // none of the above are category "shot"
+  });
+
+  it("counts Break & Run as a distinct completed-rack event", () => {
+    const events = [
+      { category: "break_and_run", outcome: null },
+      { category: "break_and_run", outcome: null },
+      { category: "runout" },
+    ];
+    const stats = computeShotStats(events);
+    expect(stats.breakAndRuns).toBe(2);
+    expect(stats.runouts).toBe(1);
   });
 
   it("empty input returns all zeros with no division-by-zero (NaN/Infinity) anywhere", () => {
@@ -69,6 +81,7 @@ describe("computeShotStats", () => {
     expect(stats.safeties).toEqual({ attempts: 0, successful: 0, pct: 0 });
     expect(stats.breaks).toEqual({ attempts: 0, made: 0, scratches: 0, eightBall: { attempts: 0, madeOnBreak: 0 } });
     expect(stats.runouts).toBe(0);
+    expect(stats.breakAndRuns).toBe(0);
   });
 
   it("a shot event with no tags array (undefined) doesn't crash the tag breakdown", () => {
