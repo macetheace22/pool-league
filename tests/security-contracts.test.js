@@ -1455,7 +1455,7 @@ describe("Practice player-number account linking", () => {
     const practice = read("src/Practice.jsx");
     const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
     expect(db).toContain('supabase.rpc("create_practice_player_invite_code"');
-    expect(practice).toContain("db.createPracticePlayerInviteCode(o.playerNum)");
+    expect(practice).toContain("await generatePlayerInviteCode(o.playerNum)");
     expect(sql).toContain("v_role is distinct from 'manager'");
     expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
     expect(sql.toLowerCase()).toContain("grant execute on function public.create_practice_player_invite_code(text) to authenticated");
