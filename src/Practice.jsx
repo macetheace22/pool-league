@@ -81,6 +81,11 @@ export default function Practice() {
   const searchParams = new URLSearchParams(location.search);
   const resumeRequested = searchParams.get("resume") === "1";
   const resumeGameId = searchParams.get("game");
+  const resumeDnoId = searchParams.get("resume-dno");
+  const [activeDnoResumes, setActiveDnoResumes] = useState(undefined);
+  const [selectedDnoResume, setSelectedDnoResume] = useState(null);
+  const [dnoResumeError, setDnoResumeError] = useState("");
+  const dnoAutoResumeRef = useRef(null);
   const restoredPractice = resumeRequested && isResumablePracticeSession(activeSession) ? activeSession.data : null;
   const needsResumeHydration = resumeRequested && !!(resumeGameId || restoredPractice?.session?.gameId);
   useEffect(() => {
@@ -213,7 +218,44 @@ export default function Practice() {
     refreshHistory();
     refreshUnfinishedGames();
     refreshOpponents();
+    if (!profile?.id) { setActiveDnoResumes([]); return; }
+    setActiveDnoResumes(undefined);
+    db.listMyActiveDnoProgressions(profile.id)
+      .then(setActiveDnoResumes)
+      .catch(() => setActiveDnoResumes([]));
   }, [profile?.id]);
+
+  useEffect(() => {
+    if (!resumeDnoId || !profile?.id) return undefined;
+    let cancelled = false;
+    setSelectedDnoResume(null);
+    setDnoResumeError("");
+    db.listMyActiveDnoProgressions(profile.id).then(rows => {
+      if (cancelled) return;
+      const match = (rows ?? []).find(item => String(item.progression?.id) === String(resumeDnoId));
+      if (!match) {
+        setDnoResumeError("This Double or Nothing progression is no longer active or is not available to this account.");
+        navigate("/practice", { replace: true });
+        return;
+      }
+      setSelectedDnoResume(match);
+      setActiveDnoResumes(rows ?? []);
+      setPhase("dno-resume");
+    }).catch(error => {
+      if (!cancelled) setDnoResumeError(error?.message || "The Double or Nothing progression could not be loaded.");
+    });
+    return () => { cancelled = true; };
+  }, [resumeDnoId, profile?.id, navigate]);
+
+  useEffect(() => {
+    if (phase !== "dno-resume" || !selectedDnoResume || !Array.isArray(unfinishedGames)) return;
+    const progressionId = selectedDnoResume.progression.id;
+    const unfinished = unfinishedGames.find(game => String(game.dno_progression_id) === String(progressionId));
+    if (unfinished && dnoAutoResumeRef.current !== String(unfinished.id)) {
+      dnoAutoResumeRef.current = String(unfinished.id);
+      resumeUnfinishedGame(unfinished);
+    }
+  }, [phase, selectedDnoResume, unfinishedGames]);
 
   // A practice session can be shared to this profile while the Practice page
   // is already open on another device. Refresh the unfinished-session list
@@ -402,6 +444,69 @@ export default function Practice() {
     return wrap(<><PageHeader title="Practice" hideBack /><div className="tab-content"><div className="card"><Loader /><div className="card__title">Recovering your practice session…</div><div style={{fontSize:11,color:"#8A8A8A",marginTop:6}}>Loading the saved score and game state before reopening the match.</div></div></div></>);
   }
 
+  if (phase === "dno-resume" && selectedDnoResume && history === undefined) {
+    return wrap(<><PageHeader title="Double or Nothing" hideBack /><div className="tab-content"><div className="card"><Loader /><div className="card__title">Loading your progression…</div></div></div></>);
+  }
+
+  if (phase === "dno-resume" && selectedDnoResume) {
+    const { progression, perspective, opponentName } = selectedDnoResume;
+    const previousMatch = (history ?? []).find(game => String(game.dno_progression_id) === String(progression.id));
+    const continueDno = () => {
+      const shared = perspective === "shared";
+      const opponentPlayerNum = selectedDnoResume.opponentPlayerNum
+        ?? (shared ? null : progression.opponent_player_num);
+      const nextSession = {
+        practiceType: "opponent",
+        scoringMethod: previousMatch?.scoring_method ?? "race_to_games",
+        opponentType: opponentPlayerNum ? "player" : (progression.opponent_id ? "manual" : null),
+        opponentPlayerNum,
+        opponentId: progression.opponent_id ?? null,
+        opponentName: opponentName || progression.opponent_name || "Opponent",
+        opponentRating: shared ? (previousMatch?.my_rating ?? "") : (previousMatch?.opponent_rating ?? ""),
+        gameType: previousMatch?.game_type ?? "8ball",
+        format: previousMatch?.format ?? "race",
+        tableSizeFeet: previousMatch?.table_size_feet ?? null,
+        x: previousMatch?.target_games ?? 5,
+        myRating: shared ? (previousMatch?.opponent_rating ?? "") : (previousMatch?.my_rating ?? ""),
+        betMode: "double_or_nothing",
+        betAmount: String(progression.starting_amount ?? ""),
+        dnoProgressionId: progression.id,
+      };
+      setSessionState(nextSession);
+      setPhase("config");
+      navigate("/practice", { replace: true });
+    };
+    const endDno = async () => {
+      if (!window.confirm("End Double or Nothing and lock in the winnings earned so far?")) return;
+      try {
+        await db.endDnoProgression(progression.id);
+        setSelectedDnoResume(null);
+        setActiveDnoResumes(current => (current ?? []).filter(item => String(item.progression.id) !== String(progression.id)));
+        refreshHistory();
+        refreshUnfinishedGames();
+        navigate("/practice", { replace: true });
+        setPhase("landing");
+      } catch (error) {
+        window.alert(error?.message || "Double or Nothing could not be ended. Please try again.");
+      }
+    };
+    const earned = Number(progression.current_earned ?? 0);
+    const nextWager = earned > 0 ? earned : Number(progression.starting_amount ?? 0);
+    return wrap(<><PageHeader title="Double or Nothing" subtitle={opponentName ? `vs ${opponentName}` : undefined} onBack={() => { setPhase("landing"); navigate("/practice", { replace: true }); }} /><div className="tab-content">
+      <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F"}}>
+        <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing in Progress</div>
+        <div style={{fontSize:12,color:"#D5E9DF",marginTop:8}}>Opponent: <strong>{opponentName || progression.opponent_name || "Opponent"}</strong></div>
+        <div style={{fontSize:12,color:"#D5E9DF",marginTop:5}}>Winnings earned: <strong>${earned.toFixed(2)}</strong></div>
+        <div style={{fontSize:12,color:"#D5E9DF",marginTop:5}}>Next wager: <strong>${nextWager.toFixed(2)}</strong></div>
+        <div style={{fontSize:10.5,color:"#9FC4B4",marginTop:8}}>Continue the same progression against this opponent, or end it and keep the winnings earned so far.</div>
+        <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:14}}>
+          <button type="button" className="btn-primary" onClick={continueDno}>Continue Double or Nothing</button>
+          <button type="button" className="btn-secondary" onClick={endDno}>End Double or Nothing</button>
+        </div>
+      </div>
+    </div></>);
+  }
+
   if (phase === "landing" && profile && (history === undefined || unfinishedGames === undefined || opponents === undefined)) {
     return wrap(<><PageHeader title="Practice" /><div className="tab-content">{resumeError && <div className="error-msg" style={{marginBottom:10}}>{resumeError}</div>}<Loader /></div></>);
   }
@@ -532,6 +637,22 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         <div className="practice-identity-profile-link">
           Practice identity connections and claim codes are managed in <Link to="/me">My Profile</Link>.
         </div>
+        {dnoResumeError && <div className="error-msg" style={{marginBottom:10}}>{dnoResumeError}</div>}
+        {(activeDnoResumes ?? []).length > 0 && (
+          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
+            <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing in Progress</div>
+            <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>Resume a saved progression to continue the next match or end it.</div>
+            {(activeDnoResumes ?? []).map(item => (
+              <div key={item.progression.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:10,paddingTop:9,borderTop:"1px solid #2E5A45"}}>
+                <div style={{minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:800}}>{item.opponentName || item.progression.opponent_name || "Opponent"}</div>
+                  <div style={{fontSize:10.5,color:"#9FC4B4"}}>Next wager: ${(Number(item.progression.current_earned ?? 0) > 0 ? Number(item.progression.current_earned) : Number(item.progression.starting_amount ?? 0)).toFixed(2)}</div>
+                </div>
+                <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`)}>Resume</button>
+              </div>
+            ))}
+          </div>
+        )}
         {(unfinishedGames ?? []).length > 0 && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session in Progress</div>

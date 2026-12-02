@@ -3278,6 +3278,37 @@ export async function getActiveDnoProgression({
   });
   return error ? null : data;
 }
+export async function listMyActiveDnoProgressions(profileId) {
+  if (!profileId) return [];
+  const { data: ownRows, error: ownError } = await supabase.from("practice_dno_progressions")
+    .select("*").eq("created_by", profileId).eq("status", "active")
+    .order("created_at", { ascending: false });
+  if (ownError) throw ownError;
+
+  const { data: sharedRows, error: sharedError } = await supabase.rpc("list_shared_active_dno_progressions");
+  if (sharedError) throw sharedError;
+
+  const own = (ownRows ?? []).map(progression => ({
+    progression,
+    perspective: "creator",
+    opponentPlayerNum: progression.opponent_player_num ?? null,
+    opponentName: progression.opponent_name ?? "Opponent",
+  }));
+  const shared = (sharedRows ?? []).map(row => ({
+    progression: row.progression,
+    perspective: "shared",
+    opponentPlayerNum: row.resume_opponent_player_num ?? null,
+    opponentName: row.resume_opponent_name ?? row.progression?.opponent_name ?? "Opponent",
+  }));
+  const byId = new Map();
+  [...own, ...shared].forEach(item => {
+    if (item.progression?.id && !byId.has(String(item.progression.id))) byId.set(String(item.progression.id), item);
+  });
+  return [...byId.values()].sort((a, b) =>
+    new Date(b.progression.created_at ?? 0).getTime() - new Date(a.progression.created_at ?? 0).getTime()
+  );
+}
+
 export async function createDnoProgression(row) {
   const { data, error } = await supabase.from("practice_dno_progressions").insert(row).select().single();
   if (error) throw error;
