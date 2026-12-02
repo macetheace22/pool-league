@@ -258,13 +258,14 @@ export default function Practice() {
   }, [phase, selectedDnoResume, unfinishedGames]);
 
   // A practice session can be shared to this profile while the Practice page
-  // is already open on another device. Refresh the unfinished-session list
-  // when the page becomes active again and periodically while it remains open.
+  // is already open on another device. Refresh the landing data when the page
+  // becomes active again so history reflects the current database state too.
   useEffect(() => {
     if (!profile?.id || phase !== "landing") return undefined;
 
     const refreshSharedSessions = () => {
       if (document.visibilityState === "visible") {
+        refreshHistory();
         refreshUnfinishedGames({ silent: true });
       }
     };
