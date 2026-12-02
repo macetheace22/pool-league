@@ -60,7 +60,7 @@ export async function claimInviteCode(code) {
     return { error: "Add your first and last name in Profile before redeeming a player invite code." };
   }
   if (error) return { error: error.message };
-  return { role: data?.[0]?.role, team_id: data?.[0]?.team_id };
+  return { role: data?.[0]?.role, team_id: data?.[0]?.team_id, player_num: data?.[0]?.player_num ?? null };
 }
 
 // ─── Auth / Profile ─────────────────────────────────────────────────────────
@@ -725,17 +725,6 @@ export async function createPracticePlayerInviteCode(playerNum) {
   return { code: data };
 }
 
-export async function generatePlayerInviteCode(teamId, playerNum, email) {
-  if (email && email.trim()) {
-    await supabase.from("players").update({ email: email.trim() }).eq("num", playerNum);
-  }
-  const code = {
-    code: generateCode(), role: "player", team_id: teamId, player_num: playerNum,
-    expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-  };
-  const { error } = await supabase.from("invite_codes").insert(code);
-  return error ? null : code;
-}
 export async function listTeamInviteCodes(teamId) {
   const { data } = await supabase.from("invite_codes").select("*").eq("team_id", teamId).order("created_at", { ascending: false });
   return data ?? [];
@@ -3212,9 +3201,41 @@ export async function redeemPracticeOpponentClaimCode(code) {
   const { data, error } = await supabase.rpc("redeem_practice_opponent_claim_code", {
     p_code: code.trim(),
   });
-  if (error) return { ok: false, status: "ERROR" };
+  if (error) return { ok: false, status: error.message || "ERROR" };
   const row = data?.[0];
   return row ? { ok: row.result_status === "PENDING", ...row } : { ok: false, status: "ERROR" };
+}
+
+// One Profile redemption entry point for both official IBA player invites and
+// manual Practice-opponent claim codes. Each code still uses its existing
+// server-side verification and confirmation workflow.
+export async function redeemAccountLinkCode(code) {
+  const normalized = String(code ?? "").trim();
+  if (!normalized) return { error: "Enter a linking code." };
+
+  const leagueResult = await claimInviteCode(normalized);
+  if (!leagueResult.error) return { type: "league", ...leagueResult };
+
+  const leagueIdentityError =
+    leagueResult.error.includes("already linked to another account") ||
+    leagueResult.error.includes("already linked to a different player number") ||
+    leagueResult.error.includes("do not match the IBA player record") ||
+    leagueResult.error.includes("Add your first and last name in Profile");
+  if (leagueIdentityError) return { error: leagueResult.error };
+
+  const practiceResult = await redeemPracticeOpponentClaimCode(normalized);
+  if (practiceResult.ok) return { type: "practice", ...practiceResult };
+
+  const status = String(practiceResult.status ?? "");
+  const messages = {
+    INVALID_CODE: "That linking code wasn't recognized.",
+    CODE_USED: "That linking code has already been used or revoked.",
+    CODE_EXPIRED: "That linking code has expired.",
+    OWN_CODE: "You can't redeem a code you created.",
+    PENDING_EXISTS: "There is already a pending identity request for this Practice opponent.",
+    OPPONENT_UNAVAILABLE: "That Practice opponent is no longer available to link.",
+  };
+  return { error: messages[status] || "That linking code wasn't recognized. Check the code and try again." };
 }
 export async function respondPracticeOpponentLink(requestId, accept) {
   const { data, error } = await supabase.rpc("respond_practice_opponent_link", { p_request_id: requestId, p_accept: accept });

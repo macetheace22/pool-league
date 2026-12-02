@@ -535,12 +535,12 @@ describe("league player identity claim onboarding", () => {
     expect(admin).toContain("This is your league-wide player identity");
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).toContain("Identity &amp; Connections");
-    expect(accountSettings).toContain("Connect IBA Player");
+    expect(accountSettings).toContain("Redeem a Linking Code");
     expect(accountSettings).toContain("it does not create a new player record");
     expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
     expect(accountSettings).not.toContain('<div className="card__title">Player Number</div>');
     expect(admin).toContain("account not linked");
-    expect(admin).toContain("generate a player-specific invite code and share it with them");
+    expect(admin).toContain("player linking code generated from");
     expect(db).toContain("Ask your captain to verify that the roster entry is correct.");
     expect(db).toContain("league manager will need to resolve that exceptional conflict");
   });
@@ -550,6 +550,8 @@ describe("league player identity claim onboarding", () => {
     expect(db).toContain('supabase.rpc("claim_invite_code", { p_code: code })');
     expect(db).toContain("PLAYER_ALREADY_CLAIMED");
     expect(db).toContain("PLAYER_NUMBER_ALREADY_LINKED");
+    expect(db).toContain("player_num: data?.[0]?.player_num ?? null");
+    expect(db).toContain("export async function redeemAccountLinkCode(code)");
   });
 });
 
@@ -623,15 +625,17 @@ describe("Section 102 practice opponent claim codes", () => {
     }
   });
 
-  it("exposes claim-code APIs in Profile while keeping opponent-specific code generation in Practice", () => {
+  it("exposes both claim-code APIs and generation in Profile", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
     expect(db).toContain('supabase.rpc("create_practice_opponent_claim_code"');
     expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
-    expect(admin).toContain("Claim a Practice Identity");
-    expect(admin).toContain("The owner must approve before the practice history is linked.");
-    expect(practice).toContain("generateClaimCode(o.opponentId)");
+    expect(admin).toContain("Redeem a Linking Code");
+    expect(admin).toContain("The owner must approve before the history is linked.");
+    expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
+    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
+    expect(practice).not.toContain("generateClaimCode(o.opponentId)");
     expect(admin).toContain('request.link_type === "claim"');
     expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
   });
@@ -746,13 +750,13 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(practice).not.toContain("Practice Identity Requests");
     expect(practice).toContain('to="/me">My Profile</Link>');
     expect(admin).toContain("Identity &amp; Connections");
-    expect(admin).toContain("db.redeemPracticeOpponentClaimCode(practiceClaimCode)");
+    expect(admin).toContain("db.redeemAccountLinkCode(linkCode)");
     expect(admin).toContain("db.respondPracticeOpponentLink(requestId, accept)");
     expect(admin).toContain("db.cancelPracticeOpponentLinkRequest(requestId)");
     expect(admin).toContain("Practice identity");
     expect(admin).toContain("IBA league identity");
     expect(admin).toContain("Practice-only users can leave this blank.");
-    expect(admin).toContain("Connect IBA Player");
+    expect(admin).toContain("Redeem a Linking Code");
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
     expect(practice).not.toContain('> · Linked</span>');
@@ -1455,7 +1459,9 @@ describe("Practice player-number account linking", () => {
     const practice = read("src/Practice.jsx");
     const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
     expect(db).toContain('supabase.rpc("create_practice_player_invite_code"');
-    expect(practice).toContain("await generatePlayerInviteCode(o.playerNum)");
+    const admin = read("src/AdminApp.jsx");
+    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
+    expect(practice).not.toContain("generatePlayerInviteCode(o.playerNum)");
     expect(sql).toContain("v_role is distinct from 'manager'");
     expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
     expect(sql.toLowerCase()).toContain("grant execute on function public.create_practice_player_invite_code(text) to authenticated");
@@ -1467,5 +1473,28 @@ describe("Practice player-number account linking", () => {
     expect(sql).toContain("g.shared_with_profile_id is null");
     expect(sql).toContain("p.player_num = new.opponent_player_num");
     expect(sql).toContain("Only unfinished opponent sessions can become shared");
+  });
+});
+
+
+describe("unified Profile linking codes and conditional DNO guidance", () => {
+  it("routes both code types through one Profile redemption field while preserving their existing RPCs", () => {
+    const admin = read("src/AdminApp.jsx");
+    const db = read("src/db.js");
+    const practice = read("src/Practice.jsx");
+    expect(admin).toContain('db.redeemAccountLinkCode(linkCode)');
+    expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
+    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
+    expect(admin).toContain('to="/me">My Profile</Link>');
+    expect(practice).not.toContain('>Claim Code</button>');
+    expect(practice).not.toContain('>Invite Code</button>');
+    expect(db).toContain('supabase.rpc("claim_invite_code"');
+    expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
+  });
+
+  it("shows DNO progression guidance only when Double or Nothing is selected", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain('selectedBetMode === "double_or_nothing"');
+    expect(practice).toContain("DNO carries forward only after a completed win.");
   });
 });
