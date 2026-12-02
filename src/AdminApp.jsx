@@ -1849,7 +1849,7 @@ function MyStatsPage({ profile }) {
               <div className="card">
                 <div className="card__title">Link Your Player Number</div>
                 <div style={{fontSize:12.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>
-                  League results and player statistics are associated with your IBA player number. You do not need to be assigned to a current team to view your player history.
+                  Need to link your IBA player profile? Redeem your player linking code in My Profile to connect your account to your league identity and see your league results and player statistics.
                 </div>
                 <Link to="/me" className="btn-primary" style={{textAlign:"center",textDecoration:"none",display:"block"}}>Go to My Profile</Link>
               </div>
