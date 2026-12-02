@@ -53,7 +53,35 @@ export function practiceOpponentNet(history = [], opponent) {
   // history total; OR matching ensures a row is never counted twice.
   const targetId = String(opponent.id ?? "");
   const targetProfileId = String(opponent.linked_profile_id ?? "");
-  const countedDnoProgressions = new Set();
+  // A completed DNO progression's final settlement is allocated across
+  // every individual match in that progression. Allocate whole cents so the
+  // per-match amounts always add back to the exact progression result.
+  const dnoAllocations = new Map();
+  const dnoGroups = new Map();
+  for (const game of history ?? []) {
+    if (game?.bet_mode !== "double_or_nothing" || !game.dno_progression_id) continue;
+    const id = String(game.dno_progression_id);
+    if (!dnoGroups.has(id)) dnoGroups.set(id, []);
+    dnoGroups.get(id).push(game);
+  }
+  for (const [id, games] of dnoGroups) {
+    const finalResult = Number(games[0]?.dno_progression_result);
+    if (!Number.isFinite(finalResult)) continue; // Active progression: not settled yet.
+    const ordered = [...games].sort((a, b) => {
+      const aTime = new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime();
+      const bTime = new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime();
+      return aTime - bTime || String(a.id ?? "").localeCompare(String(b.id ?? ""));
+    });
+    const cents = Math.round(Math.abs(finalResult) * 100);
+    const baseCents = Math.floor(cents / ordered.length);
+    const extraCents = cents % ordered.length;
+    ordered.forEach((game, index) => {
+      const viewerSign = game.viewer_perspective === "linked" ? -1 : 1;
+      const allocated = (baseCents + (index < extraCents ? 1 : 0)) / 100;
+      dnoAllocations.set(game.id, viewerSign * Math.sign(finalResult || 1) * allocated);
+    });
+  }
+
   return (history ?? []).reduce((total, game) => {
     if (!game || game.practice_type === "skills_drills") return total;
     const matchesLinkedProfile = targetProfileId
@@ -68,13 +96,10 @@ export function practiceOpponentNet(history = [], opponent) {
       : (String(game.opponent_id ?? "") === targetId || matchesLinkedProfile);
     if (!matches) return total;
 
-    // DNO is a progression, not a series of independent payouts. Count the
-    // progression's final result once, from the progression-bearing match.
+    // DNO settlement is divided across its individual matches, so every
+    // history row contributes its allocated share exactly once.
     if (game.bet_mode === "double_or_nothing") {
-      const progressionId = String(game.dno_progression_id ?? "");
-      if (!progressionId || countedDnoProgressions.has(progressionId)) return total;
-      countedDnoProgressions.add(progressionId);
-      return total + Number(game.dno_progression_result ?? 0);
+      return total + Number(dnoAllocations.get(game.id) ?? 0);
     }
 
     return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
