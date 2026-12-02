@@ -3559,6 +3559,7 @@ export function computeShotStats(events) {
   const breaks = events.filter(e => e.category === "break");
   const safeties = events.filter(e => e.category === "safety");
   const runouts = events.filter(e => e.category === "runout");
+  const breakAndRuns = events.filter(e => e.category === "break_and_run");
   const makes = shots.filter(e => e.outcome === "make").length;
   const tagStat = (tag) => {
     const list = shots.filter(e => (e.tags ?? []).includes(tag));
@@ -3587,6 +3588,7 @@ export function computeShotStats(events) {
       },
     },
     runouts: runouts.length,
+    breakAndRuns: breakAndRuns.length,
   };
 }
 
