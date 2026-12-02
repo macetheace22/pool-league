@@ -44,29 +44,19 @@ export function buildPracticeOpponentShortcuts(history = [], manualOpponents = [
 // rows are already normalized to the current viewer's perspective, including
 // linked-account rows, so every matching completed/in-progress practice row
 // contributes my_winnings - opponent_winnings exactly once.
-export function practiceOpponentNet(history = [], opponent) {
-  if (!opponent) return 0;
-  const targetNum = opponent.type === "player" ? String(opponent.num ?? "") : "";
-  // A guest Practice opponent may later be linked to a league profile. Older
-  // matches still reference opponent_id, while newer matches use player_num.
-  // Match either identity so the selector agrees with the canonical Opponents
-  // history total; OR matching ensures a row is never counted twice.
-  const targetId = String(opponent.id ?? "");
-  const targetProfileId = String(opponent.linked_profile_id ?? "");
-  // A completed DNO progression's final settlement is allocated across
-  // every individual match in that progression. Allocate whole cents so the
-  // per-match amounts always add back to the exact progression result.
-  const dnoAllocations = new Map();
-  const dnoGroups = new Map();
+export function allocateDnoProgressionShares(history = []) {
+  const groups = new Map();
   for (const game of history ?? []) {
     if (game?.bet_mode !== "double_or_nothing" || !game.dno_progression_id) continue;
     const id = String(game.dno_progression_id);
-    if (!dnoGroups.has(id)) dnoGroups.set(id, []);
-    dnoGroups.get(id).push(game);
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(game);
   }
-  for (const [id, games] of dnoGroups) {
+
+  const shares = new Map();
+  for (const [id, games] of groups) {
     const finalResult = Number(games[0]?.dno_progression_result);
-    if (!Number.isFinite(finalResult)) continue; // Active progression: not settled yet.
+    if (!Number.isFinite(finalResult)) continue;
     const ordered = [...games].sort((a, b) => {
       const aTime = new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime();
       const bTime = new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime();
@@ -76,13 +66,24 @@ export function practiceOpponentNet(history = [], opponent) {
     const baseCents = Math.floor(cents / ordered.length);
     const extraCents = cents % ordered.length;
     ordered.forEach((game, index) => {
-      const viewerSign = game.viewer_perspective === "linked" ? -1 : 1;
-      const allocated = (baseCents + (index < extraCents ? 1 : 0)) / 100;
-      dnoAllocations.set(game.id, viewerSign * Math.sign(finalResult || 1) * allocated);
+      const amount = (baseCents + (index < extraCents ? 1 : 0)) / 100;
+      const sign = Math.sign(finalResult) * (game.viewer_perspective === "linked" ? -1 : 1);
+      shares.set(game.id, sign * amount);
     });
   }
+  return shares;
+}
 
-  return (history ?? []).reduce((total, game) => {
+export function practiceOpponentNet(history = [], opponent) {
+  if (!opponent) return 0;
+  const targetNum = opponent.type === "player" ? String(opponent.num ?? "") : "";
+  // A guest Practice opponent may later be linked to a league profile. Older
+  // matches still reference opponent_id, while newer matches use player_num.
+  // Match either identity so the selector agrees with the canonical Opponents
+  // history total; OR matching ensures a row is never counted twice.
+  const targetId = String(opponent.id ?? "");
+  const targetProfileId = String(opponent.linked_profile_id ?? "");
+  const dnoShares = allocateDnoProgressionShares(history);\n\n  return (history ?? []).reduce((total, game) => {
     if (!game || game.practice_type === "skills_drills") return total;
     const matchesLinkedProfile = targetProfileId
       && game.viewer_perspective === "linked"
@@ -99,7 +100,7 @@ export function practiceOpponentNet(history = [], opponent) {
     // DNO settlement is divided across its individual matches, so every
     // history row contributes its allocated share exactly once.
     if (game.bet_mode === "double_or_nothing") {
-      return total + Number(dnoAllocations.get(game.id) ?? 0);
+      return total + Number(dnoShares.get(game.id) ?? 0);
     }
 
     return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
