@@ -1579,18 +1579,20 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
                     </>
                   ) : (
                     <>
-                      <div className="form-label">Ratings</div>
-                      <div style={{fontSize:10.5,color:"#888",marginBottom:7}}>Each player races to their own rating.</div>
-                      {loadingMyRating ? <Loader/> : (
-                        <>
-                          <div className="field"><div className="form-label">Your Rating</div>
-                            <input className="input" type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
+                      <div className="practice-rating-section">
+                        <div className="form-label">Ratings</div>
+                        <div className="practice-rating-section__hint">Each player races to their own rating.</div>
+                        {loadingMyRating ? <Loader/> : (
+                          <div className="practice-rating-fields">
+                            <div className="field"><div className="form-label">Your Rating</div>
+                              <input className="input" type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
+                            </div>
+                            <div className="field"><div className="form-label">{session.opponentName}'s Rating</div>
+                              <input className="input" type="text" inputMode="numeric" value={oppRating} onChange={e=>setOppRating(e.target.value)} placeholder="Enter their rating" />
+                            </div>
                           </div>
-                          <div className="field"><div className="form-label">{session.opponentName}'s Rating</div>
-                            <input className="input" type="text" inputMode="numeric" value={oppRating} onChange={e=>setOppRating(e.target.value)} placeholder="Enter their rating" />
-                          </div>
-                        </>
-                      )}
+                        )}
+                      </div>
                     </>
                   )}
                 </div>
@@ -2558,5 +2560,9 @@ export const practiceCss = `
 .practice-opponent-list .practice-opponent-row .btn-icon{display:flex;flex:0 0 36px;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;box-sizing:border-box;}
 .practice-opponent-list .practice-opponent-row>svg{flex:0 0 14px;}
 .practice-opponent-add-trigger{margin-top:0!important;padding-top:12px!important;}
+.practice-rating-section{display:flex;flex-direction:column;gap:6px;}
+.practice-rating-section__hint{font-size:10.5px;color:#888;line-height:1.4;}
+.practice-rating-fields{display:flex;flex-direction:column;gap:10px;margin-top:2px;}
+.practice-rating-fields .field{margin:0;}
 
 `;
