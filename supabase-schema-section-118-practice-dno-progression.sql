@@ -59,8 +59,9 @@ create index if not exists practice_games_dno_progression_id_idx
 
 alter table public.practice_dno_progressions enable row level security;
 
-revoke all on table public.practice_dno_progressions from anon, authenticated;
-grant select, insert, update, delete on table public.practice_dno_progressions to authenticated;
+revoke all on public.practice_dno_progressions from public;
+revoke all on public.practice_dno_progressions from anon;
+grant select, insert, update, delete on public.practice_dno_progressions to authenticated;
 
 drop policy if exists practice_dno_progressions_select_own on public.practice_dno_progressions;
 create policy practice_dno_progressions_select_own
