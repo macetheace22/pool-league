@@ -550,6 +550,8 @@ describe("league player identity claim onboarding", () => {
     expect(db).toContain('supabase.rpc("claim_invite_code", { p_code: code })');
     expect(db).toContain("PLAYER_ALREADY_CLAIMED");
     expect(db).toContain("PLAYER_NUMBER_ALREADY_LINKED");
+    expect(db).toContain("player_num: data?.[0]?.player_num ?? null");
+    expect(db).toContain("export async function redeemAccountLinkCode(code)");
   });
 });
 
