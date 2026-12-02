@@ -19,6 +19,7 @@ function readStoredSession() {
 
 export function ActiveSessionProvider({ children }) {
   const [activeSession, setActiveSessionState] = useState(readStoredSession);
+  const [activeDnoProgressions, setActiveDnoProgressions] = useState([]);
   const auth = useAuth();
   const profileId = auth?.profile?.id ?? null;
   const navigate = useNavigate();
@@ -42,6 +43,32 @@ export function ActiveSessionProvider({ children }) {
   useEffect(() => {
     if (activeSession && profileId && activeSession.ownerId !== profileId) clearActiveSession();
   }, [activeSession?.ownerId, profileId, clearActiveSession]);
+
+  // Keep active DNO progressions in the same fixed bottom Resume surface as
+  // an unfinished practice match. This avoids adding new cards to page content.
+  useEffect(() => {
+    if (!profileId) {
+      setActiveDnoProgressions([]);
+      return undefined;
+    }
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const rows = await db.listMyActiveDnoProgressions(profileId);
+        if (!cancelled) setActiveDnoProgressions(rows ?? []);
+      } catch {
+        // A transient lookup failure should not break navigation or Practice.
+      }
+    };
+    void refresh();
+    const intervalId = window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [profileId]);
 
   // Older versions persisted setup wizard steps as active sessions. Only actual
   // play (or the result-saving screen) should survive navigation/reload.
@@ -96,14 +123,32 @@ export function ActiveSessionProvider({ children }) {
   return (
     <ActiveSessionContext.Provider value={value}>
       {children}
-      {activeSession && profileId && activeSession.ownerId === profileId && !isViewingSession && (
+      {profileId && ((activeSession && activeSession.ownerId === profileId && !isViewingSession) || activeDnoProgressions.length > 0) && (
         <div className="next-match-card" style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto"}}>
-          <div className="next-match-card__eyebrow">Practice Session in Progress</div>
-          <div className="next-match-card__opponent">{activeSession.subtitle ? "Resume - " + activeSession.subtitle.split(" · ").join(" - ") : "Resume your saved practice session"}</div>
-          <div style={{marginTop:10,display:"flex",alignItems:"center",gap:8}}>
-            <button type="button" className="btn-primary" onClick={() => navigate(activeSession.type === "practice" ? `/practice?resume=1&game=${encodeURIComponent(activeSession?.data?.session?.gameId || "")}` : activeSession.route)}>Resume</button>
-            {activeSession.type === "practice" && <button type="button" aria-label="End practice session" title="End practice session" onClick={async () => { if (!window.confirm("End this practice session? Any recorded games and scores will be saved.")) return; const gameId = activeSession?.data?.session?.gameId; const ok = gameId ? await db.finishPracticeGame(gameId) : true; if (ok) clearActiveSession(); else window.alert("The practice session could not be finished. Your recorded results are still saved; tap Resume to try again."); }} style={{border:0,background:"transparent",color:"#D5E9DF",padding:5,cursor:"pointer"}}><X size={17}/></button>}
-          </div>
+          {activeSession && activeSession.ownerId === profileId && !isViewingSession && (
+            <>
+              <div className="next-match-card__eyebrow">Practice Session in Progress</div>
+              <div className="next-match-card__opponent">{activeSession.subtitle ? "Resume - " + activeSession.subtitle.split(" · ").join(" - ") : "Resume your saved practice session"}</div>
+              <div style={{marginTop:10,display:"flex",alignItems:"center",gap:8}}>
+                <button type="button" className="btn-primary" onClick={() => navigate(activeSession.type === "practice" ? `/practice?resume=1&game=${encodeURIComponent(activeSession?.data?.session?.gameId || "")}` : activeSession.route)}>Resume</button>
+                {activeSession.type === "practice" && <button type="button" aria-label="End practice session" title="End practice session" onClick={async () => { if (!window.confirm("End this practice session? Any recorded games and scores will be saved.")) return; const gameId = activeSession?.data?.session?.gameId; const ok = gameId ? await db.finishPracticeGame(gameId) : true; if (ok) clearActiveSession(); else window.alert("The practice session could not be finished. Your recorded results are still saved; tap Resume to try again."); }} style={{border:0,background:"transparent",color:"#D5E9DF",padding:5,cursor:"pointer"}}><X size={17}/></button>}
+              </div>
+            </>
+          )}
+          {activeDnoProgressions.map((item, index) => {
+            const progression = item.progression;
+            const earned = Number(progression?.current_earned ?? 0);
+            const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
+            return (
+              <div key={progression.id} style={{marginTop:activeSession && activeSession.ownerId === profileId && !isViewingSession || index > 0 ? 12 : 0,paddingTop:activeSession && activeSession.ownerId === profileId && !isViewingSession || index > 0 ? 10 : 0,borderTop:activeSession && activeSession.ownerId === profileId && !isViewingSession || index > 0 ? "1px solid rgba(255,255,255,.16)" : 0}}>
+                <div className="next-match-card__eyebrow">Double or Nothing in Progress</div>
+                <div className="next-match-card__opponent">{item.opponentName || progression?.opponent_name || "Opponent"} · Next wager: ${nextWager.toFixed(2)}</div>
+                <div style={{marginTop:8}}>
+                  <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(progression.id)}`)}>Resume Double or Nothing</button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}}
     </ActiveSessionContext.Provider>
