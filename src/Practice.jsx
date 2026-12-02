@@ -444,6 +444,10 @@ export default function Practice() {
     return wrap(<><PageHeader title="Practice" hideBack /><div className="tab-content"><div className="card"><Loader /><div className="card__title">Recovering your practice session…</div><div style={{fontSize:11,color:"#8A8A8A",marginTop:6}}>Loading the saved score and game state before reopening the match.</div></div></div></>);
   }
 
+  if (phase === "dno-resume" && selectedDnoResume && history === undefined) {
+    return wrap(<><PageHeader title="Double or Nothing" hideBack /><div className="tab-content"><div className="card"><Loader /><div className="card__title">Loading your progression…</div></div></div></>);
+  }
+
   if (phase === "dno-resume" && selectedDnoResume) {
     const { progression, perspective, opponentName } = selectedDnoResume;
     const previousMatch = (history ?? []).find(game => String(game.dno_progression_id) === String(progression.id));
@@ -633,6 +637,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         <div className="practice-identity-profile-link">
           Practice identity connections and claim codes are managed in <Link to="/me">My Profile</Link>.
         </div>
+        {dnoResumeError && <div className="error-msg" style={{marginBottom:10}}>{dnoResumeError}</div>}
         {(activeDnoResumes ?? []).length > 0 && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing in Progress</div>
