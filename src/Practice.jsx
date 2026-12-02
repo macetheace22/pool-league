@@ -331,6 +331,7 @@ export default function Practice() {
       if (activeSession?.data?.session?.gameId === game.id) clearActiveSession();
       refreshUnfinishedGames();
       refreshHistory();
+      db.listMyActiveDnoProgressions(profile.id).then(setActiveDnoResumes).catch(() => {});
     } catch (error) {
       window.alert(error?.message || "The practice session could not be discarded. Please try again.");
     }
@@ -343,8 +344,24 @@ export default function Practice() {
       await db.discardPracticeGame(game.id);
       refreshHistory();
       refreshUnfinishedGames();
+      db.listMyActiveDnoProgressions(profile.id).then(setActiveDnoResumes).catch(() => {});
     } catch (error) {
       window.alert(error?.message || "The incomplete practice match could not be deleted. Please try again.");
+    }
+  };
+
+  const deleteDnoProgression = async (progression) => {
+    const confirmed = window.confirm("Permanently delete this entire Double or Nothing history for both players? Every completed and unfinished match, score, result, and related shot detail in this progression will be deleted. This cannot be undone.");
+    if (!confirmed) return;
+    try {
+      await db.deleteDnoProgression(progression.id);
+      if (activeSession?.data?.session?.dnoProgressionId === progression.id) clearActiveSession();
+      refreshHistory();
+      refreshUnfinishedGames();
+      db.listMyActiveDnoProgressions(profile.id).then(setActiveDnoResumes).catch(() => {});
+      if (selectedDnoResume?.progression?.id === progression.id) setSelectedDnoResume(null);
+    } catch (error) {
+      window.alert(error?.message || "The Double or Nothing history could not be deleted. Please try again.");
     }
   };
 
@@ -559,13 +576,14 @@ export default function Practice() {
     activeDnoResumes={activeDnoResumes ?? []}
     onDiscardUnfinished={discardUnfinishedGame}
     onDeleteIncomplete={deleteIncompleteHistoryGame}
+    onDeleteDnoProgression={deleteDnoProgression}
     onLinked={() => { refreshOpponents(); refreshHistory(); refreshUnfinishedGames(); }}
     onWagersUpdated={refreshHistory}
   />);
 }
 
 // ─── Landing ────────────────────────────────────────────────────────────────
-function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, activeDnoResumes, onStart, onResume, onResumeDno, onDiscardUnfinished, onDeleteIncomplete, onLinked, onWagersUpdated }) {
+function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, activeDnoResumes, onStart, onResume, onResumeDno, onDiscardUnfinished, onDeleteIncomplete, onDeleteDnoProgression, onLinked, onWagersUpdated }) {
   const dnoShares = allocateDnoProgressionShares(history ?? []);
   // DNO unfinished matches are resumed from the single progression entry,
   // which opens the saved match automatically when one exists. Do not show
@@ -682,6 +700,11 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
               {(activeDnoResumes ?? []).map(item => {
                 const progression = item.progression;
+                const unfinishedDnoGame = (unfinishedGames ?? []).find(game =>
+                  String(game.dno_progression_id) === String(progression?.id)
+                  && game.winner == null
+                  && !game.completed_at
+                );
                 const earned = Number(progression?.current_earned ?? 0);
                 const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
                 return (
@@ -689,6 +712,12 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     <div style={{fontSize:12,fontWeight:800}}>vs {item.opponentName || progression?.opponent_name || "Opponent"}</div>
                     <div style={{fontSize:10.5,color:"#9FC4B4"}}>Next wager: {"$"}{nextWager.toFixed(2)}</div>
                     <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Resume Practice</button>
+                    {unfinishedDnoGame && (
+                      <button type="button" className="btn-secondary" style={{color:"#F87171",borderColor:"#7F3030"}}
+                        onClick={() => onDiscardUnfinished(unfinishedDnoGame)}>Discard unfinished match</button>
+                    )}
+                    <button type="button" className="btn-secondary" style={{color:"#F87171",borderColor:"#7F3030"}}
+                      onClick={() => onDeleteDnoProgression(progression)}>Delete entire Double or Nothing history</button>
                   </div>
                 );
               })}
@@ -774,21 +803,38 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </span>
                   <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
                 </button>
-                {g.viewer_perspective === "creator" && g.winner == null && !g.completed_at && (
-                  <button
-                    type="button"
-                    aria-label="Delete incomplete practice match"
-                    title="Delete incomplete practice match"
-                    className="btn-icon"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onDeleteIncomplete(g);
-                    }}
-                    style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                {(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && (
+                  g.bet_mode === "double_or_nothing" && g.dno_progression_id ? (
+                    <button
+                      type="button"
+                      aria-label="Delete entire Double or Nothing history"
+                      title="Delete entire Double or Nothing history"
+                      className="btn-icon"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onDeleteDnoProgression({ id: g.dno_progression_id });
+                      }}
+                      style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  ) : g.winner == null && !g.completed_at ? (
+                    <button
+                      type="button"
+                      aria-label="Delete incomplete practice match"
+                      title="Delete incomplete practice match"
+                      className="btn-icon"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onDeleteIncomplete(g);
+                      }}
+                      style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  ) : null
                 )}
               </div>
               {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
