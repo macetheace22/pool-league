@@ -4589,7 +4589,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         ) : (
           <>
             <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:7}}>
-              <span style={{color:"#D6A85C",fontWeight:700}}>Not connected</span> · Already on an IBA roster? Ask your team captain for a player linking code. Redeem it in the shared field above to connect your existing player number, roster membership, and league history. Practice-only users can leave this blank.
+              <span style={{color:"#D6A85C",fontWeight:700}}>Not connected</span> · Already on an IBA roster? Ask your team captain for a player linking code. Redeem it in the shared field above to connect your existing player number, roster membership, and league history. This links your existing player record; it does not create a new player record. Practice-only users can leave this blank.
             </div>
           </>
         )}
