@@ -1967,6 +1967,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
   const [betError, setBetError] = useState("");
 
+  useEffect(() => {
+    setBetMode(session.betMode ?? "single");
+    setBetAmount(String(session.betAmount ?? ""));
+  }, [session.betMode, session.betAmount]);
+
   const isEightBall = session.gameType === "8ball";
   const myDisplayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You";
   const myPlayer = profile?.id ? { num: profile.player_num ?? null, profileId: profile.id, name: myDisplayName } : null;
