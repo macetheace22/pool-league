@@ -296,10 +296,16 @@ export default function Practice() {
   };
   useEffect(() => {
     const params = new URLSearchParams(location.search);
+
+    // A Resume navigation can arrive through /practice?home=1. That query
+    // means "show Practice home" for a normal visit, but it must not override
+    // the resumable active session while its hydration is in progress.
     if (params.get("home") === "1") {
+      if (isResumablePracticeSession(activeSession)) return;
       setPhase("landing");
       return;
     }
+
     if (params.get("start") === "1" && phase === "landing") startSession();
     // The query string represents navigation intent. Do not rerun this effect
     // for phase changes: doing so resets a resumed match to the landing screen
