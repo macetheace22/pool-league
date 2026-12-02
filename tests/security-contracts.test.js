@@ -506,7 +506,8 @@ describe("practice session rating retention and discard", () => {
     const migration = read("supabase/migrations/20261202170000_shared_unfinished_practice_discard.sql");
     expect(migration).toContain("shared_with_profile_id = (select auth.uid())");
     expect(practice).toContain("onDeleteIncomplete");
-    expect(practice).toContain('(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && g.winner == null');
+    expect(practice).toContain('(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && (');
+    expect(practice).toContain('g.winner == null && !g.completed_at');
     expect(practice).toContain("Discard unfinished match");
     expect(practice).toContain('aria-label="Delete incomplete practice match"');
     expect(practice).toContain("await db.discardPracticeGame(game.id)");
