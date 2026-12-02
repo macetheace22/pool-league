@@ -60,7 +60,7 @@ export async function claimInviteCode(code) {
     return { error: "Add your first and last name in Profile before redeeming a player invite code." };
   }
   if (error) return { error: error.message };
-  return { role: data?.[0]?.role, team_id: data?.[0]?.team_id };
+  return { role: data?.[0]?.role, team_id: data?.[0]?.team_id, player_num: data?.[0]?.player_num ?? null };
 }
 
 // ─── Auth / Profile ─────────────────────────────────────────────────────────
