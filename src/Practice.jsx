@@ -64,6 +64,7 @@ function practiceGameRow(profile, session) {
     opponent_rating: session.scoringMethod === "race_to_points" ? session.opponentRating : null,
     bet_mode: session.practiceType === "opponent" ? (session.betMode ?? "single") : null,
     bet_amount: session.practiceType === "opponent" && session.betAmount !== "" ? Number(session.betAmount) : null,
+    dno_progression_id: session.practiceType === "opponent" && session.betMode === "double_or_nothing" ? (session.dnoProgressionId ?? null) : null,
     wager_model: session.practiceType === "opponent" ? "match" : "rack",
     my_score: session.myScore ?? 0,
     opponent_score: session.opponentScore ?? 0,
@@ -1052,21 +1053,39 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
   const [oppRating, setOppRating] = useState(session.opponentRating ?? "");
   const [betMode, setBetMode] = useState(session.betMode ?? "single");
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
+  const [activeDnoProgression, setActiveDnoProgression] = useState(null);
+  const [loadingDnoProgression, setLoadingDnoProgression] = useState(false);
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
   const [err, setErr] = useState("");
-  const previousOpponentMatch = (history ?? [])
-    .filter(g => g.practice_type === "opponent" && g.wager_model === "match" && g.completed_at && (
-      session.opponentType === "manual"
-        ? g.opponent_id === session.opponentId
-        : g.opponent_player_num === session.opponentPlayerNum
-    ))
-    .sort((a, b) => new Date(b.completed_at).getTime() - new Date(a.completed_at).getTime())[0];
+  useEffect(() => {
+    if (session.practiceType !== "opponent" || betMode !== "double_or_nothing"
+        || (session.opponentType !== "manual" && !session.opponentPlayerNum)
+        || (session.opponentType === "manual" && !session.opponentId)) {
+      setActiveDnoProgression(null);
+      setLoadingDnoProgression(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingDnoProgression(true);
+    db.getActiveDnoProgression({
+      profileId: profile?.id,
+      opponentPlayerNum: session.opponentType === "player" ? session.opponentPlayerNum : null,
+      opponentId: session.opponentType === "manual" ? session.opponentId : null,
+    }).then(value => {
+      if (!cancelled) setActiveDnoProgression(value);
+    }).catch(() => {
+      if (!cancelled) setActiveDnoProgression(null);
+    }).finally(() => {
+      if (!cancelled) setLoadingDnoProgression(false);
+    });
+    return () => { cancelled = true; };
+  }, [profile?.id, session.practiceType, session.opponentType, session.opponentPlayerNum, session.opponentId, betMode]);
+
   const effectiveDnoAmount = scoringMethod !== "single_game" && betMode === "double_or_nothing"
-    && previousOpponentMatch?.bet_mode === "double_or_nothing"
-    && previousOpponentMatch?.winner === "me"
-    && Number(previousOpponentMatch?.my_dno_value ?? 0) > 0
-      ? Number(previousOpponentMatch.my_dno_value) * 2
-      : Number(betAmount || 0);
+    ? (Number(activeDnoProgression?.current_earned ?? 0) > 0
+      ? Number(activeDnoProgression.current_earned)
+      : Number(betAmount || 0))
+    : Number(betAmount || 0);
 
   useEffect(() => {
     if (session.practiceType !== "opponent" || scoringMethod !== "race_to_points") {
@@ -1122,14 +1141,40 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
         next.myRating = my;
         next.opponentRating = opp;
       }
-      if (betMode === "double_or_nothing" && history === undefined) {
-        setErr("Your completed match history is still loading. Please try again in a moment.");
-        return;
-      }
       const wager = Number(betAmount);
       if (!Number.isFinite(wager) || wager <= 0) { setErr("Enter a wager amount greater than $0."); return; }
-      next.betAmount = wager;
-      next.effectiveBetAmount = selectedBetMode === "double_or_nothing" ? effectiveDnoAmount : wager;
+      if (selectedBetMode === "double_or_nothing" && loadingDnoProgression) {
+        setErr("Your DNO progression is still loading. Please try again in a moment.");
+        return;
+      }
+      if (selectedBetMode === "double_or_nothing") {
+        try {
+          let progression = activeDnoProgression;
+          if (!progression) {
+            progression = await db.createDnoProgression({
+              created_by: profile.id,
+              opponent_player_num: session.opponentType === "player" ? session.opponentPlayerNum : null,
+              opponent_id: session.opponentType === "manual" ? session.opponentId : null,
+              opponent_name: session.opponentName,
+              starting_amount: wager,
+              current_earned: 0,
+              status: "active",
+            });
+          }
+          next.dnoProgressionId = progression.id;
+          next.betAmount = Number(progression.starting_amount);
+          next.effectiveBetAmount = Number(progression.current_earned ?? 0) > 0
+            ? Number(progression.current_earned)
+            : Number(progression.starting_amount);
+        } catch (error) {
+          setErr(error?.message || "The DNO progression could not be started. Please try again.");
+          return;
+        }
+      } else {
+        next.dnoProgressionId = null;
+        next.betAmount = wager;
+        next.effectiveBetAmount = wager;
+      }
       setSession(next);
       onStart("play");
       return;
@@ -1499,7 +1544,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
 }
 
 // ─── Step 5: play (running tally) ───────────────────────────────────────────
-function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPracticeHome, onDiscard }) {
+function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, onReturnToPracticeHome, onDiscard }) {
   const [recordStatus, setRecordStatus] = useState("checking");
   const [recordError, setRecordError] = useState("");
   const [recordAttempt, setRecordAttempt] = useState(0);
@@ -1775,6 +1820,22 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
     onDone({ ...session, myScore, opponentScore: oppScore, winner, gameLog, completedAt: new Date().toISOString() });
   };
 
+  const endDno = async () => {
+    if (savingResult || !session.dnoProgressionId || winner !== "me") return;
+    setSavingResult(true);
+    setErr("");
+    try {
+      const saved = await db.finishPracticeGame(session.gameId);
+      if (!saved) throw new Error("The completed DNO match could not be saved. Please try again.");
+      await db.endDnoProgression(session.dnoProgressionId);
+      onDnoEnded?.();
+    } catch (error) {
+      setErr(error?.message || "The DNO progression could not be ended. Please try again.");
+    } finally {
+      setSavingResult(false);
+    }
+  };
+
   const endMatchAsIs = async () => {
     if (savingResult || recordStatus !== "ready" || !session.gameId) return;
     setSavingResult(true);
@@ -1861,7 +1922,7 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
               {betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}
             </div>
             {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
-            <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game" ? "Single Game supports Single Wager only." : "Double or Nothing carries forward only after a win against this opponent; a loss resets the next wager to its starting amount."}</div>
+            <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game" ? "Single Game supports Single Wager only." : "DNO carries forward only after a completed win. A loss ends the progression at $0. End DNO after a completed win to lock in the amount already earned."}</div>
           </div>
         )}
         <div className="play-tally">
@@ -1902,6 +1963,11 @@ function PlayStep({ profile, session, setSession, onDone, onBack, onReturnToPrac
             <Trophy size={22} color="#5FCF9E" style={{margin:"0 auto 8px"}}/>
             <div className="card__title" style={{color:"#5FCF9E"}}>{winner === "me" ? "You win!" : `${session.opponentName} wins!`}</div>
             <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
+            {session.betMode === "double_or_nothing" && winner === "me" && session.dnoProgressionId && (
+              <button className="btn-secondary" style={{marginTop:8}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
+                {savingResult ? "Ending…" : "End DNO"}
+              </button>
+            )}
             {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8}} onClick={undoLastGame} disabled={savingResult}>Undo Last Game</button>}
           </div>
         )}
