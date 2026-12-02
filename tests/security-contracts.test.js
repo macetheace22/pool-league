@@ -1345,7 +1345,7 @@ describe("completed Practice match wager editing", () => {
     expect(sql).toContain("add column if not exists wager_model text not null default 'match'");
     expect(sql).toContain("previous.wager_model = 'match'");
     expect(practice).toContain('g.wager_model === "match"');
-    expect(practice).toContain('g.wager_model === "match" && g.winner != null');
+    expect(practice).toContain('g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null');
     expect(sql).toContain("A wager can only be edited when the completed match has a winner");
     expect(sql).toContain("v_parent.scoring_method = 'single_game'");
     expect(sql).toContain("previous.bet_mode = 'double_or_nothing'");
@@ -1408,7 +1408,7 @@ describe("account type dropdown in Manage App Access", () => {
 describe("shared and historical completed Practice wager editing", () => {
   it("exposes match wager editing to either participant in both history views", () => {
     const practice = read("src/Practice.jsx");
-    expect(practice).toContain('g.wager_model === "match" && g.winner != null');
+    expect(practice).toContain('g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null');
     expect(practice).not.toContain('g.viewer_perspective === "creator" && g.wager_model === "match"');
   });
 
