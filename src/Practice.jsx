@@ -1459,6 +1459,19 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
         next.betAmount = wager;
         next.effectiveBetAmount = wager;
       }
+      if (session.gameId) {
+        try {
+          await db.updatePracticeGameWagerConfig({
+            practiceGameId: session.gameId,
+            betMode: selectedBetMode,
+            betAmount: next.effectiveBetAmount,
+            dnoProgressionId: selectedBetMode === "double_or_nothing" ? next.dnoProgressionId : null,
+          });
+        } catch (error) {
+          setErr(error?.message || "The shared match wager could not be updated. Please try again.");
+          return;
+        }
+      }
       setSession(next);
       onStart("play");
       return;
@@ -2042,8 +2055,14 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           });
           return;
         }
+        setBetMode(existing.bet_mode ?? "single");
+        setBetAmount(String(existing.bet_amount ?? ""));
         setSession(current => ({
           ...current, myScore, opponentScore,
+          betMode: existing.bet_mode ?? "single",
+          betAmount: String(existing.bet_amount ?? ""),
+          effectiveBetAmount: Number(existing.bet_amount ?? 0),
+          dnoProgressionId: existing.dno_progression_id ?? null,
           viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
           gameLog,
         }));
