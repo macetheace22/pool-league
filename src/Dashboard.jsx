@@ -122,7 +122,6 @@ export function Home() {
   const [teamOverviews, setTeamOverviews] = useState(undefined);
   const [snapshotStats, setSnapshotStats] = useState(undefined); // undefined = loading/n-a, null = no player_num linked
   const [recentPracticeGames, setRecentPracticeGames] = useState(undefined); // undefined = loading, [] = none
-  const [activeDnoResumes, setActiveDnoResumes] = useState(undefined);
   const [showAllRecentActivity, setShowAllRecentActivity] = useState(false);
   const [expandedRecentActivityType, setExpandedRecentActivityType] = useState(null);
   const [expandedRecentActivityKey, setExpandedRecentActivityKey] = useState(null);
@@ -136,9 +135,7 @@ export function Home() {
   useEffect(() => {
     if (!profile?.id) return;
     setRecentPracticeGames(undefined);
-    setActiveDnoResumes(undefined);
     db.listMyPracticeGames(profile.id).then(games => setRecentPracticeGames(games ?? [])).catch(() => setRecentPracticeGames([]));
-    db.listMyActiveDnoProgressions(profile.id).then(rows => setActiveDnoResumes(rows ?? [])).catch(() => setActiveDnoResumes([]));
   }, [profile?.id]);
 
   useEffect(() => {
@@ -177,7 +174,7 @@ export function Home() {
   const recentActivity = buildRecentActivity(teamOverviews ?? [], recentPracticeGames ?? []);
   const recentActivityGroups = groupRecentActivity(recentActivity, showAllRecentActivity ? 10 : 4);
   const captainMakeups = listCaptainPendingMakeups(teamOverviews ?? [], getCaptainTeamIds(profile));
-  const homeLoading = !!profile && (teamOverviews === undefined || snapshotStats === undefined || recentPracticeGames === undefined || activeDnoResumes === undefined);
+  const homeLoading = !!profile && (teamOverviews === undefined || snapshotStats === undefined || recentPracticeGames === undefined);
 
   const areas = [
     { key: "stats", label: "My Stats", desc: "Your record & stats", icon: BarChart3, path: "/my-stats" },
@@ -203,24 +200,6 @@ export function Home() {
             {captainMakeups.map(({ match, overview }) => (
               <MatchRow key={match.id} item={match} overview={overview} clickable={false} />
             ))}
-          </DashCard>
-        )}
-
-        {(activeDnoResumes ?? []).length > 0 && (
-          <DashCard icon={Dumbbell} title="Double or Nothing in Progress">
-            {(activeDnoResumes ?? []).map(item => {
-              const earned = Number(item.progression.current_earned ?? 0);
-              const nextWager = earned > 0 ? earned : Number(item.progression.starting_amount ?? 0);
-              return (
-                <div key={item.progression.id} className="match-row" style={{display:"flex",alignItems:"center",gap:8}}>
-                  <div style={{minWidth:0,flex:1}}>
-                    <div className="match-row__opponent">vs {item.opponentName || item.progression.opponent_name || "Opponent"}</div>
-                    <div className="match-row__meta">Winnings earned: ${earned.toFixed(2)} · Next wager: ${nextWager.toFixed(2)}</div>
-                  </div>
-                  <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`)}>Resume</button>
-                </div>
-              );
-            })}
           </DashCard>
         )}
 
