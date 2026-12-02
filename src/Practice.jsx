@@ -344,6 +344,7 @@ export default function Practice() {
       await db.discardPracticeGame(game.id);
       refreshHistory();
       refreshUnfinishedGames();
+      db.listMyActiveDnoProgressions(profile.id).then(setActiveDnoResumes).catch(() => {});
     } catch (error) {
       window.alert(error?.message || "The incomplete practice match could not be deleted. Please try again.");
     }
@@ -784,7 +785,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </span>
                   <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
                 </button>
-                {g.viewer_perspective === "creator" && g.winner == null && !g.completed_at && (
+                {(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && g.winner == null && !g.completed_at && (
                   <button
                     type="button"
                     aria-label="Delete incomplete practice match"
