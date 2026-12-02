@@ -702,7 +702,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
                   </select>
                 </label>
                 <label>Starting wager ($)
-                  <input type="number" min="0" step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="0.00"/>
+                  <input type="number" min="0" step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="Enter wager amount"/>
                 </label>
               </div>
               {wagerError && <div className="error-msg">{wagerError}</div>}
