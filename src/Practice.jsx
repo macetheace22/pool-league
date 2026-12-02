@@ -1113,7 +1113,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
     return () => { cancelled = true; };
   }, [session.practiceType, scoringMethod, session.myRating, profile?.player_num, setSession]);
 
-  const start = () => {
+  const start = async () => {
     setErr("");
     if (!gameType) { setErr("Choose a game type."); return; }
     const table = Number(tableSize);
