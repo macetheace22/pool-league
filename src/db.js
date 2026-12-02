@@ -3254,14 +3254,32 @@ export async function createPracticeGame(row) {
   const { data, error } = await supabase.from("practice_games").insert(row).select().single();
   return error ? null : data;
 }
-export async function getActiveDnoProgression({ profileId, opponentPlayerNum = null, opponentId = null }) {
+export async function getActiveDnoProgression({
+  profileId,
+  profilePlayerNum = null,
+  opponentPlayerNum = null,
+  opponentId = null,
+}) {
   if (!profileId || (!opponentPlayerNum && !opponentId)) return null;
-  let query = supabase.from("practice_dno_progressions").select("*")
+
+  // Prefer a progression owned by the signed-in player. If the opponent won
+  // the previous DNO match, the active progression is owned by that opponent,
+  // so fall back to the progression where this verified player is the opponent.
+  let ownQuery = supabase.from("practice_dno_progressions").select("*")
     .eq("created_by", profileId).eq("status", "active");
-  if (opponentId) query = query.eq("opponent_id", opponentId);
-  else query = query.eq("opponent_player_num", opponentPlayerNum);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
-  return error ? null : data;
+  if (opponentId) ownQuery = ownQuery.eq("opponent_id", opponentId);
+  else ownQuery = ownQuery.eq("opponent_player_num", opponentPlayerNum);
+  const { data: ownData, error: ownError } = await ownQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (ownError) return null;
+  if (ownData) return ownData;
+
+  if (!profilePlayerNum) return null;
+  const opponentQuery = supabase.from("practice_dno_progressions").select("*")
+    .eq("status", "active")
+    .eq("opponent_player_num", profilePlayerNum)
+    .neq("created_by", profileId);
+  const { data: opponentData, error: opponentError } = await opponentQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  return opponentError ? null : opponentData;
 }
 export async function createDnoProgression(row) {
   const { data, error } = await supabase.from("practice_dno_progressions").insert(row).select().single();
