@@ -709,6 +709,22 @@ export async function createInviteCode(code) {
 // shared manually, same as every other invite code).
 function generateCode() { return Math.random().toString(36).slice(2, 8).toUpperCase(); }
 
+export async function createPracticePlayerInviteCode(playerNum) {
+  const normalizedPlayerNum = String(playerNum ?? "").trim();
+  if (!normalizedPlayerNum) return { error: "A league player number is required." };
+  const { data, error } = await supabase.rpc("create_practice_player_invite_code", {
+    p_player_num: normalizedPlayerNum,
+  });
+  if (error) {
+    const message = error.message ?? "";
+    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { error: "This player number is already linked to an account." };
+    if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
+    if (message.includes("NOT_AUTHORIZED")) return { error: "Only the league manager or the player's team captain can issue this invite." };
+    return { error: "The invite code could not be created. Please try again." };
+  }
+  return { code: data };
+}
+
 export async function generatePlayerInviteCode(teamId, playerNum, email) {
   if (email && email.trim()) {
     await supabase.from("players").update({ email: email.trim() }).eq("num", playerNum);

@@ -1448,3 +1448,24 @@ describe("unused Practice opponent removal", () => {
     expect(sql.toLowerCase()).toContain("revoke all on function public.remove_my_practice_opponent(uuid) from public, anon, authenticated");
   });
 });
+
+describe("Practice player-number account linking", () => {
+  it("issues player-number invites only through an authorized server-side RPC", () => {
+    const db = read("src/db.js");
+    const practice = read("src/Practice.jsx");
+    const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
+    expect(db).toContain('supabase.rpc("create_practice_player_invite_code"');
+    expect(practice).toContain("await generatePlayerInviteCode(o.playerNum)");
+    expect(sql).toContain("v_role is distinct from 'manager'");
+    expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
+    expect(sql.toLowerCase()).toContain("grant execute on function public.create_practice_player_invite_code(text) to authenticated");
+  });
+
+  it("shares historical player-number sessions only after the protected profile identity is linked", () => {
+    const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
+    expect(sql).toContain("g.opponent_player_num = new.player_num");
+    expect(sql).toContain("g.shared_with_profile_id is null");
+    expect(sql).toContain("p.player_num = new.opponent_player_num");
+    expect(sql).toContain("Only unfinished opponent sessions can become shared");
+  });
+});
