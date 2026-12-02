@@ -680,7 +680,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   <div key={progression.id} className="readonly-bar" style={{display:"flex",flexDirection:"column",gap:7,background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:10,padding:12}}>
                     <div style={{fontSize:12,fontWeight:800}}>vs {item.opponentName || progression?.opponent_name || "Opponent"}</div>
                     <div style={{fontSize:10.5,color:"#9FC4B4"}}>Next wager: {"$"}{nextWager.toFixed(2)}</div>
-                    <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Continue Double or Nothing</button>
+                    <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Resume Practice</button>
                   </div>
                 );
               })}
