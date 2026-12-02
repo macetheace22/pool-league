@@ -53,6 +53,7 @@ export function practiceOpponentNet(history = [], opponent) {
   // history total; OR matching ensures a row is never counted twice.
   const targetId = String(opponent.id ?? "");
   const targetProfileId = String(opponent.linked_profile_id ?? "");
+  const countedDnoProgressions = new Set();
   return (history ?? []).reduce((total, game) => {
     if (!game || game.practice_type === "skills_drills") return total;
     const matchesLinkedProfile = targetProfileId
@@ -66,6 +67,16 @@ export function practiceOpponentNet(history = [], opponent) {
         || matchesLinkedProfile)
       : (String(game.opponent_id ?? "") === targetId || matchesLinkedProfile);
     if (!matches) return total;
+
+    // DNO is a progression, not a series of independent payouts. Count the
+    // progression's final result once, from the progression-bearing match.
+    if (game.bet_mode === "double_or_nothing") {
+      const progressionId = String(game.dno_progression_id ?? "");
+      if (!progressionId || countedDnoProgressions.has(progressionId)) return total;
+      countedDnoProgressions.add(progressionId);
+      return total + Number(game.dno_progression_result ?? 0);
+    }
+
     return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
   }, 0);
 }
