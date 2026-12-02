@@ -55,7 +55,7 @@ export function ActiveSessionProvider({ children }) {
     <ActiveSessionContext.Provider value={value}>
       {children}
       {activeSession && profileId && activeSession.ownerId === profileId && !isViewingSession && (
-        <div style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto",background:"#173A2B",border:"1px solid #3D8A67",borderRadius:14,boxShadow:"0 8px 28px rgba(0,0,0,.38)",padding:"10px 12px",display:"flex",alignItems:"center",gap:10,color:"#fff"}}>
+        <div style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto",background:"#173A2B",border:"1px solid #3D8A67",borderRadius:14,boxShadow:"0 8px 28px rgba(0,0,0,.38)",padding:"12px 14px",display:"flex",alignItems:"center",gap:12,color:"#fff"}}>
           <div style={{width:34,height:34,borderRadius:10,background:"#24563F",display:"grid",placeItems:"center",flexShrink:0}}><Play size={16}/></div>
           <div style={{minWidth:0,flex:1}}>
             <div style={{fontSize:12,fontWeight:800,lineHeight:1.3}}>{activeSession.type === "practice" ? "Practice session in progress" : "Live match in progress"}</div>
