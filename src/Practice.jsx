@@ -959,12 +959,12 @@ function PracticeLinkCodeEntry({ onLinked }) {
   return (
     <div className="card" style={{marginBottom:14}}>
       <div className="card__title">Connect a Practice identity</div>
-      <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginTop:4}}>
+      <div className="practice-claim-code-entry__help">
         If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account. You can also manage linking codes in <Link to="/me">My Profile</Link>.
       </div>
-      <div style={{display:"flex",gap:7,marginTop:9}}>
-        <input className="input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} style={{flex:1}} />
-        <button type="button" className="btn-primary" onClick={redeem} disabled={!code.trim() || saving}>{saving ? "Connecting…" : "Connect"}</button>
+      <div className="practice-claim-code-entry__row">
+        <input className="input practice-claim-code-entry__input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} />
+        <button type="button" className="btn-primary practice-claim-code-entry__button" onClick={redeem} disabled={!code.trim() || saving}>{saving ? "Connecting…" : "Connect"}</button>
       </div>
       {status && <div style={{fontSize:10.5,color:status.startsWith("Code accepted") ? "#8FD6B7" : "#F3A0A0",marginTop:7}}>{status}</div>}
     </div>
@@ -1673,7 +1673,7 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to this Practice identity</div>
             <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to your opponent so they can connect their account to the Practice sessions recorded under this name.
+              Send this code to your opponent. They can enter it on the Practice page to connect these sessions to their account. You can manage linking codes in <Link to="/me" style={{color:"#9FC4B4",textDecoration:"underline",textUnderlineOffset:2}}>My Profile</Link>.
             </div>
             <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
               <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
@@ -2498,6 +2498,13 @@ export const practiceCss = `
 .practice-link-panel{width:100%;min-width:0;box-sizing:border-box;margin:8px 0 6px;padding:12px;border:1px solid #343B37;border-radius:10px;background:#151A17;display:flex;flex-direction:column;gap:8px;overflow:hidden;}
 .practice-link-panel__title{margin:0;line-height:1.35;}
 .practice-link-panel__help{font-size:11px;line-height:1.5;color:#A7B1AB;overflow-wrap:anywhere;}
+.practice-claim-code-entry__help{font-size:11.5px;color:#9A9A9A;line-height:1.5;margin-top:4px;overflow-wrap:anywhere;}
+.practice-claim-code-entry__help a{color:#9FC4B4;text-decoration:underline;text-decoration-color:#6F9F89;text-underline-offset:2px;}
+.practice-claim-code-entry__help a:hover{color:#B7D2C6;}
+.practice-claim-code-entry__help a:focus-visible{outline:2px solid #5FCF9E;outline-offset:2px;border-radius:2px;}
+.practice-claim-code-entry__row{display:flex;align-items:stretch;gap:8px;margin-top:10px;min-width:0;}
+.practice-claim-code-entry__input{flex:1 1 0;width:0;min-width:0;min-height:44px;padding:10px 12px;}
+.practice-claim-code-entry__button{flex:0 0 auto;width:auto;min-width:104px;min-height:44px;padding:10px 16px;white-space:nowrap;}
 .practice-link-panel__input{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;}
 .practice-link-panel__results{width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin:0;overflow:hidden;border:1px solid #343B37;border-radius:8px;}
 .practice-link-panel__result{display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box;align-items:center;gap:8px;padding:10px 12px;text-align:left;white-space:normal;}
