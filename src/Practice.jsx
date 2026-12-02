@@ -725,7 +725,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           </div>
         )}
 
-        <PracticeLinkCodeEntry onLinked={onLinked} />
+        {(rawOpponents ?? []).some(opponent => !opponent.linked_profile_id) && (\n          <PracticeLinkCodeEntry onLinked={onLinked} />\n        )}
 
         <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:18}}>
           <button type="button" onClick={onStart} className="office-list-item">
