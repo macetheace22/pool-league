@@ -420,7 +420,7 @@ export default function Practice() {
   }
   if (phase === "play") {
     return wrap(<PlayStep profile={profile} session={session} setSession={setSession}
-      onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }} onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
+      onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }} onDnoEnded={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }} onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
   }
   if (phase === "done") {
     return wrap(<DoneStep profile={profile} session={session}
@@ -1920,8 +1920,19 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
     try {
       const saved = await db.finishPracticeGame(session.gameId);
       if (!saved) throw new Error("The completed DNO match could not be saved. Please try again.");
-      await db.endDnoProgression(session.dnoProgressionId);
-      onDnoEnded?.();
+      const ended = await db.endDnoProgression(session.dnoProgressionId);
+      if (!ended || ended.status !== "ended") {
+        throw new Error("The DNO progression did not confirm that it ended. Please try again.");
+      }
+      onDnoEnded?.({
+        ...session,
+        myScore,
+        opponentScore: oppScore,
+        winner,
+        gameLog,
+        completedAt: session.completedAt ?? new Date().toISOString(),
+        alreadyCompleted: true,
+      });
     } catch (error) {
       setErr(error?.message || "The DNO progression could not be ended. Please try again.");
     } finally {
