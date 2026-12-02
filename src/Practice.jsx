@@ -77,7 +77,8 @@ export default function Practice() {
   const location = useLocation();
   const requestedGameId = new URLSearchParams(location.search).get("game");
   const { activeSession, setActiveSession, clearActiveSession } = useActiveSession();
-  const restoredPractice = isResumablePracticeSession(activeSession) ? activeSession.data : null;
+  const resumeRequested = new URLSearchParams(location.search).get("resume") === "1";
+  const restoredPractice = resumeRequested && isResumablePracticeSession(activeSession) ? activeSession.data : null;
   const needsResumeHydration = !!restoredPractice && (restoredPractice.phase === "play" || restoredPractice.phase === "skillsplay");
   useEffect(() => {
     if (activeSession?.type === "practice" && activeSession.data?.phase === "done") clearActiveSession();
@@ -301,8 +302,12 @@ export default function Practice() {
     // means "show Practice home" for a normal visit, but it must not override
     // the resumable active session while its hydration is in progress.
     if (params.get("home") === "1") {
-      if (isResumablePracticeSession(activeSession)) return;
       setPhase("landing");
+      return;
+    }
+
+    if (params.get("resume") === "1") {
+      setPhase(isResumablePracticeSession(activeSession) ? "resume" : "landing");
       return;
     }
 
