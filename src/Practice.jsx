@@ -637,22 +637,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         <div className="practice-identity-profile-link">
           Practice identity connections and claim codes are managed in <Link to="/me">My Profile</Link>.
         </div>
-        {dnoResumeError && <div className="error-msg" style={{marginBottom:10}}>{dnoResumeError}</div>}
-        {(activeDnoResumes ?? []).length > 0 && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing in Progress</div>
-            <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>Resume a saved progression to continue the next match or end it.</div>
-            {(activeDnoResumes ?? []).map(item => (
-              <div key={item.progression.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:10,paddingTop:9,borderTop:"1px solid #2E5A45"}}>
-                <div style={{minWidth:0}}>
-                  <div style={{fontSize:12,fontWeight:800}}>{item.opponentName || item.progression.opponent_name || "Opponent"}</div>
-                  <div style={{fontSize:10.5,color:"#9FC4B4"}}>Next wager: ${(Number(item.progression.current_earned ?? 0) > 0 ? Number(item.progression.current_earned) : Number(item.progression.starting_amount ?? 0)).toFixed(2)}</div>
-                </div>
-                <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`)}>Resume</button>
-              </div>
-            ))}
-          </div>
-        )}
         {(unfinishedGames ?? []).length > 0 && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session in Progress</div>
