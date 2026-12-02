@@ -12,8 +12,8 @@ export async function persistIbaGeneralTournamentResults({client,event,entries=[
  try {
   const rows=entries.map(entry=>({event_id:eventId,source_entry_id:required(entry.sourceEntryId,"entry ID"),entry_type:entry.entryType||"Other",display_name:required(entry.displayName,"entry name"),placement:entry.placement||null,finish_position:Number.isInteger(entry.finishPosition)?entry.finishPosition:null,wins:Number.isInteger(entry.wins)?entry.wins:null,losses:Number.isInteger(entry.losses)?entry.losses:null,forfeits:Number.isInteger(entry.forfeits)?entry.forfeits:null,prize_amount:entry.prizeAmount?Number(entry.prizeAmount):null,source_payload:entry.sourcePayload||{},updated_at:importedAt}));
   if(rows.length){const saved=await client.from("iba_tournament_entries").upsert(rows,{onConflict:"event_id,source_entry_id"}).select("id,source_entry_id"); if(saved.error) throw new Error(`Could not save IBA tournament entries: ${saved.error.message}`);}
-  const done=await client.from("iba_tournament_imports").update({import_state:"Succeeded",completed_at:importedAt,source_payload:{importType:"general-event-results",sourceEventId}}).eq("id",importId);
+  const done=await client.from("iba_tournament_imports").update({import_state:"Succeeded",source_payload:{importType:"general-event-results",sourceEventId}}).eq("id",importId);
   if(done.error) throw new Error(`Could not complete IBA import history: ${done.error.message}`);
   return {eventId,importId,entriesUpserted:rows.length};
- } catch(error) { await client.from("iba_tournament_imports").update({import_state:"Failed",completed_at:new Date().toISOString(),warnings:[{message:error.message}]}).eq("id",importId); throw error; }
+ } catch(error) { await client.from("iba_tournament_imports").update({import_state:"Failed",warnings:[{message:error.message}]}).eq("id",importId); throw error; }
 }
