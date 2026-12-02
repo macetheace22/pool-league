@@ -547,6 +547,8 @@ export default function Practice() {
     rawOpponents={opponents}
     onStart={startSession}
     onResume={resumeUnfinishedGame}
+    onResumeDno={(item) => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`)}
+    activeDnoResumes={activeDnoResumes ?? []}
     onDiscardUnfinished={discardUnfinishedGame}
     onDeleteIncomplete={deleteIncompleteHistoryGame}
     onLinked={() => { refreshOpponents(); refreshHistory(); refreshUnfinishedGames(); }}
@@ -555,7 +557,7 @@ export default function Practice() {
 }
 
 // ─── Landing ────────────────────────────────────────────────────────────────
-function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, onStart, onResume, onDiscardUnfinished, onDeleteIncomplete, onLinked, onWagersUpdated }) {
+function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, activeDnoResumes, onStart, onResume, onResumeDno, onDiscardUnfinished, onDeleteIncomplete, onLinked, onWagersUpdated }) {
   const dnoShares = allocateDnoProgressionShares(history ?? []);
   // DNO unfinished matches are resumed from the single progression entry,
   // which opens the saved match automatically when one exists. Do not show
@@ -638,9 +640,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     <>
       <PageHeader title="Practice" />
       <div className="tab-content">
-        <div className="practice-identity-profile-link">
-          Practice identity connections and claim codes are managed in <Link to="/me">My Profile</Link>.
-        </div>
         {visibleUnfinishedGames.length > 0 && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session in Progress</div>
@@ -666,6 +665,31 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           </div>
         )}
 
+        {(activeDnoResumes ?? []).length > 0 && (
+          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
+            <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing in Progress</div>
+            <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>
+              Your active Double or Nothing sets are shared with the other player.
+            </div>
+            <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
+              {(activeDnoResumes ?? []).map(item => {
+                const progression = item.progression;
+                const earned = Number(progression?.current_earned ?? 0);
+                const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
+                return (
+                  <div key={progression.id} className="readonly-bar" style={{display:"flex",flexDirection:"column",gap:7,background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:10,padding:12}}>
+                    <div style={{fontSize:12,fontWeight:800}}>vs {item.opponentName || progression?.opponent_name || "Opponent"}</div>
+                    <div style={{fontSize:10.5,color:"#9FC4B4"}}>Next wager: {"$"}{nextWager.toFixed(2)}</div>
+                    <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Continue Double or Nothing</button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <PracticeLinkCodeEntry onLinked={onLinked} />
+
         <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:18}}>
           <button type="button" onClick={onStart} className="office-list-item">
             <Plus size={16} /><span>New Practice Session</span>
@@ -680,9 +704,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         {opponents.length > 0 && (
           <div className="card">
             <div className="card__title">Your Opponents</div>
-            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginTop:4}}>
-              Want to see previous Practice sessions recorded before your account was linked? Redeem a linking code in <Link to="/me">My Profile</Link>.
-            </div>
             <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
               {opponents.map(o => {
                 const isManual = o.key.startsWith("o:");
@@ -852,6 +873,50 @@ function PracticeTypeStep({ session, setSession, onNext, onCancel }) {
 // Inline search to link a manually-typed practice opponent to a real
 // account. The scoped RPC returns full name and username, not private contact
 // details; the account holder must still confirm the link.
+function PracticeLinkCodeEntry({ onLinked }) {
+  const [code, setCode] = useState("");
+  const [status, setStatus] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const redeem = async () => {
+    const normalized = code.trim();
+    if (!normalized) return;
+    setSaving(true);
+    setStatus("");
+    const result = await db.redeemPracticeOpponentClaimCode(normalized);
+    setSaving(false);
+    if (result.ok) {
+      setCode("");
+      setStatus("Code accepted. Your Practice identity link is now awaiting confirmation.");
+      onLinked?.();
+    } else {
+      const messages = {
+        INVALID_CODE: "That linking code wasn't recognized.",
+        CODE_USED: "That linking code has already been used or revoked.",
+        CODE_EXPIRED: "That linking code has expired.",
+        OWN_CODE: "You cannot redeem a code you created yourself.",
+        PENDING_EXISTS: "A linking request is already waiting for this Practice identity.",
+        OPPONENT_UNAVAILABLE: "That Practice identity is no longer available to link.",
+      };
+      setStatus(messages[String(result.status ?? "")] || "The linking code could not be redeemed.");
+    }
+  };
+
+  return (
+    <div className="card" style={{marginBottom:14}}>
+      <div className="card__title">Connect a Practice identity</div>
+      <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginTop:4}}>
+        If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account.
+      </div>
+      <div style={{display:"flex",gap:7,marginTop:9}}>
+        <input className="input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} style={{flex:1}} />
+        <button type="button" className="btn-primary" onClick={redeem} disabled={!code.trim() || saving}>{saving ? "Connecting…" : "Connect"}</button>
+      </div>
+      {status && <div style={{fontSize:10.5,color:status.startsWith("Code accepted") ? "#8FD6B7" : "#F3A0A0",marginTop:7}}>{status}</div>}
+    </div>
+  );
+}
+
 function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -993,6 +1058,8 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
         opponentId: null,
         opponentName: p.name,
         opponentRating: p.rating,
+        opponentLinkedProfileId: null,
+        opponentClaimCode: "",
       }));
     } else if (person.practiceOpponent) {
       const o = person.practiceOpponent;
@@ -1003,6 +1070,8 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
         opponentId: o.id,
         opponentName: o.display_name || o.name,
         opponentRating: null,
+        opponentLinkedProfileId: o.linked_profile_id ?? null,
+        opponentClaimCode: "",
       }));
     }
     onNext();
@@ -1098,6 +1167,8 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
       opponentId: o.id,
       opponentName: o.name,
       opponentRating: null,
+      opponentLinkedProfileId: null,
+      opponentClaimCode: "",
     }));
     onNext();
   };
@@ -1501,10 +1572,51 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
 // ─── Step 2: game type ──────────────────────────────────────────────────────
 function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   const isSkills = session.practiceType === "skills_drills";
+  const [claimCode, setClaimCode] = useState(session.opponentClaimCode ?? "");
+  const [claimCodeLoading, setClaimCodeLoading] = useState(false);
+  const [claimCodeError, setClaimCodeError] = useState("");
+
+  useEffect(() => {
+    if (isSkills || session.opponentType !== "manual" || !session.opponentId || session.opponentLinkedProfileId || session.opponentClaimCode) return undefined;
+    let cancelled = false;
+    setClaimCodeLoading(true);
+    db.createPracticeOpponentClaimCode(session.opponentId).then(code => {
+      if (cancelled) return;
+      if (code) {
+        setClaimCode(code);
+        setSession(current => ({ ...current, opponentClaimCode: code }));
+      } else {
+        setClaimCodeError("A linking code could not be generated for this Practice identity.");
+      }
+      setClaimCodeLoading(false);
+    }).catch(error => {
+      if (!cancelled) {
+        setClaimCodeError(error?.message || "A linking code could not be generated for this Practice identity.");
+        setClaimCodeLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [isSkills, session.opponentType, session.opponentId, session.opponentLinkedProfileId, session.opponentClaimCode]);
+
   return (
     <>
       <PageHeader title="Practice" subtitle={isSkills ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
       <div className="tab-content">
+        {!isSkills && session.opponentType === "manual" && !session.opponentLinkedProfileId && (
+          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
+            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to this Practice identity</div>
+            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
+              Send this code to your opponent so they can connect their account to the Practice sessions recorded under this name.
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
+              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
+                {claimCodeLoading ? "Generating…" : claimCode || "Unavailable"}
+              </div>
+              {claimCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(claimCode)}>Copy</button>}
+            </div>
+            {claimCodeError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{claimCodeError}</div>}
+          </div>
+        )}
         <div className="card">
           <div className="card__title">Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
