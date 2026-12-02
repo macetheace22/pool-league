@@ -2083,7 +2083,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
             <div className="card__title" style={{color:"#5FCF9E"}}>{winner === "me" ? "You win!" : `${session.opponentName} wins!`}</div>
             {session.betMode === "double_or_nothing" && session.dnoProgressionId ? (
               <button className="btn-primary" style={{marginTop:10}} onClick={winner === "me" ? endDno : finish} disabled={recordStatus !== "ready" || savingResult}>
-                {savingResult ? (winner === "me" ? "Ending DNO…" : "Finishing…") : winner === "me" ? "End DNO" : "Finish Practice"}
+                {savingResult ? (winner === "me" ? "Ending DNO…" : "Finishing…") : winner === "me" ? "End Double or Nothing" : "Finish Practice"}
               </button>
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
