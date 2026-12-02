@@ -4310,11 +4310,13 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [showPw2, setShowPw2] = useState(false);
   const [error, setError]     = useState("");
   const [success, setSuccess] = useState("");
-  const [claimCode, setClaimCode] = useState("");
-  const [claiming, setClaiming]   = useState(false);
-  const [practiceClaimCode, setPracticeClaimCode] = useState("");
-  const [practiceClaimMessage, setPracticeClaimMessage] = useState("");
-  const [practiceClaimBusy, setPracticeClaimBusy] = useState(false);
+  const [linkCode, setLinkCode] = useState("");
+  const [linkCodeBusy, setLinkCodeBusy] = useState(false);
+  const [linkCodeMessage, setLinkCodeMessage] = useState("");
+  const [linkingPracticeOpponents, setLinkingPracticeOpponents] = useState([]);
+  const [linkingLeaguePlayers, setLinkingLeaguePlayers] = useState([]);
+  const [generatedLinkCodes, setGeneratedLinkCodes] = useState({});
+  const [generatingLinkCode, setGeneratingLinkCode] = useState("");
   const [practiceLinkRequests, setPracticeLinkRequests] = useState([]);
   const [practiceLinkMessage, setPracticeLinkMessage] = useState("");
 
@@ -4323,29 +4325,76 @@ function AccountSettings({ profile, onProfileRefresh }) {
     catch { setPracticeLinkRequests([]); }
   };
   useEffect(() => { refreshPracticeLinkRequests(); }, [profile.id]);
+
+  const captainTeamIds = getCaptainTeamIds(profile);
+  useEffect(() => {
+    let cancelled = false;
+    const loadLinkingTargets = async () => {
+      const manualPromise = db.listMyPracticeOpponents(profile.id).catch(() => []);
+      let leaguePlayers = [];
+      if (profile.role === "manager" || profile.role === "captain") {
+        const teams = await db.listAllTeamsWithContext().catch(() => []);
+        const eligibleTeams = (teams ?? []).filter(team =>
+          !team.isBye && team.isActiveSeason &&
+          (profile.role === "manager" || captainTeamIds.includes(team.id))
+        );
+        const rosters = await Promise.all(eligibleTeams.map(async team => ({
+          team,
+          players: await db.listRosterForTeam(team.id).catch(() => []),
+        })));
+        const byNumber = new Map();
+        rosters.forEach(({ team, players }) => players.filter(player => !player.hasAccount).forEach(player => {
+          if (!byNumber.has(player.num)) byNumber.set(player.num, { ...player, teamName: team.name });
+        }));
+        leaguePlayers = [...byNumber.values()];
+      }
+      const manualOpponents = await manualPromise;
+      if (!cancelled) {
+        setLinkingPracticeOpponents((manualOpponents ?? []).filter(opponent => !opponent.linked_profile_id));
+        setLinkingLeaguePlayers(leaguePlayers);
+      }
+    };
+    void loadLinkingTargets();
+    return () => { cancelled = true; };
+  }, [profile.id, profile.role, captainTeamIds.join("|")]);
+
+  const createProfileLinkCode = async (kind, target) => {
+    const key = kind === "practice" ? `practice:${target.id}` : `league:${target.num}`;
+    setGeneratingLinkCode(key);
+    setLinkCodeMessage("");
+    let code = null;
+    if (kind === "practice") {
+      code = await db.createPracticeOpponentClaimCode(target.id);
+    } else {
+      const result = await db.createPracticePlayerInviteCode(target.num);
+      code = result?.code ?? null;
+      if (result?.error) setLinkCodeMessage(result.error);
+    }
+    setGeneratingLinkCode("");
+    if (code) setGeneratedLinkCodes(current => ({ ...current, [key]: code }));
+    else if (kind === "practice") setLinkCodeMessage("The linking code could not be created. Please try again.");
+  };
+
   const actionablePracticeLinkRequests = practiceLinkRequests.filter(request =>
     request.status === "pending" && new Date(request.expires_at).getTime() > Date.now()
   );
-  const redeemPracticeClaimCode = async () => {
-    if (!practiceClaimCode.trim()) return;
-    setPracticeClaimBusy(true);
-    setPracticeClaimMessage("");
-    const result = await db.redeemPracticeOpponentClaimCode(practiceClaimCode);
-    setPracticeClaimBusy(false);
-    if (result.ok) {
-      setPracticeClaimCode("");
-      setPracticeClaimMessage("Claim request sent. The owner must approve before the practice history is linked.");
+  const redeemLinkCode = async () => {
+    if (!linkCode.trim()) return;
+    setLinkCodeBusy(true);
+    setLinkCodeMessage("");
+    const result = await db.redeemAccountLinkCode(linkCode);
+    setLinkCodeBusy(false);
+    if (result.error) {
+      setLinkCodeMessage(result.error);
+      return;
+    }
+    setLinkCode("");
+    if (result.type === "practice") {
+      setLinkCodeMessage("Practice identity request sent. The owner must approve before the history is linked.");
       await refreshPracticeLinkRequests();
     } else {
-      const messages = {
-        INVALID_CODE: "That claim code wasn't recognized.",
-        CODE_USED: "That claim code has already been used or revoked.",
-        CODE_EXPIRED: "That claim code has expired.",
-        OWN_CODE: "You can't redeem a claim code you created.",
-        PENDING_EXISTS: "There is already a pending identity request for this opponent.",
-        OPPONENT_UNAVAILABLE: "That practice opponent is no longer available to claim.",
-      };
-      setPracticeClaimMessage(messages[result.status] || "Couldn't redeem the code. Please try again.");
+      setLinkCodeMessage("Your IBA player identity is now connected. Matching historical Practice sessions will be available in your account.");
+      if (onProfileRefresh) await onProfileRefresh();
     }
   };
   const respondToPracticeLinkRequest = async (requestId, accept) => {
@@ -4460,16 +4509,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setNewPassword(""); setNewPassword2("");
     setError(""); setSuccess("Password updated."); setTimeout(()=>setSuccess(""),2500);
   };
-  const redeemCode = async () => {
-    if (!claimCode.trim()) return;
-    setClaiming(true);
-    const result = await db.claimInviteCode(claimCode.trim());
-    setClaiming(false);
-    if (result.error) { setError(result.error); return; }
-    setClaimCode("");
-    setError(""); setSuccess(`Access updated — you're now ${ROLES[result.role]?.label ?? result.role}.`); setTimeout(()=>setSuccess(""),3500);
-    if (onProfileRefresh) await onProfileRefresh();
-  };
 
   return (
     <>
@@ -4488,15 +4527,19 @@ function AccountSettings({ profile, onProfileRefresh }) {
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
           Your account is your permanent identity. Connect your Practice history and, if you play in the IBA league, your official league player identity here. These connections are independent—an IBA player number is not required to use Practice.
         </div>
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice identity</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>{actionablePracticeLinkRequests.some(request => request.link_type === "claim" && request.direction === "outgoing") ? "Practice identity claim awaiting approval" : "Connect a manual Practice opponent entry to this account using its claim code."}</div>
         <div className="field">
-          <Label>Claim a Practice Identity</Label>
+          <Label>Redeem a Linking Code</Label>
           <div style={{display:"flex",gap:8}}>
-            <input className="input" style={{fontSize:14,letterSpacing:"normal",textAlign:"left",textTransform:"none"}} value={practiceClaimCode} onChange={e=>setPracticeClaimCode(e.target.value)} placeholder="Paste claim code" autoCapitalize="none" />
-            <button className="btn-secondary" onClick={redeemPracticeClaimCode} disabled={!practiceClaimCode.trim()||practiceClaimBusy}>{practiceClaimBusy?"Checking…":"Submit"}</button>
+            <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value)} placeholder="Enter Practice or IBA code" autoCapitalize="characters" />
+            <button className="btn-secondary" onClick={redeemLinkCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Redeem"}</button>
           </div>
-          {practiceClaimMessage && <div className="success-msg" style={{marginTop:8}}>{practiceClaimMessage}</div>}
+          {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
+        </div>
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice identity</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>
+          {actionablePracticeLinkRequests.some(request => request.link_type === "claim" && request.direction === "outgoing")
+            ? "Practice identity claim awaiting approval."
+            : "Manual Practice history is linked after the opponent confirms your request."}
         </div>
         {practiceLinkMessage && <ErrorMsg>{practiceLinkMessage}</ErrorMsg>}
         {actionablePracticeLinkRequests.length > 0 ? (
@@ -4546,10 +4589,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
         ) : (
           <>
             <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:7}}>
-              <span style={{color:"#D6A85C",fontWeight:700}}>Not connected</span> · Already on an IBA roster? Ask your team captain for a player-specific invite code. Connecting it links your existing player number, roster membership, and league history; it does not create a new player record. Practice-only users can leave this blank.
+              <span style={{color:"#D6A85C",fontWeight:700}}>Not connected</span> · Already on an IBA roster? Ask your team captain for a player linking code. Redeem it in the shared field above to connect your existing player number, roster membership, and league history. Practice-only users can leave this blank.
             </div>
-            <div className="field"><input className="input input--code" value={claimCode} onChange={e=>setClaimCode(e.target.value)} placeholder="Player invite code" autoCapitalize="characters"/></div>
-            <button className="btn-secondary" onClick={redeemCode} disabled={!claimCode.trim()||claiming}>{claiming?"Checking…":"Connect IBA Player"}</button>
           </>
         )}
         {profile.role === "manager" && (
@@ -4559,6 +4600,39 @@ function AccountSettings({ profile, onProfileRefresh }) {
             <button className="btn-secondary" onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
           </div>
         )}
+      </div>
+      <div className="card">
+        <div className="card__title">Create Linking Codes</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>
+          Generate codes here for people who need to connect existing Practice history or an IBA player identity. Only identities you own or are authorized to manage are shown.
+        </div>
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice opponents</div>
+        {linkingPracticeOpponents.length === 0
+          ? <div className="dash-empty">No unlinked manual Practice opponents.</div>
+          : linkingPracticeOpponents.map(opponent => {
+            const key = `practice:${opponent.id}`;
+            return <div key={key} className="list-row">
+              <div className="list-row__body"><span className="list-row__name">{opponent.name}</span><span className="list-row__sub">Practice history</span></div>
+              {generatedLinkCodes[key]
+                ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
+                : <button className="btn-icon" onClick={() => createProfileLinkCode("practice", opponent)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
+            </div>;
+          })}
+        {(profile.role === "manager" || profile.role === "captain") && <>
+          <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",margin:"14px 0 6px"}}>IBA roster players</div>
+          {linkingLeaguePlayers.length === 0
+            ? <div className="dash-empty">No unlinked players on the rosters you manage.</div>
+            : linkingLeaguePlayers.map(player => {
+              const key = `league:${player.num}`;
+              return <div key={key} className="list-row">
+                <div className="list-row__body"><span className="list-row__name">{player.name}</span><span className="list-row__sub">Player {player.num} · {player.teamName}</span></div>
+                {generatedLinkCodes[key]
+                  ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
+                  : <button className="btn-icon" onClick={() => createProfileLinkCode("league", player)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
+              </div>;
+            })}
+        </>}
+        {linkCodeMessage && <ErrorMsg>{linkCodeMessage}</ErrorMsg>}
       </div>
       <div className="card">
         <div className="card__title">Username</div>
@@ -4660,10 +4734,6 @@ function ManageMyTeamPage({ teamId, profileId }) {
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [addMode, setAddMode] = useState(null); // null | "new" | "search" | "past"
-  const [codeGenFor, setCodeGenFor] = useState(null);
-  const [codeGenEmail, setCodeGenEmail] = useState("");
-  const [codeGenSaving, setCodeGenSaving] = useState(false);
-  const [generatedCodes, setGeneratedCodes] = useState({}); // { [playerNum]: code }
   const [newName, setNewName] = useState("");
   const [newNickname, setNewNickname] = useState("");
   const [adding, setAdding] = useState(false);
@@ -4762,19 +4832,6 @@ function ManageMyTeamPage({ teamId, profileId }) {
     setError(""); flash("Player removed."); await refresh();
   };
 
-  const openCodeGen = (p) => {
-    setCodeGenFor(p);
-    setCodeGenEmail(p.email || "");
-  };
-  const submitCodeGen = async (p) => {
-    setCodeGenSaving(true);
-    const result = await db.generatePlayerInviteCode(teamId, p.num, codeGenEmail);
-    setCodeGenSaving(false);
-    if (!result) { setError("Could not generate a code."); return; }
-    setError("");
-    setGeneratedCodes(prev => ({ ...prev, [p.num]: result.code }));
-  };
-
   const submitRoster = async () => {
     setSubmitting(true);
     const ok = await db.submitTeamRoster(teamId, profileId);
@@ -4801,9 +4858,9 @@ function ManageMyTeamPage({ teamId, profileId }) {
       <div className="card">
         <div className="card__title">Roster ({roster.length})</div>
         <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginBottom:8}}>
-          For a roster player who hasn't linked an account yet, generate a player-specific invite code and share it with them. They can redeem it during registration or later in Profile → Redeem Player Invite Code. The code connects their account to this existing player record; it does not add another roster player.
+          Players who haven't linked an account yet can receive a player linking code generated from <Link to="/me">My Profile</Link>. The code connects their account to this existing player record; it does not add another roster player.
         </div>
-        {!rosterChangesAllowed && <div className="readonly-bar">Starting Week 6, only league managers can add or remove players. You can still generate invite codes for players already on this roster.</div>}
+        {!rosterChangesAllowed && <div className="readonly-bar">Starting Week 6, only league managers can add or remove players.</div>}
         {roster.length===0 && <div className="empty-state" style={{border:"none"}}>No players on this roster yet.</div>}
         <div className="team-select-list">
           {roster.map(p => (
@@ -4813,35 +4870,8 @@ function ManageMyTeamPage({ teamId, profileId }) {
                   <span className="list-row__name">{p.name}{p.nickname?` "${p.nickname}"`:""}</span>
                   <span className="list-row__sub">{p.rating!=null ? `Rating ${p.rating}` : "Needs rating"}{p.hasAccount ? " · account linked" : " · account not linked"}</span>
                 </div>
-                {!p.hasAccount && (
-                  <button className="btn-icon-sm" onClick={()=>openCodeGen(p)} aria-label="Generate invite code"><Key size={13}/></button>
-                )}
                 {rosterChangesAllowed && <button className="btn-icon-sm" onClick={()=>removePlayer(p.num)} aria-label="Remove player"><Trash2 size={13}/></button>}
               </div>
-              {codeGenFor?.num === p.num && (
-                <div style={{padding:"10px 12px",borderTop:"1px solid #2A2A2A"}}>
-                  {!generatedCodes[p.num] ? (
-                    <div style={{display:"flex",flexDirection:"column",gap:8}}>
-                      <div className="field" style={{margin:0}}><Label>Email (optional, for sending later)</Label>
-                        <input className="input" type="email" value={codeGenEmail} onChange={e=>setCodeGenEmail(e.target.value)} placeholder={p.email || "player@example.com"}/>
-                      </div>
-                      <div style={{display:"flex",gap:6}}>
-                        <button className="btn-primary" onClick={()=>submitCodeGen(p)} disabled={codeGenSaving}>{codeGenSaving?"Generating…":"Generate Code"}</button>
-                        <button className="btn-sm" onClick={()=>setCodeGenFor(null)}>Cancel</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{display:"flex",flexDirection:"column",gap:6}}>
-                      <div style={{fontSize:11.5,color:"#9A9A9A"}}>Share this code with {p.name} — they enter it after creating an account.</div>
-                      <div style={{display:"flex",alignItems:"center",gap:8}}>
-                        <span style={{fontFamily:"'JetBrains Mono',monospace",fontSize:20,fontWeight:700,color:"#5FCF9E",letterSpacing:2}}>{generatedCodes[p.num]}</span>
-                        <button className="btn-icon-sm" onClick={()=>{navigator.clipboard?.writeText(generatedCodes[p.num]);}} aria-label="Copy code"><Copy size={13}/></button>
-                      </div>
-                      <button className="btn-sm" onClick={()=>setCodeGenFor(null)}>Done</button>
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           ))}
         </div>
