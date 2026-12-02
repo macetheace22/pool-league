@@ -535,7 +535,7 @@ describe("league player identity claim onboarding", () => {
     expect(admin).toContain("This is your league-wide player identity");
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).toContain("Identity &amp; Connections");
-    expect(accountSettings).toContain("Connect IBA Player");
+    expect(accountSettings).toContain("Redeem a Linking Code");
     expect(accountSettings).toContain("it does not create a new player record");
     expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
     expect(accountSettings).not.toContain('<div className="card__title">Player Number</div>');
@@ -623,15 +623,16 @@ describe("Section 102 practice opponent claim codes", () => {
     }
   });
 
-  it("exposes claim-code APIs in Profile while keeping opponent-specific code generation in Practice", () => {
+  it("exposes both claim-code APIs and generation in Profile", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
     expect(db).toContain('supabase.rpc("create_practice_opponent_claim_code"');
     expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
-    expect(admin).toContain("Claim a Practice Identity");
-    expect(admin).toContain("The owner must approve before the practice history is linked.");
+    expect(admin).toContain("Redeem a Linking Code");
+    expect(admin).toContain("The owner must approve before the history is linked.");
     expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
+    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
     expect(practice).not.toContain("generateClaimCode(o.opponentId)");
     expect(admin).toContain('request.link_type === "claim"');
     expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
@@ -1456,6 +1457,7 @@ describe("Practice player-number account linking", () => {
     const practice = read("src/Practice.jsx");
     const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
     expect(db).toContain('supabase.rpc("create_practice_player_invite_code"');
+    const admin = read("src/AdminApp.jsx");
     expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
     expect(practice).not.toContain("generatePlayerInviteCode(o.playerNum)");
     expect(sql).toContain("v_role is distinct from 'manager'");
