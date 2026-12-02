@@ -49,6 +49,8 @@ export function ActiveSessionProvider({ children }) {
     if (activeSession?.type === "practice" && !isResumablePracticeSession(activeSession)) clearActiveSession();
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
 
+  const isViewingSession = activeSession?.route?.split("?")[0] === location.pathname;
+
   // A shared Practice match can be completed by the other player on a
   // different device. The local Resume card is only a cached snapshot, so
   // reconcile it against the authoritative unfinished-game list whenever
@@ -91,7 +93,6 @@ export function ActiveSessionProvider({ children }) {
   }, [activeSession?.type, activeSession?.data?.session?.gameId, profileId, isViewingSession]);
 
   const value = useMemo(() => ({ activeSession, setActiveSession, clearActiveSession }), [activeSession, setActiveSession, clearActiveSession]);
-  const isViewingSession = activeSession?.route?.split("?")[0] === location.pathname;
   return (
     <ActiveSessionContext.Provider value={value}>
       {children}
