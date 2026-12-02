@@ -667,7 +667,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
 
         {(activeDnoResumes ?? []).length > 0 && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing in Progress</div>
+            <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing Match in Progress</div>
             <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>
               Your active Double or Nothing sets are shared with the other player.
             </div>

@@ -154,8 +154,8 @@ export function ActiveSessionProvider({ children }) {
             const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
             return (
               <div key={progression.id} style={{marginTop:showPracticeResume || index > 0 ? 12 : 0,paddingTop:showPracticeResume || index > 0 ? 10 : 0,borderTop:showPracticeResume || index > 0 ? "1px solid rgba(255,255,255,.16)" : 0}}>
-                <div className="next-match-card__eyebrow">Double or Nothing in Progress</div>
-                <div className="next-match-card__opponent">{item.opponentName || progression?.opponent_name || "Opponent"} · Next wager: ${nextWager.toFixed(2)}</div>
+                <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing Match in Progress</div>
+                <div className="next-match-card__opponent" style={{fontSize:14}}>{item.opponentName || progression?.opponent_name || "Opponent"} · Next wager: ${nextWager.toFixed(2)}</div>
                 <div style={{marginTop:8}}>
                   <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(progression.id)}`)}>Resume Practice</button>
                 </div>
