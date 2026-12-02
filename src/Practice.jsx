@@ -257,7 +257,9 @@ export default function Practice() {
       subtitle: [gameTypeLabel(sessionToResume.gameType), `${sessionToResume.myScore}–${sessionToResume.opponentScore}`].filter(Boolean).join(" · "),
       data: { phase: nextPhase, startedByUser: true, session: practiceSessionSnapshot(sessionToResume) },
     });
-    setPhase(nextPhase);
+    // Use the same authoritative DB rehydration path as the Home/global
+    // Resume button. Do not jump directly into PlayStep from the list row.
+    setPhase("resume");
   };
 
   const discardUnfinishedGame = async (game) => {
