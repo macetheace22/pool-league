@@ -927,7 +927,7 @@ function PracticeTypeStep({ session, setSession, onNext, onCancel }) {
 // Inline search to link a manually-typed practice opponent to a real
 // account. The scoped RPC returns full name and username, not private contact
 // details; the account holder must still confirm the link.
-function PracticeLinkCodeEntry({ onLinked, contextual = false }) {
+function PracticeLinkCodeEntry({ onLinked }) {
   const [code, setCode] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
@@ -958,11 +958,9 @@ function PracticeLinkCodeEntry({ onLinked, contextual = false }) {
 
   return (
     <div className="card" style={{marginBottom:14}}>
-      <div className="card__title">{contextual ? "Connect your Practice history" : "Connect a Practice identity"}</div>
+      <div className="card__title">Connect a Practice identity</div>
       <div className="practice-claim-code-entry__help">
-        {contextual
-          ? "If your opponent has already created Practice sessions under your name, ask them for a linking code. Enter it here to connect those sessions to your account."
-          : "If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account."} You can also manage linking codes in <Link to="/me">My Profile</Link>.
+        If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account. You can also manage linking codes in <Link to="/me">My Profile</Link>.
       </div>
       <div className="practice-claim-code-entry__row">
         <input className="input practice-claim-code-entry__input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} />
@@ -1675,7 +1673,7 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to this Practice identity</div>
             <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to your opponent so they can connect their account to the Practice sessions recorded under this name.
+              Send this code to your opponent. They can enter it on the Practice page to connect these sessions to their account. You can manage linking codes in <Link to="/me" style={{color:"#9FC4B4",textDecoration:"underline",textUnderlineOffset:2}}>My Profile</Link>.
             </div>
             <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
               <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
@@ -2305,9 +2303,6 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="error-msg">{recordError}</div>
             <button className="btn-secondary" style={{marginTop:10}} onClick={() => { setRecordStatus("checking"); setRecordAttempt(n => n + 1); }}>Retry</button>
           </div>
-        )}
-        {recordStatus === "ready" && session.practiceType === "opponent" && session.opponentType === "manual" && !session.opponentLinkedProfileId && (
-          <PracticeLinkCodeEntry contextual />
         )}
         {recordStatus === "ready" && session.practiceType === "opponent" && session.opponentType === "manual" && session.opponentId && (
           <div className="card" style={{marginBottom:10}}>
