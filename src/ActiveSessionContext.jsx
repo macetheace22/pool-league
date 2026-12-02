@@ -49,6 +49,47 @@ export function ActiveSessionProvider({ children }) {
     if (activeSession?.type === "practice" && !isResumablePracticeSession(activeSession)) clearActiveSession();
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
 
+  // A shared Practice match can be completed by the other player on a
+  // different device. The local Resume card is only a cached snapshot, so
+  // reconcile it against the authoritative unfinished-game list whenever
+  // this browser is away from the Practice route and periodically thereafter.
+  // A failed request is treated as transient and must not erase the snapshot.
+  useEffect(() => {
+    const gameId = activeSession?.type === "practice" ? activeSession.data?.session?.gameId : null;
+    if (!profileId || !gameId || isViewingSession) return undefined;
+    let cancelled = false;
+    const reconcile = async () => {
+      try {
+        const unfinished = await db.listMyUnfinishedPracticeGames(profileId);
+        if (cancelled) return;
+        const stillUnfinished = (unfinished ?? []).some(game => String(game.id) === String(gameId));
+        if (!stillUnfinished) {
+          setActiveSessionState(current => {
+            if (current?.type !== "practice" || String(current.data?.session?.gameId) !== String(gameId)) return current;
+            try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage is optional */ }
+            return null;
+          });
+        }
+      } catch {
+        // Keep the Resume card if the check failed; a transient network or
+        // authorization error is not evidence that the match was completed.
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reconcile();
+    };
+    void reconcile();
+    const intervalId = window.setInterval(onVisible, 15000);
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [activeSession?.type, activeSession?.data?.session?.gameId, profileId, isViewingSession]);
+
   const value = useMemo(() => ({ activeSession, setActiveSession, clearActiveSession }), [activeSession, setActiveSession, clearActiveSession]);
   const isViewingSession = activeSession?.route?.split("?")[0] === location.pathname;
   return (
