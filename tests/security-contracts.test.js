@@ -1361,8 +1361,13 @@ describe("completed Practice match wager editing", () => {
     expect(sql).toContain("Compatibility overload for app tabs that were open before the frontend deploy");
     expect(sql).toMatch(/revoke all on function public\.update_completed_practice_wagers\(uuid,\s*text,\s*numeric\) from public,\s*anon/i);
     expect(sql).toContain("grant execute on function public.update_completed_practice_wagers(uuid, text, numeric) to authenticated");
-    expect(db).not.toContain("p_bet_mode: betMode");
-    expect(db).not.toContain("p_bet_amount: betAmount");
+    const sharedConfigSql = read("supabase/migrations/20261202150000_shared_practice_wager_configuration.sql");
+    expect(db).toContain('supabase.rpc("update_practice_game_wager_config"');
+    expect(db).toContain("p_bet_mode: betMode");
+    expect(db).toContain("p_bet_amount: Number(betAmount)");
+    expect(sharedConfigSql).toContain("created_by = v_caller or shared_with_profile_id = v_caller");
+    expect(sharedConfigSql).toContain("grant execute on function public.update_practice_game_wager_config(uuid, text, numeric, uuid) to authenticated");
+    expect(sharedConfigSql).toContain("revoke execute on function public.update_practice_game_wager_config(uuid, text, numeric, uuid) from public, anon");
   });
 });
 describe("Single Game practice scoring", () => {
