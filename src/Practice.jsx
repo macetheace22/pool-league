@@ -906,7 +906,7 @@ function PracticeLinkCodeEntry({ onLinked }) {
     <div className="card" style={{marginBottom:14}}>
       <div className="card__title">Connect a Practice identity</div>
       <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginTop:4}}>
-        If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account.
+        If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account. You can also manage linking codes in <Link to="/me" style={{color:"#9FC4B4"}}>My Profile</Link>.
       </div>
       <div style={{display:"flex",gap:7,marginTop:9}}>
         <input className="input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} style={{flex:1}} />
