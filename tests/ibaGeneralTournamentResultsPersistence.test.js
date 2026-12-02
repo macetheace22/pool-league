@@ -44,7 +44,7 @@ function mockClient() {
   };
 
   return {
-    from: chain,
+    client: { from: chain },
     calls,
   };
 }
