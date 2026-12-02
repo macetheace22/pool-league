@@ -554,7 +554,7 @@ export default function Practice() {
     rawOpponents={opponents}
     onStart={startSession}
     onResume={resumeUnfinishedGame}
-    onResumeDno={(item) => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`)}
+    onResumeDno={(item) => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`, { replace: true })}
     activeDnoResumes={activeDnoResumes ?? []}
     onDiscardUnfinished={discardUnfinishedGame}
     onDeleteIncomplete={deleteIncompleteHistoryGame}
