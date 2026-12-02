@@ -1498,3 +1498,30 @@ describe("unified Profile linking codes and conditional DNO guidance", () => {
     expect(practice).toContain("DNO carries forward only after a completed win.");
   });
 });
+
+
+describe("shared DNO continuation after opponent win", () => {
+  it("loads an opponent-owned active progression only through a protected RPC", () => {
+    const db = read("src/db.js");
+    const sql = read("supabase-schema-section-121-practice-dno-shared-continuation.sql");
+    const practice = read("src/Practice.jsx");
+    expect(db).toContain('supabase.rpc("get_active_dno_progression"');
+    expect(db).toContain("profilePlayerNum");
+    expect(sql).toContain("create or replace function public.get_active_dno_progression(text)");
+    expect(sql).toContain("caller.player_num = p_opponent_player_num");
+    expect(sql).toContain("p.opponent_player_num = p_opponent_player_num");
+    expect(sql).toContain("revoke all on function public.get_active_dno_progression(text) from public, anon");
+    expect(sql).toContain("grant execute on function public.get_active_dno_progression(text) to authenticated");
+    expect(sql).toContain("or opponent_player_num = v_caller_player_num");
+    expect(practice).toContain("profilePlayerNum: profile?.player_num ?? null");
+    expect(practice).toContain("Active DNO with");
+    expect(practice).toContain("continue this progression");
+  });
+
+  it("keeps the existing shared unfinished match attached to the same DNO progression", () => {
+    const sql = read("supabase-schema-section-121-practice-dno-shared-continuation.sql");
+    expect(sql).toContain("p_practice_game_id");
+    expect(sql).toContain("p_progression_id");
+    expect(sql).toContain("dno_progression_id = v_progression.id");
+  });
+});
