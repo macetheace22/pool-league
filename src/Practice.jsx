@@ -350,32 +350,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   const [linkingKey, setLinkingKey] = useState(null);
   const [selectedGameId, setSelectedGameId] = useState(null);
   const requestedGameOpenedRef = useRef(false);
-  const [generatedClaimCodes, setGeneratedClaimCodes] = useState({});
-  const [playerInviteCodeErrors, setPlayerInviteCodeErrors] = useState({});
-  const [generatingClaimCodeFor, setGeneratingClaimCodeFor] = useState(null);
 
-  const generateClaimCode = async (opponentId) => {
-    setGeneratingClaimCodeFor(opponentId);
-    const code = await db.createPracticeOpponentClaimCode(opponentId);
-    setGeneratingClaimCodeFor(null);
-    if (code) setGeneratedClaimCodes(prev => ({ ...prev, [opponentId]: code }));
-  };
-
-  const generatePlayerInviteCode = async (playerNum) => {
-    const key = `p:${playerNum}`;
-    setGeneratingClaimCodeFor(key);
-    setPlayerInviteCodeErrors(prev => ({ ...prev, [playerNum]: null }));
-    const result = await db.createPracticePlayerInviteCode(playerNum);
-    setGeneratingClaimCodeFor(null);
-    if (result?.code) {
-      setGeneratedClaimCodes(prev => ({ ...prev, [key]: result.code }));
-    } else {
-      setPlayerInviteCodeErrors(prev => ({
-        ...prev,
-        [playerNum]: result?.error || "The invite code could not be created. Please try again.",
-      }));
-    }
-  };
 
   // Fold legacy manual opponent records into the linked account identity.
   // Prefer durable opponent/profile IDs; use a conservative name alias only
@@ -488,6 +463,9 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         {opponents.length > 0 && (
           <div className="card">
             <div className="card__title">Your Opponents</div>
+            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginTop:4}}>
+              To help another player connect previous Practice sessions, generate a linking code in <Link to="/me">My Profile</Link>.
+            </div>
             <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
               {opponents.map(o => {
                 const isManual = o.key.startsWith("o:");
@@ -506,40 +484,13 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                           </div>
                         </div>
                         {isManual && !linked && !linkedAccountNames.has(normalizeOpponentName(o.name)) && !linkedAccountAliases.has(opponentNameAlias(o.name)) && (
-                          <div style={{display:"flex",flex:"0 0 156px",justifyContent:"flex-end",gap:6,minWidth:0}}>
-                            <button className="btn-icon" style={{boxSizing:"border-box",width:75,minWidth:75,minHeight:36,padding:"7px 6px",fontSize:12,lineHeight:1.15,whiteSpace:"normal",overflowWrap:"anywhere",textAlign:"center"}} onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
-                            <button className="btn-icon" style={{boxSizing:"border-box",width:75,minWidth:75,minHeight:36,padding:"7px 6px",fontSize:12,lineHeight:1.15,whiteSpace:"normal",overflowWrap:"anywhere",textAlign:"center"}} onClick={async (e)=>{e.stopPropagation(); await generateClaimCode(o.opponentId);}} disabled={generatingClaimCodeFor===o.opponentId}>
-                              {generatingClaimCodeFor===o.opponentId?"…":"Claim Code"}
-                            </button>
-                          </div>
-                        )}
-                        {isLeaguePlayer && (
-                          <button className="btn-icon" style={{boxSizing:"border-box",width:86,minWidth:86,minHeight:36,padding:"7px 6px",fontSize:12,lineHeight:1.15,whiteSpace:"normal",overflowWrap:"anywhere",textAlign:"center"}} onClick={async (e)=>{e.stopPropagation(); await generatePlayerInviteCode(o.playerNum);}} disabled={generatingClaimCodeFor===o.key}>
-                            {generatingClaimCodeFor===o.key?"…":"Invite Code"}
-                          </button>
+                          <button className="btn-icon" style={{boxSizing:"border-box",minWidth:92,minHeight:36,padding:"7px 8px",fontSize:12,whiteSpace:"normal"}} onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
                         )}
                         <ChevronRight size={14} color="#6A6A6A" />
                       </div>
                     </div>
                     {linkingKey === o.key && (
                       <LinkOpponentPanel opponentId={o.opponentId} onDone={() => { setLinkingKey(null); onLinked(); }} onCancel={() => setLinkingKey(null)} />
-                    )}
-                    {!linked && generatedClaimCodes[o.opponentId] && (
-                      <div className="readonly-bar" style={{marginTop:5,display:"flex",flexDirection:"column",gap:6}}>
-                        <span>Share this code with the player. Expires in 7 days.</span>
-                        <strong style={{fontSize:13,letterSpacing:1.2,wordBreak:"break-all"}}>{generatedClaimCodes[o.opponentId]}</strong>
-                        <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedClaimCodes[o.opponentId])}>Copy Code</button>
-                      </div>
-                    )}
-                    {isLeaguePlayer && generatedClaimCodes[o.key] && (
-                      <div className="readonly-bar" style={{marginTop:5,display:"flex",flexDirection:"column",gap:6}}>
-                        <span>Share this player invite code with the league player. It expires in 30 days. They should redeem it while signed in to their existing account.</span>
-                        <strong style={{fontSize:13,letterSpacing:1.2,wordBreak:"break-all"}}>{generatedClaimCodes[o.key]}</strong>
-                        <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedClaimCodes[o.key])}>Copy Code</button>
-                      </div>
-                    )}
-                    {isLeaguePlayer && playerInviteCodeErrors[o.playerNum] && (
-                      <div role="status" style={{marginTop:5,fontSize:11,color:"#FCA5A5"}}>{playerInviteCodeErrors[o.playerNum]}</div>
                     )}
                   </div>
                 );
@@ -1960,7 +1911,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onBack, on
               {betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}
             </div>
             {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
-            <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game" ? "Single Game supports Single Wager only." : "DNO carries forward only after a completed win. A loss ends the progression at $0. End DNO after a completed win to lock in the amount already earned."}</div>
+            <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game"
+              ? "Single Game supports Single Wager only."
+              : selectedBetMode === "double_or_nothing"
+                ? "DNO carries forward only after a completed win. A loss ends the progression at $0. End DNO after a completed win to lock in the amount already earned."
+                : null}</div>
           </div>
         )}
         <div className="play-tally">
