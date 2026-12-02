@@ -1507,7 +1507,7 @@ describe("shared DNO continuation after opponent win", () => {
     const practice = read("src/Practice.jsx");
     expect(db).toContain('supabase.rpc("get_active_dno_progression"');
     expect(db).toContain("profilePlayerNum");
-    expect(sql).toContain("create or replace function public.get_active_dno_progression(text)");
+    expect(sql).toContain("create or replace function public.get_active_dno_progression(p_opponent_player_num text)");
     expect(sql).toContain("caller.player_num = p_opponent_player_num");
     expect(sql).toContain("p.opponent_player_num = p_opponent_player_num");
     expect(sql).toContain("revoke all on function public.get_active_dno_progression(text) from public, anon");
