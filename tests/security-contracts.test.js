@@ -631,7 +631,8 @@ describe("Section 102 practice opponent claim codes", () => {
     expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
     expect(admin).toContain("Claim a Practice Identity");
     expect(admin).toContain("The owner must approve before the practice history is linked.");
-    expect(practice).toContain("generateClaimCode(o.opponentId)");
+    expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
+    expect(practice).not.toContain("generateClaimCode(o.opponentId)");
     expect(admin).toContain('request.link_type === "claim"');
     expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
   });
