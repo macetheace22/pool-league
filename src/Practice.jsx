@@ -1323,6 +1323,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           {removeMessage && (
             <div className="error-msg" role="alert" style={{marginTop:8}}>{removeMessage}</div>
           )}
+          {createMessage && (
+            <div className="error-msg" role="alert" style={{marginTop:8}}>{createMessage}</div>
+          )}
 
           {query.trim().length >= 2 && people.length === 0 && (
             <div className="dash-empty" style={{margin:"8px 0 12px"}}>
