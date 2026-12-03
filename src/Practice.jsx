@@ -725,7 +725,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           </div>
         )}
 
-        {(rawOpponents ?? []).some(opponent => !opponent.linked_profile_id) && (
+        {!(rawOpponents ?? []).some(opponent => opponent.linked_profile_id) && (
           <PracticeLinkCodeEntry onLinked={onLinked} />
         )}
 
@@ -2014,7 +2014,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         }
       } catch (error) {
         if (!cancelled) {
-          setRecordError(error?.message || "Unable to prepare this practice game.");
+          setRecordError("The practice game could not be created or recovered.");
           setRecordStatus("error");
         }
       }
