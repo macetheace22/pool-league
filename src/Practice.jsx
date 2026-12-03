@@ -534,7 +534,7 @@ export default function Practice() {
       onNext={(type) => changePhase(type === "skills_drills" ? "config" : "opponent")} onCancel={cancelSession} />);
   }
   if (phase === "opponent") {
-    return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []}
+    return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []} unfinishedGames={unfinishedGames ?? []}
       onNext={() => changePhase("config")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
   }
   if (phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
@@ -1024,7 +1024,7 @@ function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
   );
 }
 
-function OpponentStep({ profile, session, setSession, history, onNext, onBack, onCancel }) {
+function OpponentStep({ profile, session, setSession, history, unfinishedGames, onNext, onBack, onCancel }) {
   const [query, setQuery] = useState("");
   const [sortField, setSortField] = useState("first");
   const [results, setResults] = useState([]);
@@ -1105,6 +1105,17 @@ function OpponentStep({ profile, session, setSession, history, onNext, onBack, o
     .sort(comparePeople);
 
   const pickPerson = (person) => {
+    const openMatch = (unfinishedGames ?? []).find(game => {
+      if (person.leaguePlayer && String(game.opponent_player_num ?? "") === String(person.leaguePlayer.num ?? "")) return true;
+      if (person.practiceOpponent && String(game.opponent_id ?? "") === String(person.practiceOpponent.id ?? "")) return true;
+      return false;
+    });
+    if (openMatch) {
+      setCreateMessage(`You already have an open Practice match against ${person.name}. Resume that match before starting another one against this opponent.`);
+      return;
+    }
+
+    setCreateMessage("");
     if (person.leaguePlayer) {
       const p = person.leaguePlayer;
       setSession(s => ({
@@ -1906,8 +1917,14 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
       try {
         let existing = await db.getPracticeGame(session.gameId, profile.id);
         if (!existing) {
-          existing = await db.createPracticeGame({ id: session.gameId, ...practiceGameRow(profile, session) });
-          if (!existing) existing = await db.getPracticeGame(session.gameId, profile.id);
+          try {
+            existing = await db.createPracticeGame({ id: session.gameId, ...practiceGameRow(profile, session) });
+          } catch (createError) {
+            // A second mount can race the first insert on the same UUID.
+            // Re-read before surfacing the database error.
+            existing = await db.getPracticeGame(session.gameId, profile.id);
+            if (!existing) throw createError;
+          }
         }
         if (!existing) throw new Error("The practice session could not be created or recovered.");
         if (!cancelled) setRecordStatus("ready");
