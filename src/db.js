@@ -3252,7 +3252,8 @@ export async function cancelPracticeOpponentLinkRequest(requestId) {
 // shared with shot_events.context_id and survives active-session restoration.
 export async function createPracticeGame(row) {
   const { data, error } = await supabase.from("practice_games").insert(row).select().single();
-  return error ? null : data;
+  if (error) throw error;
+  return data;
 }
 export async function getActiveDnoProgression({
   profileId,
