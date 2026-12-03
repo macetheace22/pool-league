@@ -519,7 +519,7 @@ export default function Practice() {
         <div style={{fontSize:10.5,color:"#9FC4B4",marginTop:8}}>Continue the same progression against this opponent, or end it and keep the winnings earned so far.</div>
         <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:14}}>
           <button type="button" className="btn-primary" onClick={continueDno}>Continue Double or Nothing</button>
-          <button type="button" className="btn-secondary" style={{background:"#A3A3A3",color:"#171717",borderColor:"#A3A3A3"}} onClick={endDno}>End Double or Nothing</button>
+          <button type="button" className="btn-secondary" style={{background:"#555555",color:"#F2F2F2",borderColor:"#666666"}} onClick={endDno}>End Double or Nothing</button>
         </div>
       </div>
     </div></>);
@@ -2407,7 +2407,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             </div>
             {err && <div className="error-msg" style={{marginTop:8}}>{err}</div>}
             <button className="btn-primary" style={{marginTop:10}} onClick={recordGame} disabled={savingResult || recordStatus !== "ready"}>{savingResult ? "Saving…" : "Submit Game Score"}</button>
-            {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#A3A3A3",color:"#171717",borderColor:"#A3A3A3"}} onClick={undoLastGame} disabled={savingResult}>{savingResult ? "Saving…" : "Undo Last Game"}</button>}
+            {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#555555",color:"#F2F2F2",borderColor:"#666666"}} onClick={undoLastGame} disabled={savingResult}>{savingResult ? "Saving…" : "Undo Last Game"}</button>}
           </div>
         )}
 
@@ -2424,14 +2424,14 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
                   {savingResult ? "Saving…" : "Continue Double or Nothing"}
                 </button>
-                <button className="btn-secondary" style={{marginTop:8,background:"#A3A3A3",color:"#171717",borderColor:"#A3A3A3"}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
+                <button className="btn-secondary" style={{marginTop:8,background:"#555555",color:"#F2F2F2",borderColor:"#666666"}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
                   {savingResult ? "Saving…" : "End Double or Nothing"}
                 </button>
               </>
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
             )}
-            {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#A3A3A3",color:"#171717",borderColor:"#A3A3A3"}} onClick={undoLastGame} disabled={savingResult}>Undo Last Game</button>}
+            {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#555555",color:"#F2F2F2",borderColor:"#666666"}} onClick={undoLastGame} disabled={savingResult}>Undo Last Game</button>}
           </div>
         )}
 
