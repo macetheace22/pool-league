@@ -209,8 +209,8 @@ export function TournamentsPage() {
     return () => { active = false; };
   }, [selectedGeneralId]);
 
-  const markerGeneral = marker;
   const teamPerformance = buildIbaTeamPerformance(entries, matches);
+  const entryById = new Map(entries.map(entry => [entry.id, entry]));
   const rankedEntries = [...entries].sort((a, b) => {
     const left = teamPerformance.get(a.id), right = teamPerformance.get(b.id);
     return (right.wins - left.wins) || (right.pointsFor - left.pointsFor) || (right.pointsAgainst - left.pointsAgainst) || String(a.team_name || "").localeCompare(String(b.team_name || ""));
