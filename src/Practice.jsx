@@ -805,10 +805,8 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </span>
                   <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
                 </button>
-                {(g.viewer_perspective === "creator" || g.viewer_perspective === "linked")
-                  && g.bet_mode !== "double_or_nothing"
-                  && g.winner == null
-                  && !g.completed_at && (
+                {(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && (
+                  g.bet_mode !== "double_or_nothing" && g.winner == null && !g.completed_at ? (
                     <button
                       type="button"
                       aria-label="Delete incomplete practice match"
@@ -823,6 +821,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     >
                       <Trash2 size={15} />
                     </button>
+                  ) : null
                 )}
               </div>
               {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
