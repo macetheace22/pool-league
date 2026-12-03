@@ -683,7 +683,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </div>
                   <div style={{display:"flex",gap:8}}>
                     <button type="button" className="btn-primary" style={{flex:1}} onClick={() => onResume(game)}>Resume</button>
-                    <button type="button" className="btn-secondary" style={{flex:1,color:"#F87171",borderColor:"#7F3030"}} onClick={() => onDiscardUnfinished(game)}>Discard</button>
+                    <button type="button" className="btn-secondary" style={{flex:1,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={() => onDiscardUnfinished(game)}>Discard</button>
                   </div>
                 </div>
               ))}
@@ -713,10 +713,10 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                     <div style={{fontSize:10.5,color:"#9FC4B4"}}>Next wager: {"$"}{nextWager.toFixed(2)}</div>
                     <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Resume Practice</button>
                     {unfinishedDnoGame && (
-                      <button type="button" className="btn-secondary" style={{color:"#F87171",borderColor:"#7F3030"}}
+                      <button type="button" className="btn-secondary" style={{background:"#F87171",color:"#171717",borderColor:"#F87171"}}
                         onClick={() => onDiscardUnfinished(unfinishedDnoGame)}>Discard unfinished match</button>
                     )}
-                    <button type="button" className="btn-secondary" style={{color:"#F87171",borderColor:"#7F3030"}}
+                    <button type="button" className="btn-secondary" style={{background:"#F87171",color:"#171717",borderColor:"#F87171"}}
                       onClick={() => onDeleteDnoProgression(progression)}>Delete entire Double or Nothing history</button>
                   </div>
                 );
@@ -806,22 +806,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
                 </button>
                 {(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && (
-                  g.bet_mode === "double_or_nothing" && g.dno_progression_id ? (
-                    <button
-                      type="button"
-                      aria-label="Delete entire Double or Nothing history"
-                      title="Delete entire Double or Nothing history"
-                      className="btn-icon"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        onDeleteDnoProgression({ id: g.dno_progression_id });
-                      }}
-                      style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  ) : g.winner == null && !g.completed_at ? (
+                  g.bet_mode !== "double_or_nothing" && g.winner == null && !g.completed_at ? (
                     <button
                       type="button"
                       aria-label="Delete incomplete practice match"
@@ -832,7 +817,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         event.stopPropagation();
                         onDeleteIncomplete(g);
                       }}
-                      style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}
+                      style={{background:"#F87171",color:"#171717",borderColor:"#F87171",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -886,7 +871,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   </button>
                   {g.viewer_perspective === "creator" && g.winner == null && !g.completed_at && <button type="button" aria-label="Delete incomplete practice match" title="Delete incomplete practice match" className="btn-icon"
                     onClick={(event) => { event.preventDefault(); event.stopPropagation(); onDeleteIncomplete(g); }}
-                    style={{color:"#F87171",borderColor:"#7F3030",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}><Trash2 size={15}/></button>}
+                    style={{background:"#F87171",color:"#171717",borderColor:"#F87171",minWidth:40,display:"flex",alignItems:"center",justifyContent:"center"}}><Trash2 size={15}/></button>}
                 </div>
                 {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
               </div>
@@ -1951,7 +1936,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
           <div className="card__title">Track a Rack</div>
           <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile?.player_num ?? null, profileId: profile?.id ?? null, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You" }} opponentNum={null} gameType={session.gameType} />
           <button className="btn-primary" style={{marginTop:12}} onClick={finish}>Finish Practice</button>
-          <button className="btn-secondary" style={{marginTop:8,color:"#F87171",borderColor:"#7F3030"}} onClick={onDiscard} disabled={recordStatus !== "ready"}>Discard Practice</button>
+          <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={onDiscard} disabled={recordStatus !== "ready"}>Discard Practice</button>
         </div>}
         <button className="btn-secondary" onClick={onBack}>← Back to Game Type</button>
       </div>
@@ -2466,7 +2451,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         )}
         <button className="btn-secondary" onClick={onBack}>← Back to Setup</button>
         <button className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome}>← Back to Practice</button>
-        <button className="btn-secondary" style={{marginTop:8,color:"#F87171",borderColor:"#7F3030"}} onClick={onDiscard} disabled={savingResult || recordStatus !== "ready"}>Discard Practice</button>
+        <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={onDiscard} disabled={savingResult || recordStatus !== "ready"}>Discard Practice</button>
       </div>
     </>
   );
