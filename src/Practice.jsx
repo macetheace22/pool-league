@@ -2095,7 +2095,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const isEightBall = session.gameType === "8ball";
   const scoreLimit = practiceGameScoreLimit(session.gameType);
   const updateEditedScore = (value, setValue) => {
-    if (!/^\\d*$/.test(value)) return;
+    if (!/^\d*$/.test(value)) return;
     if (value === "" || Number(value) <= scoreLimit) setValue(value);
   };
   const myDisplayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You";
