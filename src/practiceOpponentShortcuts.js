@@ -69,22 +69,18 @@ export function allocateDnoProgressionShares(history = []) {
 
   const shares = new Map();
   for (const [id, games] of groups) {
-    const rawFinalResult = games.find(game => game.dno_progression_result != null)?.dno_progression_result;
-    if (rawFinalResult == null) continue; // Active progression: not settled yet.
-    const finalResult = Number(rawFinalResult);
-    if (!Number.isFinite(finalResult)) continue;
     const ordered = [...games].sort((a, b) => {
       const aTime = new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime();
       const bTime = new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime();
       return aTime - bTime || String(a.id ?? "").localeCompare(String(b.id ?? ""));
     });
-    const cents = Math.round(Math.abs(finalResult) * 100);
-    const baseCents = Math.floor(cents / ordered.length);
-    const extraCents = cents % ordered.length;
-    ordered.forEach((game, index) => {
-      const amount = (baseCents + (index < extraCents ? 1 : 0)) / 100;
-      const sign = Math.sign(finalResult) * (game.viewer_perspective === "linked" ? -1 : 1);
-      shares.set(game.id, sign * amount);
+    const finalGame = [...ordered].reverse().find(game => game.dno_progression_result != null);
+    const finalResult = finalGame ? Number(finalGame.dno_progression_result) : null;
+    if (finalResult == null || !Number.isFinite(finalResult)) continue;
+    const signedShares = finalResult / ordered.length;
+    ordered.forEach(game => {
+      const sign = game.viewer_perspective === "linked" ? -1 : 1;
+      shares.set(game.id, signedShares * sign);
     });
   }
   return shares;
