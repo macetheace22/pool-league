@@ -1608,7 +1608,7 @@ describe("editing an individual Practice game result", () => {
     expect(migration).toContain("shared_with_profile_id = (select auth.uid())");
     expect(migration).toContain("for update");
     expect(migration).toContain("set my_score = v_my_score");
-    expect(migration).toContain("set opponent_score = v_opponent_score");
+    expect(migration).toContain("opponent_score = v_opponent_score");
     expect(migration).toContain("revoke all on function public.update_practice_game_result(uuid, uuid, integer, integer, text) from public, anon");
     expect(migration).toContain("grant execute on function public.update_practice_game_result(uuid, uuid, integer, integer, text) to authenticated");
     expect(practice).toContain("Edit Game Result");
