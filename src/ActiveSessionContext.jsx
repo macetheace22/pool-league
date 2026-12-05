@@ -163,7 +163,7 @@ export function ActiveSessionProvider({ children }) {
             );
           })}
         </div>
-      )}}
+      )}
     </ActiveSessionContext.Provider>
   );
 }
