@@ -479,6 +479,8 @@ export default function Practice() {
         myRating: shared ? (previousMatch?.opponent_rating ?? "") : (previousMatch?.my_rating ?? ""),
         betMode: "double_or_nothing",
         betAmount: String(Number(progression.current_earned ?? 0) !== 0 ? Math.abs(Number(progression.current_earned)) : Number(progression.starting_amount ?? "")),
+        dnoStartingAmount: Number(progression.starting_amount ?? 0),
+        dnoProgressionAmount: Number(progression.current_earned ?? 0),
         dnoProgressionId: progression.id,
       };
       setSessionState(nextSession);
@@ -1487,9 +1489,11 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
             });
           }
           next.dnoProgressionId = progression.id;
+          next.dnoStartingAmount = Number(progression.starting_amount);
+          next.dnoProgressionAmount = Number(progression.current_earned ?? 0);
           next.betAmount = Number(progression.starting_amount);
-          next.effectiveBetAmount = Number(progression.current_earned ?? 0) > 0
-            ? Number(progression.current_earned)
+          next.effectiveBetAmount = Number(progression.current_earned ?? 0) !== 0
+            ? Math.abs(Number(progression.current_earned))
             : Number(progression.starting_amount);
         } catch (error) {
           setErr(error?.message || "The DNO progression could not be started. Please try again.");
@@ -2510,7 +2514,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         ...session,
         betAmount: String(progressionAmount != null && Number(progressionAmount) !== 0
           ? Math.abs(Number(progressionAmount))
-          : Number(session.betAmount ?? 0)),
+          : Number(session.dnoStartingAmount ?? session.betAmount ?? 0)),
         dnoProgressionAmount: progressionAmount,
         myScore,
         opponentScore: oppScore,
