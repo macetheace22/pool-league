@@ -1683,7 +1683,7 @@ describe("automatic Practice match completion at rating targets", () => {
     expect(practice).toContain("Continue Double or Nothing");
     expect(practice).toContain("End Double or Nothing");
     expect(db).toContain('supabase.rpc("finish_practice_game"');
-    expect(db.slice(db.indexOf("export async function finishPracticeGame"), db.indexOf("\\n}", db.indexOf("export async function finishPracticeGame")))).toContain("if (error) throw error");
+    expect(db.slice(db.indexOf("export async function finishPracticeGame"), db.indexOf("\n}", db.indexOf("export async function finishPracticeGame")))).toContain("if (error) throw error");
     expect(migration).toContain("select r.winner into v_last_game_winner");
     expect(migration).toContain("v_parent.my_score >= v_my_target");
     expect(migration).toContain("v_parent.opponent_score >= v_opponent_target");
