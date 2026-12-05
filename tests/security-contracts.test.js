@@ -501,18 +501,14 @@ describe("practice session rating retention and discard", () => {
   });
 
 
-  it("shows a delete action for either participant on incomplete practice history rows", () => {
+  it("keeps destructive unfinished-match actions off the Practice landing and history lists", () => {
     const practice = read("src/Practice.jsx");
-    const migration = read("supabase/migrations/20261202170000_shared_unfinished_practice_discard.sql");
-    expect(migration).toContain("shared_with_profile_id = (select auth.uid())");
-    expect(practice).toContain("onDeleteIncomplete");
-    expect(practice).toContain('(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && (');
-    expect(practice).toContain('g.winner == null && !g.completed_at');
-    expect(practice).toContain("Discard unfinished match");
-    expect(practice).toContain('aria-label="Delete incomplete practice match"');
-    expect(practice).toContain("await db.discardPracticeGame(game.id)");
-    expect(practice).toContain("refreshHistory()");
-    expect(practice).toContain("refreshUnfinishedGames()");
+    const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
+    expect(landing).not.toContain("Discard unfinished match");
+    expect(landing).not.toContain("Delete incomplete practice match");
+    expect(landing).not.toContain("onDeleteIncomplete");
+    expect(landing).toContain("Resume Practice");
+    expect(landing).toContain("Practice Session in Progress");
   });});
 
 
@@ -1553,8 +1549,10 @@ describe("Double or Nothing progression deletion", () => {
     expect(sql).toContain("delete from public.practice_dno_progressions");
     expect(sql).toContain("grant execute on function public.delete_dno_progression(uuid) to authenticated");
     expect(db).toContain('supabase.rpc("delete_dno_progression"');
-    expect(practice).toContain("Delete entire Double or Nothing history");
-    expect(practice).toContain("Every completed and unfinished match");
+    const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
+    expect(landing).not.toContain("Delete entire Double or Nothing history");
+    expect(landing).not.toContain("onDeleteDnoProgression");
+    expect(db).toContain('supabase.rpc("delete_dno_progression"');
   });
 });
 
