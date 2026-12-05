@@ -1557,3 +1557,17 @@ describe("Double or Nothing progression deletion", () => {
     expect(practice).toContain("Every completed and unfinished match");
   });
 });
+
+
+describe("Double or Nothing explicit end flow", () => {
+  it("returns directly to Practice after the progression is ended without re-saving the current match", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("await db.endDnoProgression(session.dnoProgressionId)");
+    expect(practice).toContain("await onDnoEnded?.();");
+    expect(practice).toContain("endingDnoRef.current = true;");
+    expect(practice).toContain("if (endingDnoRef.current) return;");
+    expect(practice).toContain('navigate("/practice?home=1", { replace: true });');
+    expect(practice).toContain("db.listMyActiveDnoProgressions(profile.id).catch(() => [])");
+    expect(practice).not.toContain("onDnoEnded?.({");
+  });
+});
