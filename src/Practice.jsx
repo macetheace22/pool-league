@@ -2271,10 +2271,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         }
       }, 120);
     };
-    const unsubscribe = db.subscribeToPracticeGame(session.gameId, scheduleRefresh);
-    // Read once on mount and coalesce bursts of row notifications into one
-    // authoritative read, without clearing or remounting the live scoreboard.
-    scheduleRefresh();
+    const unsubscribe = db.subscribeToPracticeGame(session.gameId, () => scheduleRefresh());
+    // Read immediately on mount, then coalesce bursts of row notifications
+    // into one authoritative read without remounting the live scoreboard.
+    void refreshFromDatabase();
         return () => {
       cancelled = true;
       if (refreshTimer) clearTimeout(refreshTimer);
