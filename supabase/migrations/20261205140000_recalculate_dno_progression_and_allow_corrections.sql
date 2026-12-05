@@ -335,6 +335,10 @@ begin
     set my_score = v_my_score,
         opponent_score = v_opponent_score,
         winner = v_winner,
+        match_outcome = case
+          when v_parent.match_outcome = 'current_score' and v_my_score = v_opponent_score then 'draw'
+          else v_parent.match_outcome
+        end,
         my_winnings = case when v_parent.bet_mode = 'double_or_nothing' then 0 when v_winner = 'me' then coalesce(v_parent.bet_amount,0) else 0 end,
         opponent_winnings = case when v_parent.bet_mode = 'double_or_nothing' then 0 when v_winner = 'opponent' then coalesce(v_parent.bet_amount,0) else 0 end,
         wager_settled = case when v_parent.bet_mode = 'double_or_nothing' then false else (v_winner is not null) end
