@@ -1687,5 +1687,9 @@ describe("automatic Practice match completion at rating targets", () => {
     expect(migration).toContain("select r.winner into v_last_game_winner");
     expect(migration).toContain("v_parent.my_score >= v_my_target");
     expect(migration).toContain("v_parent.opponent_score >= v_opponent_target");
+    expect(migration).toContain("completed_at = case when v_winner is null");
+    expect(migration).toContain("perform public.recalculate_dno_progression(v_parent.dno_progression_id)");
+    expect(practice).toContain("Edit Game Results");
+    expect(practice).toContain("const correctedWinner = myReached && opponentReached ? lastGameWinner");
   });
 });
