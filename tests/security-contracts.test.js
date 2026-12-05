@@ -1,3 +1,13 @@
+describe("unfinished Practice session filtering", () => {
+  it("loads only unfinished games that have not already produced a DNO progression result", () => {
+    const db = read("src/db.js");
+    const fn = db.slice(db.indexOf("export async function listMyUnfinishedPracticeGames"), db.indexOf("export async function listMyPracticeGames"));
+    expect(fn).toContain('.is("winner", null)');
+    expect(fn).toContain('.is("completed_at", null)');
+    expect(fn).toContain('.is("dno_progression_result", null)');
+  });
+});
+
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
