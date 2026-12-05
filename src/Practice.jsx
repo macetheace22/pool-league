@@ -2198,6 +2198,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   };
 
   const savingResultRef = useRef(false);
+  const endingDnoRef = useRef(false);
 
   // Keep both players' live scoreboards synchronized. The database RPCs are
   // already atomic; this subscription only tells the other browser to re-read
@@ -2229,6 +2230,9 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           myDnoValueAfter: result.my_dno_value_after ?? 0, opponentDnoValueAfter: result.opponent_dno_value_after ?? 0,
         }));
         if (existing.completed_at) {
+          // Ending Double or Nothing intentionally closes this match as part
+          // of the progression RPC. Do not race that action into DoneStep.
+          if (endingDnoRef.current) return;
           const storedWinner = existing.winner;
           const viewerWinner = viewerIsSharedParticipant && storedWinner
             ? (storedWinner === "me" ? "opponent" : "me")
@@ -2395,6 +2399,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     if (savingResult || !session.dnoProgressionId) return;
     setSavingResult(true);
     setErr("");
+    endingDnoRef.current = true;
     try {
       const ended = await db.endDnoProgression(session.dnoProgressionId);
       if (!ended || ended.status !== "ended") {
@@ -2404,7 +2409,8 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
       // preserves their results. The parent returns directly to Practice.
       await onDnoEnded?.();
     } catch (error) {
-      setErr(error?.message || "The DNO progression could not be ended. Please try again.");
+      endingDnoRef.current = false;
+      setErr(error?.message || "The Double or Nothing progression could not be ended. Please try again.");
     } finally {
       setSavingResult(false);
     }
