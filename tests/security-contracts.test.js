@@ -1474,7 +1474,8 @@ describe("Practice player-number account linking", () => {
     const admin = read("src/AdminApp.jsx");
     expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
     expect(practice).not.toContain("generatePlayerInviteCode(o.playerNum)");
-    expect(sql).toContain("v_role is distinct from 'manager'");
+    expect(practice).toContain("db.createPracticePlayerInviteCode(session.opponentPlayerNum)");
+    expect(practice).toContain("db.redeemAccountLinkCode(normalized)");
     expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
     expect(sql.toLowerCase()).toContain("grant execute on function public.create_practice_player_invite_code(text) to authenticated");
   });
