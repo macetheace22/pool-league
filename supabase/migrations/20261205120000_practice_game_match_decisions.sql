@@ -75,6 +75,9 @@ set search_path = ''
 as $function$
 declare
   v_parent public.practice_games%rowtype;
+  v_result jsonb;
+  v_shared boolean;
+  v_stored_winner text;
 begin
   select * into v_parent
   from public.practice_games
@@ -87,20 +90,32 @@ begin
   if v_parent.practice_type <> 'opponent' or v_parent.completed_at is not null then
     raise exception 'Only an open opponent Practice match can be ended';
   end if;
+  v_shared := v_parent.created_by <> (select auth.uid());
   if p_decision = 'draw' then
     update public.practice_games set match_outcome = 'draw', winner = null where id = p_practice_game_id;
   elsif p_decision = 'current_score' then
     if coalesce(v_parent.my_score, 0) = coalesce(v_parent.opponent_score, 0) then
       raise exception 'The match score is tied; choose a draw instead';
     end if;
+    v_stored_winner := case
+      when v_shared and coalesce(v_parent.opponent_score, 0) > coalesce(v_parent.my_score, 0) then 'opponent'
+      when v_shared then 'me'
+      when coalesce(v_parent.my_score, 0) > coalesce(v_parent.opponent_score, 0) then 'me'
+      else 'opponent'
+    end;
     update public.practice_games
-    set match_outcome = 'current_score',
-        winner = case when coalesce(v_parent.my_score, 0) > coalesce(v_parent.opponent_score, 0) then 'me' else 'opponent' end
+    set match_outcome = 'current_score', winner = v_stored_winner
     where id = p_practice_game_id;
   else
     raise exception 'Choose draw or current_score';
   end if;
-  return public.finish_practice_game(p_practice_game_id);
+  v_result := public.finish_practice_game(p_practice_game_id);
+  if v_shared and v_result->>'winner' in ('me', 'opponent') then
+    v_result := jsonb_set(v_result, '{winner}', to_jsonb(
+      case when v_result->>'winner' = 'me' then 'opponent' else 'me' end
+    ));
+  end if;
+  return v_result;
 end;
 $function$;
 revoke all on function public.finish_practice_match(uuid, text) from public, anon;
