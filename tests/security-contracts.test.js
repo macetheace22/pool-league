@@ -503,8 +503,8 @@ describe("practice session rating retention and discard", () => {
     expect(landing).not.toContain("onDeleteIncomplete");
     expect(landing).not.toContain("Discard unfinished match");
     expect(landing).not.toContain("Delete entire Double or Nothing history");
-    expect(play).toContain("Discard Practice");
-    expect(play).toContain("await db.discardPracticeGame(session.gameId)");
+    expect(practice).toContain("Discard Practice");
+    expect(practice).toContain("await db.discardPracticeGame(session.gameId)");
     expect(play).toContain("Delete entire Double or Nothing history");
     expect(practice).toContain('g.winner == null && !g.completed_at');
   });});
