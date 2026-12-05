@@ -36,8 +36,12 @@ begin
     raise exception 'Practice session not found or access denied' using errcode = '42501';
   end if;
 
-  if v_parent.practice_type <> 'opponent' or v_parent.completed_at is not null then
-    raise exception 'Only games in an unfinished opponent match can be edited';
+  if v_parent.practice_type <> 'opponent' then
+    raise exception 'Only opponent Practice match games can be edited';
+  end if;
+
+  if v_parent.bet_mode = 'double_or_nothing' then
+    raise exception 'DNO game corrections require progression-wide recalculation and are not available yet. No changes were made.';
   end if;
 
   select * into v_result
@@ -89,10 +93,31 @@ begin
     where practice_game_id = p_practice_game_id;
   end if;
 
-  update public.practice_games
-  set my_score = v_my_score,
-      opponent_score = v_opponent_score
-  where id = p_practice_game_id;
+  -- A completed match's winner and single wager must follow its corrected game ledger.
+  if v_parent.completed_at is not null then
+    v_winner := case
+      when v_parent.scoring_method = 'race_to_points' and v_my_score >= coalesce(v_parent.my_target, 2147483647) then 'me'
+      when v_parent.scoring_method = 'race_to_points' and v_opponent_score >= coalesce(v_parent.opponent_target, 2147483647) then 'opponent'
+      when v_parent.scoring_method = 'best_of_games' and v_my_score >= floor(v_parent.target_games / 2.0)::integer + 1 then 'me'
+      when v_parent.scoring_method = 'best_of_games' and v_opponent_score >= floor(v_parent.target_games / 2.0)::integer + 1 then 'opponent'
+      when v_parent.scoring_method = 'single_game' and v_my_score >= 1 then 'me'
+      when v_parent.scoring_method = 'single_game' and v_opponent_score >= 1 then 'opponent'
+      else null
+    end;
+    update public.practice_games
+    set my_score = v_my_score,
+        opponent_score = v_opponent_score,
+        winner = v_winner,
+        my_winnings = case when v_winner = 'me' then coalesce(v_parent.bet_amount,0) else 0 end,
+        opponent_winnings = case when v_winner = 'opponent' then coalesce(v_parent.bet_amount,0) else 0 end,
+        wager_settled = (v_winner is not null)
+    where id = p_practice_game_id;
+  else
+    update public.practice_games
+    set my_score = v_my_score,
+        opponent_score = v_opponent_score
+    where id = p_practice_game_id;
+  end if;
 
   select * into v_result
   from public.practice_game_results
