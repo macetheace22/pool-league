@@ -1618,7 +1618,7 @@ describe("editing an individual Practice game result", () => {
     expect(practice).toContain("Back to Setup");
     expect(practice).toContain("Back to Practice");
     expect(practice).toContain("showActiveRackTracker");
-    expect(migration).toContain("DNO game corrections in completed matches require progression-wide recalculation");
+    expect(migration).toContain("perform public.recalculate_dno_progression(v_parent.dno_progression_id)");
     expect(read("src/Scoresheet.jsx")).toContain("Save Game Changes");
 
   });
