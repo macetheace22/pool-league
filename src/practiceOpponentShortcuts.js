@@ -44,6 +44,20 @@ export function buildPracticeOpponentShortcuts(history = [], manualOpponents = [
 // rows are already normalized to the current viewer's perspective, including
 // linked-account rows, so every matching completed/in-progress practice row
 // contributes my_winnings - opponent_winnings exactly once.
+// Pure reference implementation of the signed DNO progression rules.
+export function calculateDnoProgression(outcomes = [], startingAmount = 0) {
+  const base = Number(startingAmount);
+  if (!Number.isFinite(base) || base <= 0) throw new Error("A positive starting wager is required.");
+  let amount = 0;
+  return outcomes.map(outcome => {
+    if (outcome === "draw" || outcome === "interrupted") return amount;
+    if (outcome === "won") amount = amount > 0 ? amount * 2 : amount < 0 ? 0 : base;
+    else if (outcome === "lost") amount = amount < 0 ? amount * 2 : amount > 0 ? 0 : -base;
+    else throw new Error("Each DNO outcome must be won, lost, draw, or interrupted.");
+    return amount;
+  });
+}
+
 export function allocateDnoProgressionShares(history = []) {
   const groups = new Map();
   for (const game of history ?? []) {
