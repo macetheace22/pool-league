@@ -40,6 +40,13 @@ function practiceGameScoreLimit(gameType) {
   return ({ "8ball": 15, "9ball": 9, "10ball": 10 })[gameType] ?? null;
 }
 
+function practiceScoreOptions(gameType, opposingScore) {
+  const limit = practiceGameScoreLimit(gameType);
+  if (limit === null) return [];
+  const max = gameType === "8ball" && Number(opposingScore) > 7 ? 7 : limit;
+  return Array.from({ length: max + 1 }, (_, score) => score);
+}
+
 function practiceSessionSnapshot(session) {
   const {
     gameLog, myScore, opponentScore, myPts, oppPts, winner, completedAt,
@@ -2095,10 +2102,29 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
 
   const isEightBall = session.gameType === "8ball";
   const scoreLimit = practiceGameScoreLimit(session.gameType);
-  const updateEditedScore = (value, setValue) => {
-    if (!/^\d*$/.test(value)) return;
-    if (value === "" || Number(value) <= scoreLimit) setValue(value);
+  const updateCurrentScore = (side, value) => {
+    setSession(current => {
+      const next = { ...current, [side]: value };
+      const otherSide = side === "myPts" ? "oppPts" : "myPts";
+      if (isEightBall && value !== "" && Number(value) > 7 && Number(next[otherSide]) > 7) next[otherSide] = "";
+      return next;
+    });
   };
+  const updateEditedScore = (side, value) => {
+    const setter = side === "me" ? setEditingGameMyPoints : setEditingGameOpponentPoints;
+    const otherValue = side === "me" ? editingGameOpponentPoints : editingGameMyPoints;
+    if (value !== "" && isEightBall && Number(value) > 7 && Number(otherValue) > 7) {
+      (side === "me" ? setEditingGameOpponentPoints : setEditingGameMyPoints)("");
+    }
+    setter(value);
+  };
+  const scoreOptions = (opposingScore) => practiceScoreOptions(session.gameType, opposingScore);
+  const renderScoreOptions = (opposingScore) => (
+    <>
+      <option value="">Select score</option>
+      {scoreOptions(opposingScore).map(score => <option key={score} value={score}>{score}</option>)}
+    </>
+  );
   const myDisplayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You";
   const myPlayer = profile?.id ? { num: profile.player_num ?? null, profileId: profile.id, name: myDisplayName } : null;
   const [linkedOpponentIdentity, setLinkedOpponentIdentity] = useState(null);
@@ -2315,6 +2341,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     if (!Number.isInteger(my) || !Number.isInteger(opp) || my < 0 || opp < 0) {
       setErr("Enter nonnegative whole-number scores for both players."); return;
     }
+    if (isEightBall && my > 7 && opp > 7) { setErr("In 8-ball, only one player can score more than 7."); return; }
     if (my === opp) { setErr("Scores can't be tied — one side has to win the game."); return; }
     void saveGameResult({ myPoints: my, oppPoints: opp, gameWinner: my > opp ? "me" : "opponent" });
   };
@@ -2406,6 +2433,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         setErr(`Scores must be whole numbers from 0 to ${scoreLimit}, and cannot be tied.`);
         return false;
       }
+      if (isEightBall && myPoints > 7 && opponentPoints > 7) {
+        setErr("In 8-ball, only one player can score more than 7.");
+        return false;
+      }
       gameWinner = myPoints > opponentPoints ? "me" : "opponent";
     }
     if (!["me", "opponent"].includes(gameWinner)) {
@@ -2488,6 +2519,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         opponentPoints = Number(opponentText);
         if (!Number.isInteger(myPoints) || !Number.isInteger(opponentPoints) || myPoints < 0 || opponentPoints < 0 || myPoints === opponentPoints) {
           setErr("Enter two different nonnegative whole-number scores.");
+          return;
+        }
+        if (myPoints > 15 || opponentPoints > 15 || (myPoints > 7 && opponentPoints > 7)) {
+          setErr("In 8-ball, scores must be 0–15 and only one player can score more than 7.");
           return;
         }
         gameWinner = myPoints > opponentPoints ? "me" : "opponent";
@@ -2727,20 +2762,18 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           <div className="card">
             <div className="card__title">Record This Game's Score</div>
             <div className="practice-score-entry">
-              <div className="field practice-score-entry__field"><div className="form-label">You</div>
-                <input className="input practice-score-entry__input" type="text" inputMode="numeric" enterKeyHint="done" pattern="[0-9]*" maxLength={2}
-                  onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
-                  value={myPts} onChange={e=>setSession(s=>({...s,myPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
+              <label className="field practice-score-entry__field"><span className="form-label">You</span>
+                <select className="input practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
+                  {renderScoreOptions(oppPts)}
+                </select>
+              </label>
               <div className="practice-score-entry__separator">–</div>
-              <div className="field practice-score-entry__field"><div className="form-label">{session.opponentName}</div>
-                <input className="input practice-score-entry__input" type="text" inputMode="numeric" enterKeyHint="done" pattern="[0-9]*" maxLength={2}
-                  onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
-                  value={oppPts} onChange={e=>setSession(s=>({...s,oppPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
+              <label className="field practice-score-entry__field"><span className="form-label">{session.opponentName}</span>
+                <select className="input practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
+                  {renderScoreOptions(myPts)}
+                </select>
+              </label>
             </div>
-            <button type="button" className="btn-secondary" style={{width:"100%",marginTop:8,minHeight:36}}
-              onClick={() => { if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}>
-              Done
-            </button>
             {err && <div className="error-msg" style={{marginTop:8}}>{err}</div>}
             <button type="button" className="btn-secondary" style={{marginTop:10,width:"100%"}} aria-expanded={showActiveRackTracker}
               onClick={() => setShowActiveRackTracker(value => !value)}>
@@ -2831,21 +2864,20 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                             <div className="card__title">Edit Game {gameNumber} Result</div>
                             {scoreLimit !== null ? (
                               <><div className="practice-score-entry">
-                                <div className="field practice-score-entry__field">
-                                  <div className="form-label">You</div>
-                                  <input className="input practice-score-entry__input" type="text" inputMode="numeric" enterKeyHint="done" pattern="[0-9]*" maxLength={2} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
-                                    value={editingGameMyPoints} onChange={event => updateEditedScore(event.target.value, setEditingGameMyPoints)} onFocus={event => event.currentTarget.select()} aria-label={`Your corrected score for game ${gameNumber}`} />
-                                </div>
+                                <label className="field practice-score-entry__field">
+                                  <span className="form-label">You</span>
+                                  <select className="input practice-score-entry__input" value={editingGameMyPoints} onChange={event => updateEditedScore("me", event.target.value)} aria-label={`Your corrected score for game ${gameNumber}`}>
+                                    {renderScoreOptions(editingGameOpponentPoints)}
+                                  </select>
+                                </label>
                                 <div className="practice-score-entry__separator">–</div>
-                                <div className="field practice-score-entry__field">
-                                  <div className="form-label">{session.opponentName}</div>
-                                  <input className="input practice-score-entry__input" type="text" inputMode="numeric" enterKeyHint="done" pattern="[0-9]*" maxLength={2} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
-                                    value={editingGameOpponentPoints} onChange={event => updateEditedScore(event.target.value, setEditingGameOpponentPoints)} onFocus={event => event.currentTarget.select()} aria-label={`Opponent corrected score for game ${gameNumber}`} />
-                                </div>
+                                <label className="field practice-score-entry__field">
+                                  <span className="form-label">{session.opponentName}</span>
+                                  <select className="input practice-score-entry__input" value={editingGameOpponentPoints} onChange={event => updateEditedScore("opponent", event.target.value)} aria-label={`Opponent corrected score for game ${gameNumber}`}>
+                                    {renderScoreOptions(editingGameMyPoints)}
+                                  </select>
+                                </label>
                               </div>
-                              <button type="button" className="btn-secondary" style={{width:"100%",marginTop:8,minHeight:36}} onClick={() => { if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}>
-                                Done
-                              </button>
 </>                            ) : (
                               <label className="field">
                                 <span className="form-label">Game winner</span>
@@ -2937,13 +2969,17 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                   <div style={{fontSize:12,color:"#BDBDBD",margin:"8px 0 14px"}}>This game will be closed now and cannot be resumed. Its Track a Rack details will stay attached to it.</div>
                   {isEightBall ? (
                     <div className="practice-score-entry">
-                      <div className="field practice-score-entry__field"><div className="form-label">You</div>
-                        <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric" value={myPts} onChange={event => setSession(current => ({...current,myPts:event.target.value}))} placeholder="Score" />
-                      </div>
+                      <label className="field practice-score-entry__field"><span className="form-label">You</span>
+                        <select className="input practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
+                          {renderScoreOptions(oppPts)}
+                        </select>
+                      </label>
                       <div className="practice-score-entry__separator">–</div>
-                      <div className="field practice-score-entry__field"><div className="form-label">{session.opponentName}</div>
-                        <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric" value={oppPts} onChange={event => setSession(current => ({...current,oppPts:event.target.value}))} placeholder="Score" />
-                      </div>
+                      <label className="field practice-score-entry__field"><span className="form-label">{session.opponentName}</span>
+                        <select className="input practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
+                          {renderScoreOptions(myPts)}
+                        </select>
+                      </label>
                     </div>
                   ) : (
                     <label className="field" style={{marginTop:8}}>
