@@ -1627,6 +1627,9 @@ describe("Practice game and match ending decisions", () => {
     const practice = read("src/Practice.jsx");
     const db = read("src/db.js");
     const migration = read("supabase/migrations/20261205120000_practice_game_match_decisions.sql");
+    expect(practice).toContain("No Additional Game in Progress");
+    expect(practice).toContain('session.viewerPerspective === "shared"');
+    expect(migration).toContain("'won', 'lost', 'interrupted', 'draw'");
     expect(practice).toContain("End Game Without Scoring");
     expect(practice).toContain("End Game With Score");
     expect(practice).toContain("Keep Match Open");
