@@ -515,7 +515,7 @@ describe("practice session rating retention and discard", () => {
     expect(landing).not.toContain("Delete entire Double or Nothing history");
     expect(practice).toContain("Discard Practice");
     expect(practice).toContain("await db.discardPracticeGame(session.gameId)");
-    expect(play).toContain("Delete entire Double or Nothing history");
+    expect(play).toContain("Delete Entire Double or Nothing History");
   });});
 
 
@@ -1270,11 +1270,11 @@ describe("shared practice identity and completion flow", () => {
   it("lets an unfinished opponent match end without a winner or remain resumable", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain('aria-label="End practice match"');
-    expect(practice).toContain('"End Match As Is"}');
-    expect(practice).toContain(">Resume Later</button>");
+    expect(practice).toContain('"Save Match Without Winner"}');
+    expect(practice).toContain(">Back to Practice</button>");
     expect(practice).toContain("winner: null, gameLog");
     expect(practice).toContain("await db.finishPracticeGame(session.gameId)");
-    expect(practice).toContain("onReturnToPracticeHome} disabled={savingResult}>Resume Later</button>");
+    expect(practice).toContain("onReturnToPracticeHome} disabled={savingResult}>Back to Practice</button>");
   });
 });
 
@@ -1558,7 +1558,7 @@ describe("Double or Nothing progression deletion", () => {
     expect(sql).toContain("grant execute on function public.delete_dno_progression(uuid) to authenticated");
     expect(db).toContain('supabase.rpc("delete_dno_progression"');
     const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
-    expect(play).toContain("Delete entire Double or Nothing history");
+    expect(play).toContain("Delete Entire Double or Nothing History");
     expect(practice).toContain("Every completed and unfinished match");
   });
 });
@@ -1589,6 +1589,6 @@ describe("resume-only Practice landing actions", () => {
     expect(landing).not.toContain("Delete entire Double or Nothing history");
     expect(landing).not.toContain("onDiscardUnfinished");
     expect(landing).not.toContain("onDeleteIncomplete");
-    expect(play).toContain("Delete entire Double or Nothing history");
+    expect(play).toContain("Delete Entire Double or Nothing History");
   });
 });
