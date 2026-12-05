@@ -3478,11 +3478,12 @@ export async function discardPracticeGame(practiceGameId) {
 }
 
 export async function finishPracticeGame(practiceGameId) {
-  if (!practiceGameId) return false;
-  const { error } = await supabase.rpc("finish_practice_game", {
+  if (!practiceGameId) return null;
+  const { data, error } = await supabase.rpc("finish_practice_game", {
     p_practice_game_id: practiceGameId,
   });
-  return !error;
+  if (error) return null;
+  return data ?? { ok: true };
 }
 // Retained for compatibility with any older callers.
 export async function savePracticeGame(row) {

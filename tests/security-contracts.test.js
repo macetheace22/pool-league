@@ -9,6 +9,7 @@ describe("unfinished Practice session filtering", () => {
 });
 
 import { describe, it, expect } from "vitest";
+import { calculateDnoProgression } from "../src/practiceOpponentShortcuts.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -1601,6 +1602,7 @@ describe("editing an individual Practice game result", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const migration = read("supabase/migrations/20261205100000_edit_practice_game_result.sql");
+    const dnoMigration = read("supabase/migrations/20261205140000_recalculate_dno_progression_and_allow_corrections.sql");
     expect(db).toContain('supabase.rpc("update_practice_game_result"');
     expect(practice).toContain("db.updatePracticeGameResult");
     expect(practice).toContain("Edit Game Result");
@@ -1617,7 +1619,7 @@ describe("editing an individual Practice game result", () => {
     expect(practice).toContain("Back to Setup");
     expect(practice).toContain("Back to Practice");
     expect(practice).toContain("showActiveRackTracker");
-    expect(migration).toContain("DNO game corrections in completed matches require progression-wide recalculation");
+    expect(dnoMigration).toContain("perform public.recalculate_dno_progression(v_parent.dno_progression_id)");
     expect(read("src/Scoresheet.jsx")).toContain("Save Game Changes");
 
   });
@@ -1644,5 +1646,25 @@ describe("Practice game and match ending decisions", () => {
     expect(migration).toContain("match_outcome = 'draw'");
     expect(migration).toContain("dno_earned_after = v_dno_before");
     expect(migration).toContain("grant execute on function public.finish_practice_match(uuid, text) to authenticated");
+  });
+});
+
+
+describe("signed Double or Nothing progression accounting", () => {
+  it("restarts at zero when the streak changes direction and doubles consecutive results", () => {
+    expect(calculateDnoProgression(["lost", "won", "won"], 20)).toEqual([-20, 0, 20]);
+    expect(calculateDnoProgression(["lost", "lost", "won"], 20)).toEqual([-20, -40, 0]);
+    expect(calculateDnoProgression(["won", "lost", "won"], 20)).toEqual([20, 0, 20]);
+    expect(calculateDnoProgression(["won", "lost", "won", "won", "lost"], 20)).toEqual([20, 0, 20, 40, 0]);
+    expect(calculateDnoProgression(["won", "won", "draw", "won"], 20)).toEqual([20, 40, 40, 80]);
+  });
+
+  it("recalculates completed DNO match edits and stores signed progression values", () => {
+    const migration = read("supabase/migrations/20261205140000_recalculate_dno_progression_and_allow_corrections.sql");
+    expect(migration).toContain("public.recalculate_dno_progression");
+    expect(migration).toContain("v_before < 0 then 0");
+    expect(migration).toContain("v_before > 0 then 0");
+    expect(migration).toContain("perform public.recalculate_dno_progression(v_parent.dno_progression_id)");
+    expect(migration).not.toContain("DNO game corrections in completed matches require progression-wide recalculation and are not available yet");
   });
 });

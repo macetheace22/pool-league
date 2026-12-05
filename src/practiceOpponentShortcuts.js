@@ -44,6 +44,20 @@ export function buildPracticeOpponentShortcuts(history = [], manualOpponents = [
 // rows are already normalized to the current viewer's perspective, including
 // linked-account rows, so every matching completed/in-progress practice row
 // contributes my_winnings - opponent_winnings exactly once.
+// Pure reference implementation of the signed DNO progression rules.
+export function calculateDnoProgression(outcomes = [], startingAmount = 0) {
+  const base = Number(startingAmount);
+  if (!Number.isFinite(base) || base <= 0) throw new Error("A positive starting wager is required.");
+  let amount = 0;
+  return outcomes.map(outcome => {
+    if (outcome === "draw" || outcome === "interrupted") return amount;
+    if (outcome === "won") amount = amount > 0 ? amount * 2 : amount < 0 ? 0 : base;
+    else if (outcome === "lost") amount = amount < 0 ? amount * 2 : amount > 0 ? 0 : -base;
+    else throw new Error("Each DNO outcome must be won, lost, draw, or interrupted.");
+    return amount;
+  });
+}
+
 export function allocateDnoProgressionShares(history = []) {
   const groups = new Map();
   for (const game of history ?? []) {
@@ -55,15 +69,14 @@ export function allocateDnoProgressionShares(history = []) {
 
   const shares = new Map();
   for (const [id, games] of groups) {
-    const rawFinalResult = games.find(game => game.dno_progression_result != null)?.dno_progression_result;
-    if (rawFinalResult == null) continue; // Active progression: not settled yet.
-    const finalResult = Number(rawFinalResult);
-    if (!Number.isFinite(finalResult)) continue;
     const ordered = [...games].sort((a, b) => {
       const aTime = new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime();
       const bTime = new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime();
       return aTime - bTime || String(a.id ?? "").localeCompare(String(b.id ?? ""));
     });
+    const finalGame = [...ordered].reverse().find(game => game.dno_progression_result != null);
+    const finalResult = finalGame ? Number(finalGame.dno_progression_result) : null;
+    if (finalResult == null || !Number.isFinite(finalResult)) continue;
     const cents = Math.round(Math.abs(finalResult) * 100);
     const baseCents = Math.floor(cents / ordered.length);
     const extraCents = cents % ordered.length;
