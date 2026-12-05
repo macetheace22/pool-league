@@ -329,9 +329,14 @@ export default function Practice() {
     try {
       await db.discardPracticeGame(game.id);
       if (activeSession?.data?.session?.gameId === game.id) clearActiveSession();
-      refreshUnfinishedGames();
-      refreshHistory();
-      db.listMyActiveDnoProgressions(profile.id).then(setActiveDnoResumes).catch(() => {});
+      const [nextHistory, nextUnfinished, nextDno] = await Promise.all([
+        db.listMyPracticeGames(profile.id).catch(() => []),
+        db.listMyUnfinishedPracticeGames(profile.id).catch(() => []),
+        db.listMyActiveDnoProgressions(profile.id).catch(() => []),
+      ]);
+      setHistory(nextHistory);
+      setUnfinishedGames(nextUnfinished);
+      setActiveDnoResumes(nextDno);
     } catch (error) {
       window.alert(error?.message || "The practice session could not be discarded. Please try again.");
     }
@@ -442,9 +447,17 @@ export default function Practice() {
       await db.discardPracticeGame(session.gameId);
       clearActiveSession();
       setSessionState(null);
+      // Wait for the server-backed lists to reload before showing the landing
+      // page, so a deleted unfinished match cannot linger until manual refresh.
+      const [nextHistory, nextUnfinished, nextDno] = await Promise.all([
+        db.listMyPracticeGames(profile.id).catch(() => []),
+        db.listMyUnfinishedPracticeGames(profile.id).catch(() => []),
+        db.listMyActiveDnoProgressions(profile.id).catch(() => []),
+      ]);
+      setHistory(nextHistory);
+      setUnfinishedGames(nextUnfinished);
+      setActiveDnoResumes(nextDno);
       setPhase("landing");
-      refreshHistory();
-      refreshUnfinishedGames();
     } catch (error) {
       window.alert(error?.message || "The practice session could not be discarded. Please try again.");
     }
@@ -943,9 +956,9 @@ function PracticeLinkCodeEntry({ onLinked }) {
 
   return (
     <div className="card" style={{marginBottom:14}}>
-      <div className="card__title">Connect a Practice identity</div>
+      <div className="card__title">Have a Practice linking code?</div>
       <div className="practice-claim-code-entry__help">
-        If your opponent gave you a linking code, enter it here to connect your previous Practice sessions to your account. You can also manage linking codes in <Link to="/me">My Profile</Link>.
+        Only use this if an opponent sent you a code to connect your existing Practice history to your account. To invite an IBA opponent, select them when starting a Practice session and use the code shown in Practice Setup. You can also manage links in <Link to="/me">My Profile</Link>.
       </div>
       <div className="practice-claim-code-entry__row">
         <input className="input practice-claim-code-entry__input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} />
