@@ -2580,6 +2580,23 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
+        {!isEightBall && recordStatus === "ready" && (
+          <div className="card">
+            <div className="card__title">Track a Rack</div>
+            {myPlayer ? (
+              <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                gameType={session.gameType} />
+            ) : (
+              <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
+            )}
+            {opponentPlayer && myPlayer && (
+              <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
+            )}
+          </div>
+        )}
+
         {gameLog.length > 0 && (
           <div className="card practice-game-history">
             <div className="card__title">Games Played</div>
