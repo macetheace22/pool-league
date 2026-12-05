@@ -719,7 +719,7 @@ export async function createPracticePlayerInviteCode(playerNum) {
     const message = error.message ?? "";
     if (message.includes("PLAYER_ALREADY_CLAIMED")) return { error: "This player number is already linked to an account." };
     if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
-    if (message.includes("NOT_AUTHORIZED")) return { error: "Only the league manager or the player's team captain can issue this invite." };
+    if (message.includes("NOT_AUTHORIZED")) return { error: "You are not authorized to issue this IBA player invite." };
     return { error: "The invite code could not be created. Please try again." };
   }
   return { code: data };
