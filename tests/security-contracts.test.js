@@ -470,7 +470,7 @@ describe("Practice active-session finalization", () => {
   it("guards result writes against same-render rapid repeats", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain("const savingResultRef = useRef(false);");
-    expect(practice).toContain("if (savingResultRef.current) return;");
+    expect(practice).toContain("if (savingResultRef.current) return null;");
     expect(practice).toContain("savingResultRef.current = true;");
     expect(practice).toContain("savingResultRef.current = false;");
   });
@@ -1269,8 +1269,10 @@ describe("shared practice identity and completion flow", () => {
 
   it("lets an unfinished opponent match end without a winner or remain resumable", () => {
     const practice = read("src/Practice.jsx");
-    expect(practice).toContain('aria-label="End practice match"');
-    expect(practice).toContain('"Save Match Without Winner"}');
+    expect(practice).toContain('aria-label={endFlowStep === "game" ? "End current game" : "Choose match outcome"}');
+    expect(practice).toContain('"End Game Without Scoring"}');
+    expect(practice).toContain(">End Match as a Draw</button>");
+    expect(practice).toContain("End Match Based on Current Score");
     expect(practice).toContain(">Back to Practice</button>");
     expect(practice).toContain("winner: null, gameLog");
     expect(practice).toContain("await db.finishPracticeGame(session.gameId)");
@@ -1618,5 +1620,29 @@ describe("editing an individual Practice game result", () => {
     expect(migration).toContain("DNO game corrections in completed matches require progression-wide recalculation");
     expect(read("src/Scoresheet.jsx")).toContain("Save Game Changes");
 
+  });
+});
+
+
+describe("Practice game and match ending decisions", () => {
+  it("records an unscored game without deleting its shot history and separates match decisions", () => {
+    const practice = read("src/Practice.jsx");
+    const db = read("src/db.js");
+    const migration = read("supabase/migrations/20261205120000_practice_game_match_decisions.sql");
+    expect(practice).toContain("No Additional Game in Progress");
+    expect(practice).toContain('session.viewerPerspective === "shared"');
+    expect(migration).toContain("'won', 'lost', 'interrupted', 'draw'");
+    expect(practice).toContain("End Game Without Scoring");
+    expect(practice).toContain("End Game With Score");
+    expect(practice).toContain("Keep Match Open");
+    expect(practice).toContain("End Match as a Draw");
+    expect(practice).toContain("End Match Based on Current Score");
+    expect(practice).toContain("Continue Double or Nothing");
+    expect(db).toContain('supabase.rpc("record_unscored_practice_game_result"');
+    expect(db).toContain('supabase.rpc("finish_practice_match"');
+    expect(migration).toContain("result_status = 'unscored'");
+    expect(migration).toContain("match_outcome = 'draw'");
+    expect(migration).toContain("dno_earned_after = v_dno_before");
+    expect(migration).toContain("grant execute on function public.finish_practice_match(uuid, text) to authenticated");
   });
 });

@@ -3417,6 +3417,25 @@ export async function updatePracticeGameResult({ practiceGameId, resultId, myPoi
   if (error) throw error;
   return data;
 }
+export async function recordUnscoredPracticeGameResult(practiceGameId) {
+  if (!practiceGameId) throw new Error("A practice match is required.");
+  const { data, error } = await supabase.rpc("record_unscored_practice_game_result", {
+    p_practice_game_id: practiceGameId,
+  });
+  if (error) throw error;
+  return data;
+}
+export async function finishPracticeMatch(practiceGameId, decision) {
+  if (!practiceGameId || !["draw", "current_score"].includes(decision)) {
+    throw new Error("A practice match and a valid match-ending decision are required.");
+  }
+  const { data, error } = await supabase.rpc("finish_practice_match", {
+    p_practice_game_id: practiceGameId,
+    p_decision: decision,
+  });
+  if (error) throw error;
+  return data;
+}
 export async function recordPracticeGameResult({ practiceGameId, myPoints = null, opponentPoints = null, winner }) {
   if (!practiceGameId || !winner) throw new Error("A practice game and winner are required.");
   const { data, error } = await supabase.rpc("record_practice_game_result", {
