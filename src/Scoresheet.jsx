@@ -747,7 +747,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
                     <td>{result.game_number}</td>
                     <td>{result.my_points ?? (result.winner === "me" ? "Win" : "—")}</td>
                     <td>{result.opponent_points ?? (result.winner === "opponent" ? "Win" : "—")}</td>
-                    <td>{result.winner === "me" ? "You" : game.opponent_name || "Opponent"}</td>
+                    <td>{result.result_status === "unscored" ? "Unscored" : result.winner === "me" ? "You" : game.opponent_name || "Opponent"}</td>
                     {canEditGameResults && <td><button type="button" className="scoresheet-detail-options__toggle" onClick={() => beginResultEdit(result)}>Edit</button></td>}
                   </tr>
                 ))}</tbody>
