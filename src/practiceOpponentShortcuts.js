@@ -77,7 +77,7 @@ export function allocateDnoProgressionShares(history = []) {
     const finalGame = [...ordered].reverse().find(game => game.dno_progression_result != null);
     const finalResult = finalGame ? Number(finalGame.dno_progression_result) : null;
     if (finalResult == null || !Number.isFinite(finalResult)) continue;
-    const signedShares = finalResult / ordered.length;
+    const signedShares = Math.round((finalResult / ordered.length) * 100) / 100;
     ordered.forEach(game => {
       const sign = game.viewer_perspective === "linked" ? -1 : 1;
       shares.set(game.id, signedShares * sign);
