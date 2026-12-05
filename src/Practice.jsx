@@ -2782,7 +2782,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               {betError && <div className="error-msg">{betError}</div>}
             </div>
           )}
-          {recordStatus === "ready" && !isEightBall && (
+          {recordStatus === "ready" && !isEightBall && !winner && (
             <div style={{marginTop:10,width:"100%"}}>
               <button type="button" className="btn-secondary" style={{width:"100%"}} aria-expanded={showActiveRackTracker}
                 onClick={() => setShowActiveRackTracker(value => !value)}>
