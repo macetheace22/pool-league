@@ -2830,7 +2830,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                           <div className="practice-game-history__editor" role="group" aria-label={`Edit game ${gameNumber} result`}>
                             <div className="card__title">Edit Game {gameNumber} Result</div>
                             {scoreLimit !== null ? (
-                              <div className="practice-score-entry">
+                              <><div className="practice-score-entry">
                                 <div className="field practice-score-entry__field">
                                   <div className="form-label">You</div>
                                   <input className="input practice-score-entry__input" type="text" inputMode="numeric" enterKeyHint="done" pattern="[0-9]*" maxLength={2} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
@@ -2846,7 +2846,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                               <button type="button" className="btn-secondary" style={{width:"100%",marginTop:8,minHeight:36}} onClick={() => { if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}>
                                 Done
                               </button>
-                            ) : (
+</>                            ) : (
                               <label className="field">
                                 <span className="form-label">Game winner</span>
                                 <select className="input" value={editingGameWinner} onChange={event => setEditingGameWinner(event.target.value)}>
