@@ -2449,8 +2449,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           {recordStatus === "ready" && session.practiceType === "opponent" && (
             <div className="play-tally__wager">
               <div className="play-tally__wager-heading">
-                <span>Current Wager</span>
-                <strong>{betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}</strong>
+                <strong>{betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · Current amount: ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}</strong>
               </div>
               {betError && <div className="error-msg">{betError}</div>}
             </div>
