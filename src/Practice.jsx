@@ -2549,13 +2549,12 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           <div className="card practice-session-actions">
             <div className="card__title">Match actions</div>
             <button type="button" className="btn-secondary" onClick={() => setShowEndMatchOptions(value => !value)} disabled={savingResult}>
-              {showEndMatchOptions ? "Cancel End Match" : "End Match"}
+              {showEndMatchOptions ? "Cancel" : "End Match"}
             </button>
+            <div className="practice-session-actions__hint">Save the current match score without declaring a winner. This does not delete the match or its shot details.</div>
             {showEndMatchOptions && (
               <div className="practice-session-actions__detail" role="group" aria-label="End practice match">
-                <div style={{fontSize:12,color:"#A8A8A8",lineHeight:1.5}}>Save the current score without declaring a winner, or return to Practice and resume this unfinished match later.</div>
-                <button type="button" className="btn-primary" style={{marginTop:10}} onClick={endMatchAsIs} disabled={savingResult}>{savingResult ? "Ending…" : "End Match As Is"}</button>
-                <button type="button" className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome} disabled={savingResult}>Resume Later</button>
+                <button type="button" className="btn-primary" onClick={endMatchAsIs} disabled={savingResult}>{savingResult ? "Saving…" : "Save Match Without Winner"}</button>
               </div>
             )}
           </div>
@@ -2581,17 +2580,23 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         )}
         <div className="card practice-session-actions practice-session-actions--navigation">
           <div className="card__title">Navigation</div>
-          <button className="btn-secondary" onClick={onBack}>← Back to Setup</button>
-          <div className="practice-session-actions__hint">Use the back arrow at the top to return to Practice without ending this session.</div>
+          <button className="btn-secondary" onClick={onReturnToPracticeHome} disabled={savingResult}>Back to Practice</button>
+          <div className="practice-session-actions__hint">Return to the Practice page without ending or deleting this session. You can resume it later.</div>
+          <button className="btn-secondary" style={{marginTop:8}} onClick={onBack} disabled={savingResult}>Back to Setup</button>
+          <div className="practice-session-actions__hint">Change your setup. Your unfinished match and saved results will be kept.</div>
         </div>
         <div className="card practice-session-actions practice-session-actions--destructive">
           <div className="card__title">Destructive actions</div>
           {session.betMode === "double_or_nothing" && session.dnoProgressionId && (
-            <button className="btn-secondary" style={{background:"#7F1D1D",color:"#FEE2E2",borderColor:"#991B1B"}} onClick={() => onDeleteDnoProgression?.({ id: session.dnoProgressionId })} disabled={savingResult}>
-              Delete entire Double or Nothing history
-            </button>
+            <>
+              <button className="btn-secondary" style={{background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={() => onDeleteDnoProgression?.({ id: session.dnoProgressionId })} disabled={savingResult}>
+                Delete Entire Double or Nothing History
+              </button>
+              <div className="practice-session-actions__hint">Permanently deletes the entire Double or Nothing progression and its attached match history.</div>
+            </>
           )}
-          <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={onDiscard} disabled={savingResult || recordStatus !== "ready"}>Discard Practice</button>
+          <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={onDiscard} disabled={savingResult || recordStatus !== "ready"}>Discard Unfinished Match</button>
+          <div className="practice-session-actions__hint">Permanently deletes this unfinished match, its saved game results, and Track a Rack shot details.</div>
         </div>
       </div>
     </>
