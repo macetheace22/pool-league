@@ -672,11 +672,11 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     <>
       <PageHeader title="Practice" />
       <div className="tab-content">
-        {visibleUnfinishedGames.length > 0 && (
+        {(visibleUnfinishedGames.length > 0 || (activeDnoResumes ?? []).length > 0) && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session in Progress</div>
             <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>
-              Your unfinished practice session is saved. Resume it here.
+              Your saved practice sessions are ready to resume.
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
               {visibleUnfinishedGames.map(game => (
@@ -687,30 +687,17 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   <div style={{fontSize:10.5,color:"#9FC4B4"}}>
                     {[gameTypeLabel(game.game_type), game.practice_type === "opponent" ? `${game.my_score ?? 0}–${game.opponent_score ?? 0}` : null, game.created_at ? new Date(game.created_at).toLocaleDateString() : null].filter(Boolean).join(" · ")}
                   </div>
-                  <div style={{display:"flex",gap:8}}>
-                    <button type="button" className="btn-primary" style={{flex:1}} onClick={() => onResume(game)}>Resume Practice</button>
-                  </div>
+                  <button type="button" className="btn-primary" onClick={() => onResume(game)}>Resume Practice</button>
                 </div>
               ))}
-            </div>
-          </div>
-        )}
-
-        {(activeDnoResumes ?? []).length > 0 && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session in Progress</div>
-            <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>
-              Your active Double or Nothing sets are shared with the other player.
-            </div>
-            <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
               {(activeDnoResumes ?? []).map(item => {
                 const progression = item.progression;
                 const earned = Number(progression?.current_earned ?? 0);
-                const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
+                const currentWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
                 return (
                   <div key={progression.id} className="readonly-bar" style={{display:"flex",flexDirection:"column",gap:7,background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:10,padding:12}}>
                     <div style={{fontSize:12,fontWeight:800}}>vs {item.opponentName || progression?.opponent_name || "Opponent"}</div>
-                    <div style={{fontSize:10.5,color:"#9FC4B4"}}>Current wager: {"$"}{nextWager.toFixed(2)}</div>
+                    <div style={{fontSize:10.5,color:"#9FC4B4"}}>Current wager: ${currentWager.toFixed(2)}</div>
                     <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Resume Practice</button>
                   </div>
                 );
@@ -718,7 +705,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             </div>
           </div>
         )}
-
         {!profile?.player_num && (
           <PracticeLinkCodeEntry onLinked={onLinked} />
         )}
@@ -2523,9 +2509,6 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
                   {savingResult ? "Saving…" : "End Double or Nothing"}
                 </button>
-                <button className="btn-secondary" style={{marginTop:8,background:"#7F1D1D",color:"#FEE2E2",borderColor:"#991B1B"}} onClick={() => onDeleteDnoProgression?.({ id: session.dnoProgressionId })} disabled={savingResult}>
-                  Delete entire Double or Nothing history
-                </button>
               </>
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
@@ -2547,6 +2530,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               </div>
             )}
           </>
+        )}
+        {session.betMode === "double_or_nothing" && session.dnoProgressionId && (
+          <button className="btn-secondary" style={{marginTop:8,background:"#7F1D1D",color:"#FEE2E2",borderColor:"#991B1B"}} onClick={() => onDeleteDnoProgression?.({ id: session.dnoProgressionId })} disabled={savingResult}>
+            Delete entire Double or Nothing history
+          </button>
         )}
         <button className="btn-secondary" onClick={onBack}>← Back to Setup</button>
         <button className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome}>← Back to Practice</button>
