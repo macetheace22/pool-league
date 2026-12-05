@@ -2221,28 +2221,68 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           });
           return;
         }
-        setBetMode(existing.bet_mode ?? "single");
-        setBetAmount(String(existing.bet_amount ?? ""));
-        setSession(current => ({
-          ...current, myScore, opponentScore,
-          betMode: existing.bet_mode ?? "single",
-          betAmount: String(existing.bet_amount ?? ""),
-          effectiveBetAmount: Number(existing.bet_amount ?? 0),
-          dnoProgressionId: existing.dno_progression_id ?? null,
-          viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
-          gameLog,
-        }));
+        setSession(current => {
+          const nextBetMode = existing.bet_mode ?? "single";
+          const nextBetAmount = String(existing.bet_amount ?? "");
+          const currentLog = current.gameLog ?? [];
+          const sameLog = currentLog.length === gameLog.length &&
+            currentLog.every((row, index) => {
+              const next = gameLog[index];
+              return row.id === next.id &&
+                row.gameNumber === next.gameNumber &&
+                row.myPoints === next.myPoints &&
+                row.oppPoints === next.oppPoints &&
+                row.winner === next.winner &&
+                row.betMode === next.betMode &&
+                row.betAmount === next.betAmount &&
+                row.myWinnings === next.myWinnings &&
+                row.opponentWinnings === next.opponentWinnings &&
+                row.myDnoValueAfter === next.myDnoValueAfter &&
+                row.opponentDnoValueAfter === next.opponentDnoValueAfter;
+            });
+          if (
+            current.myScore === myScore &&
+            current.opponentScore === opponentScore &&
+            current.betMode === nextBetMode &&
+            String(current.betAmount ?? "") === nextBetAmount &&
+            Number(current.effectiveBetAmount ?? 0) === Number(existing.bet_amount ?? 0) &&
+            (current.dnoProgressionId ?? null) === (existing.dno_progression_id ?? null) &&
+            current.viewerPerspective === (viewerIsSharedParticipant ? "shared" : "creator") &&
+            sameLog
+          ) return current;
+          return {
+            ...current, myScore, opponentScore,
+            betMode: nextBetMode,
+            betAmount: nextBetAmount,
+            effectiveBetAmount: Number(existing.bet_amount ?? 0),
+            dnoProgressionId: existing.dno_progression_id ?? null,
+            viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+            gameLog,
+          };
+        });
       } catch {
         // The local score remains usable if a transient realtime refresh fails.
       }
     };
-    const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);
+    // A single action can emit changes for both the parent match row and
+    // its result rows. Coalesce that burst so we fetch and paint one snapshot,
+    // rather than applying several near-identical state updates in succession.
+    let refreshTimer = null;
+    const scheduleRefresh = () => {
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = null;
+        void refreshFromDatabase();
+      }, 120);
+    };
+    const unsubscribe = db.subscribeToPracticeGame(session.gameId, scheduleRefresh);
     // Read once immediately as well as subscribing: if the other participant
     // completed the match before this screen mounted, the realtime event has
     // already happened and this device would otherwise keep offering Finish.
     void refreshFromDatabase();
     return () => {
       cancelled = true;
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
       unsubscribe();
     };
   }, [session.gameId, profile?.id, recordStatus]);
