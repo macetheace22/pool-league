@@ -2428,7 +2428,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
-}        <div className="play-tally">
+        <div className="play-tally">
           <div className="play-tally__side">
             <div className="play-tally__name">You</div>
             <button type="button" className="play-tally__score play-tally__score-button" aria-label="View practice scoresheet" disabled={recordStatus !== "ready"} onClick={() => setShowScoresheet(true)}>{myScore}</button>
@@ -2567,7 +2567,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
             )}
           </div>
-        )
+        )}
       </div>
     </>
   );
