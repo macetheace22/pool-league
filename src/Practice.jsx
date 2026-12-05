@@ -2191,7 +2191,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     let refreshTimer = null;
     let refreshInFlight = false;
     let refreshQueued = false;
-    const refreshFromDatabase = async () => {
+    const performDatabaseRefresh = async () => {
       if (cancelled) return;
       try {
         const existing = await db.getPracticeGame(session.gameId, profile.id);
@@ -2261,7 +2261,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         }
         refreshInFlight = true;
         try {
-          await refreshFromDatabase();
+          await performDatabaseRefresh();
         } finally {
           refreshInFlight = false;
           if (refreshQueued && !cancelled) {
@@ -2271,7 +2271,8 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         }
       }, 120);
     };
-    const unsubscribe = db.subscribeToPracticeGame(session.gameId, () => scheduleRefresh());
+    const refreshFromDatabase = () => scheduleRefresh();
+    const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);
     // Read immediately on mount, then coalesce bursts of row notifications
     // into one authoritative read without remounting the live scoreboard.
     void refreshFromDatabase();
