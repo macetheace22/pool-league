@@ -138,12 +138,12 @@ export default function Practice() {
           opponentPlayerNum: game.opponent_player_num ?? stored.opponentPlayerNum ?? null,
           opponentId: game.opponent_id ?? stored.opponentId ?? null,
           opponentName: game.opponent_name ?? stored.opponentName ?? "",
-          opponentRating: linkedViewer ? (game.my_rating ?? stored.opponentRating ?? null) : (game.opponent_rating ?? stored.opponentRating ?? null),
+          opponentRating: game.opponent_rating ?? stored.opponentRating ?? null,
           gameType: game.game_type ?? stored.gameType ?? null,
           format: game.format ?? stored.format ?? null,
           tableSizeFeet: game.table_size_feet ?? stored.tableSizeFeet ?? null,
           x: game.target_games ?? stored.x ?? 5,
-          myRating: linkedViewer ? (game.opponent_rating ?? stored.myRating ?? null) : (game.my_rating ?? stored.myRating ?? null),
+          myRating: game.my_rating ?? stored.myRating ?? null,
           betMode: game.bet_mode ?? stored.betMode ?? "single",
           betAmount: game.bet_amount ?? stored.betAmount ?? "",
           dnoProgressionId: game.dno_progression_id ?? stored.dnoProgressionId ?? null,
@@ -307,12 +307,12 @@ export default function Practice() {
       opponentPlayerNum: game.viewer_perspective === "linked" ? (game.owner_player_num ?? null) : (game.opponent_player_num ?? null),
       opponentId: game.opponent_id ?? null,
       opponentName: game.opponent_name ?? "",
-      opponentRating: game.viewer_perspective === "linked" ? (game.my_rating ?? null) : (game.opponent_rating ?? null),
+      opponentRating: game.opponent_rating ?? null,
       gameType: game.game_type ?? null,
       format: game.format ?? null,
       tableSizeFeet: game.table_size_feet ?? null,
       x: game.target_games ?? 5,
-      myRating: game.viewer_perspective === "linked" ? (game.opponent_rating ?? null) : (game.my_rating ?? null),
+      myRating: game.my_rating ?? null,
       betMode: game.bet_mode ?? "single",
       betAmount: game.bet_amount ?? "",
       viewerPerspective: game.viewer_perspective === "linked" ? "shared" : "creator",
@@ -414,12 +414,7 @@ export default function Practice() {
     setPhase("landing");
     refreshUnfinishedGames();
   };
-  const returnToSetup = () => {
-    const confirmed = window.confirm(
-      "Return to setup? Your unfinished practice session and saved results will be kept. You can resume it later from Practice > Practice Session in Progress. This will not delete your session."
-    );
-    if (confirmed) changePhase("config");
-  };
+  const returnToSetup = () => changePhase("config");
   const returnToPracticeHome = () => {
     // Keep the active session and its saved results intact; only return to
     // the Practice landing page so the player can use the rest of the app.
@@ -2090,6 +2085,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
   const [endFlowStep, setEndFlowStep] = useState(null);
+  const [showReturnToSetupConfirm, setShowReturnToSetupConfirm] = useState(false);
   const [endGameWinner, setEndGameWinner] = useState("me");
   const [betMode, setBetMode] = useState(session.betMode ?? "single");
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
@@ -2240,6 +2236,48 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
           });
           return;
+        }
+        // A score may have reached a target before this client received the
+        // auto-completion update (for example, the result was saved before the
+        // completion release). Reconcile the authoritative row here so an
+        // already-open match cannot remain stranded after a reload/reconnect.
+        const target = existing.scoring_method === "best_of_games"
+          ? Math.floor(Number(existing.target_games) / 2) + 1
+          : existing.scoring_method === "single_game" ? 1 : Number(existing.target_games);
+        const myTarget = existing.scoring_method === "race_to_points"
+          ? Number(viewerIsSharedParticipant ? existing.opponent_target : existing.my_target)
+          : target;
+        const opponentTarget = existing.scoring_method === "race_to_points"
+          ? Number(viewerIsSharedParticipant ? existing.my_target : existing.opponent_target)
+          : target;
+        const reachedByScore = existing.scoring_method === "race_to_points"
+          ? myScore >= myTarget || opponentScore >= opponentTarget
+          : myScore >= target || opponentScore >= target;
+        if (reachedByScore) {
+          const completion = await db.finishPracticeGame(session.gameId);
+          if (completion?.completed_at) {
+            const storedWinner = completion.winner;
+            const viewerWinner = viewerIsSharedParticipant && storedWinner
+              ? (storedWinner === "me" ? "opponent" : "me")
+              : storedWinner;
+            if (viewerWinner) {
+              setSession(current => ({
+                ...current, myScore, opponentScore, gameLog,
+                closedWinner: viewerWinner,
+                matchOutcome: "current_score",
+                dnoProgressionEnded: current.betMode === "double_or_nothing" && Number(completion.dno_progression_result ?? NaN) === 0,
+                dnoProgressionAmount: completion.dno_progression_result ?? current.dnoProgressionAmount ?? null,
+                viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+              }));
+            } else {
+              onDone({
+                ...session, myScore, opponentScore, gameLog, winner: null,
+                completedAt: completion.completed_at, alreadyCompleted: true,
+                viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+              });
+            }
+            return;
+          }
         }
         const nextBetMode = existing.bet_mode ?? "single";
         const nextBetAmount = String(existing.bet_amount ?? "");
@@ -3005,6 +3043,28 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
+        {showReturnToSetupConfirm && (
+          <div style={{position:"fixed",inset:0,zIndex:1200,background:"rgba(0,0,0,.78)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+            <div className="card" role="dialog" aria-modal="true" aria-labelledby="practice-return-setup-title"
+              style={{width:"100%",maxWidth:420,border:"1px solid #555",boxShadow:"0 18px 60px rgba(0,0,0,.55)"}}>
+              <div className="card__title" id="practice-return-setup-title">Return to Setup?</div>
+              <div style={{fontSize:13,lineHeight:1.5,color:"#BDBDBD",margin:"8px 0 16px"}}>
+                Your unfinished match and saved game results will be kept. You can resume the match later from Practice. Nothing will be deleted.
+              </div>
+              <div style={{display:"grid",gap:8}}>
+                <button type="button" className="btn-primary" style={{width:"100%",minHeight:44}}
+                  onClick={() => { setShowReturnToSetupConfirm(false); onBack(); }} disabled={savingResult}>
+                  Return to Setup
+                </button>
+                <button type="button" className="btn-secondary" style={{width:"100%",minHeight:44}}
+                  onClick={() => setShowReturnToSetupConfirm(false)} disabled={savingResult}>
+                  Stay in Match
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {pendingEditGame && (
           <div style={{position:"fixed",inset:0,zIndex:1100,background:"rgba(0,0,0,.78)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
             <div className="card" role="dialog" aria-modal="true" aria-labelledby="practice-edit-switch-title" style={{width:"100%",maxWidth:420,border:"1px solid #555",boxShadow:"0 18px 60px rgba(0,0,0,.55)"}}>
@@ -3036,7 +3096,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 <div className="card practice-session-actions practice-session-actions--navigation">
           <div className="card__title">Navigation</div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            <button className="btn-secondary" onClick={onBack} disabled={savingResult}>Back to Setup</button>
+            <button className="btn-secondary" onClick={() => setShowReturnToSetupConfirm(true)} disabled={savingResult}>Back to Setup</button>
             <button className="btn-secondary" onClick={onReturnToPracticeHome} disabled={savingResult}>Back to Practice</button>
           </div>
         </div>
