@@ -500,12 +500,13 @@ export default function Practice() {
       }
     };
     const earned = Number(progression.current_earned ?? 0);
-    const nextWager = earned > 0 ? earned : Number(progression.starting_amount ?? 0);
+    const nextWager = earned !== 0 ? Math.abs(earned) : Number(progression.starting_amount ?? 0);
+    const earnedLabel = earned < 0 ? `-${Math.abs(earned).toFixed(2)}` : `${earned.toFixed(2)}`;
     return wrap(<><PageHeader title="Double or Nothing" subtitle={opponentName ? `vs ${opponentName}` : undefined} onBack={() => { setPhase("landing"); navigate("/practice", { replace: true }); }} /><div className="tab-content">
       <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F"}}>
         <div className="card__title" style={{color:"#5FCF9E"}}>Double or Nothing in Progress</div>
         <div style={{fontSize:12,color:"#D5E9DF",marginTop:8}}>Opponent: <strong>{opponentName || progression.opponent_name || "Opponent"}</strong></div>
-        <div style={{fontSize:12,color:"#D5E9DF",marginTop:5}}>Winnings earned: <strong>${earned.toFixed(2)}</strong></div>
+        <div style={{fontSize:12,color:"#D5E9DF",marginTop:5}}>Current progression amount: <strong>{earnedLabel}</strong></div>
         <div style={{fontSize:12,color:"#D5E9DF",marginTop:5}}>Next wager: <strong>${nextWager.toFixed(2)}</strong></div>
         <div style={{fontSize:10.5,color:"#9FC4B4",marginTop:8}}>Continue the same progression against this opponent, or end it and keep the winnings earned so far.</div>
         <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:14}}>
@@ -2457,10 +2458,8 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           await onDnoEnded?.();
         } else if (decision === "draw") {
           setSession(current => ({ ...current, matchOutcome: "draw", closedWinner: null, alreadyCompleted: true, completedAt }));
-        } else if (matchWinner === "me") {
-          setSession(current => ({ ...current, matchOutcome: "current_score", closedWinner: "me", alreadyCompleted: true, completedAt }));
         } else {
-          await onDnoEnded?.();
+          setSession(current => ({ ...current, matchOutcome: decision, closedWinner: matchWinner, alreadyCompleted: true, completedAt }));
         }
         return;
       }
@@ -2498,7 +2497,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   };
 
   const continueDno = async () => {
-    if (savingResult || !session.dnoProgressionId || (winner !== "me" && session.matchOutcome !== "draw")) return;
+    if (savingResult || !session.dnoProgressionId || !["me", "opponent", null].includes(winner)) return;
     setSavingResult(true);
     setErr("");
     try {
@@ -2682,7 +2681,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 ? (winner === "me" ? "You won the last match for Double or Nothing" : `${session.opponentName} won the last match for Double or Nothing`)
                 : (winner === "me" ? "You win!" : `${session.opponentName} wins!`)}
             </div>
-            {session.betMode === "double_or_nothing" && session.dnoProgressionId && winner === "me" && session.matchOutcome === "current_score" ? (
+            {session.betMode === "double_or_nothing" && session.dnoProgressionId && session.matchOutcome === "current_score" ? (
               <>
                 <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
                   {savingResult ? "Saving…" : "Continue Double or Nothing"}
@@ -2701,7 +2700,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         {session.matchOutcome === "draw" && session.betMode === "double_or_nothing" && session.dnoProgressionId && (
           <div className="card" style={{textAlign:"center",borderColor:"#8A8A8A"}}>
             <div className="card__title">Match ended in a draw</div>
-            <div style={{fontSize:12,color:"#BDBDBD",marginTop:6}}>The DNO amount already earned is unchanged. Decide whether to continue the progression or lock in that amount.</div>
+            <div style={{fontSize:12,color:"#BDBDBD",marginTop:6}}>The progression amount is unchanged. Continue the same progression or end it and lock in the final amount.</div>
             <button className="btn-primary" style={{marginTop:12}} onClick={continueDno} disabled={savingResult}>Continue Double or Nothing</button>
             <button className="btn-secondary" style={{marginTop:8}} onClick={endDno} disabled={savingResult}>End Double or Nothing</button>
           </div>
