@@ -2728,11 +2728,19 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="card__title">Record This Game's Score</div>
             <div className="practice-score-entry">
               <div className="field practice-score-entry__field"><div className="form-label">You</div>
-                <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" value={myPts} onChange={e=>setSession(s=>({...s,myPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
+                <input className="input practice-score-entry__input" type="text" inputMode="numeric" enterKeyHint="done" pattern="[0-9]*" maxLength={2}
+                  onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
+                  value={myPts} onChange={e=>setSession(s=>({...s,myPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
               <div className="practice-score-entry__separator">–</div>
               <div className="field practice-score-entry__field"><div className="form-label">{session.opponentName}</div>
-                <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" value={oppPts} onChange={e=>setSession(s=>({...s,oppPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
+                <input className="input practice-score-entry__input" type="text" inputMode="numeric" enterKeyHint="done" pattern="[0-9]*" maxLength={2}
+                  onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
+                  value={oppPts} onChange={e=>setSession(s=>({...s,oppPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
             </div>
+            <button type="button" className="btn-secondary" style={{width:"100%",marginTop:8,minHeight:36}}
+              onClick={() => { if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}>
+              Done
+            </button>
             {err && <div className="error-msg" style={{marginTop:8}}>{err}</div>}
             <button type="button" className="btn-secondary" style={{marginTop:10,width:"100%"}} aria-expanded={showActiveRackTracker}
               onClick={() => setShowActiveRackTracker(value => !value)}>
