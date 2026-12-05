@@ -1668,3 +1668,24 @@ describe("signed Double or Nothing progression accounting", () => {
     expect(migration).not.toContain("DNO game corrections in completed matches require progression-wide recalculation and are not available yet");
   });
 });
+
+
+describe("automatic Practice match completion at rating targets", () => {
+  it("finalizes a match as soon as either player's target is reached and uses the final game winner for simultaneous targets", () => {
+    const practice = read("src/Practice.jsx");
+    const db = read("src/db.js");
+    const migration = read("supabase/migrations/20261205150000_auto_finish_practice_match_on_rating.sql");
+    expect(practice).toContain("const matchTargetReached = myScoreAfter >= myTarget || opponentScoreAfter >= opponentTarget");
+    expect(practice).toContain("completed = await db.finishPracticeGame(session.gameId)");
+    expect(practice).toContain("closedWinner: completedWinner");
+    expect(practice).toContain("{isEightBall && !winner && (");
+    expect(practice).toContain("{!isEightBall && !winner && <button");
+    expect(practice).toContain("Continue Double or Nothing");
+    expect(practice).toContain("End Double or Nothing");
+    expect(db).toContain('supabase.rpc("finish_practice_game"');
+    expect(db.slice(db.indexOf("export async function finishPracticeGame"), db.indexOf("\\n}", db.indexOf("export async function finishPracticeGame")))).toContain("if (error) throw error");
+    expect(migration).toContain("select r.winner into v_last_game_winner");
+    expect(migration).toContain("v_parent.my_score >= v_my_target");
+    expect(migration).toContain("v_parent.opponent_score >= v_opponent_target");
+  });
+});
