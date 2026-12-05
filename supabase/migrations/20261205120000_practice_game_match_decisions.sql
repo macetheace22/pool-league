@@ -235,7 +235,9 @@ begin
       );
     end if;
 
-
+    if v_winner is null then
+      -- A no-winner match ends the progression but preserves the amount
+      -- earned in prior completed matches.
       update public.practice_dno_progressions
       set status = 'ended',
           final_result = v_dno_before,
