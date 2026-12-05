@@ -138,12 +138,12 @@ export default function Practice() {
           opponentPlayerNum: game.opponent_player_num ?? stored.opponentPlayerNum ?? null,
           opponentId: game.opponent_id ?? stored.opponentId ?? null,
           opponentName: game.opponent_name ?? stored.opponentName ?? "",
-          opponentRating: game.opponent_rating ?? stored.opponentRating ?? null,
+          opponentRating: linkedViewer ? (game.my_rating ?? stored.opponentRating ?? null) : (game.opponent_rating ?? stored.opponentRating ?? null),
           gameType: game.game_type ?? stored.gameType ?? null,
           format: game.format ?? stored.format ?? null,
           tableSizeFeet: game.table_size_feet ?? stored.tableSizeFeet ?? null,
           x: game.target_games ?? stored.x ?? 5,
-          myRating: game.my_rating ?? stored.myRating ?? null,
+          myRating: linkedViewer ? (game.opponent_rating ?? stored.myRating ?? null) : (game.my_rating ?? stored.myRating ?? null),
           betMode: game.bet_mode ?? stored.betMode ?? "single",
           betAmount: game.bet_amount ?? stored.betAmount ?? "",
           dnoProgressionId: game.dno_progression_id ?? stored.dnoProgressionId ?? null,
@@ -307,12 +307,12 @@ export default function Practice() {
       opponentPlayerNum: game.viewer_perspective === "linked" ? (game.owner_player_num ?? null) : (game.opponent_player_num ?? null),
       opponentId: game.opponent_id ?? null,
       opponentName: game.opponent_name ?? "",
-      opponentRating: game.opponent_rating ?? null,
+      opponentRating: game.viewer_perspective === "linked" ? (game.my_rating ?? null) : (game.opponent_rating ?? null),
       gameType: game.game_type ?? null,
       format: game.format ?? null,
       tableSizeFeet: game.table_size_feet ?? null,
       x: game.target_games ?? 5,
-      myRating: game.my_rating ?? null,
+      myRating: game.viewer_perspective === "linked" ? (game.opponent_rating ?? null) : (game.my_rating ?? null),
       betMode: game.bet_mode ?? "single",
       betAmount: game.bet_amount ?? "",
       viewerPerspective: game.viewer_perspective === "linked" ? "shared" : "creator",
@@ -2310,8 +2310,35 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         practiceGameId: session.gameId, myPoints, opponentPoints: oppPoints, winner: gameWinner,
       });
       if (!saved) throw new Error("The game result could not be saved. Please retry.");
+
+      const myScoreAfter = Number(saved.my_score ?? 0);
+      const opponentScoreAfter = Number(saved.opponent_score ?? 0);
+      const target = session.scoringMethod === "best_of_games"
+        ? Math.floor(Number(session.x) / 2) + 1
+        : session.scoringMethod === "single_game" ? 1 : Number(session.x);
+      const myTarget = session.scoringMethod === "race_to_points" ? Number(session.myRating) : target;
+      const opponentTarget = session.scoringMethod === "race_to_points" ? Number(session.opponentRating) : target;
+      const matchTargetReached = myScoreAfter >= myTarget || opponentScoreAfter >= opponentTarget;
+      let completed = null;
+      let completedWinner = null;
+      if (matchTargetReached) {
+        completed = await db.finishPracticeGame(session.gameId);
+        if (!completed?.completed_at) {
+          throw new Error("The game score was saved, but the completed match could not be finalized. Refresh Practice and try again.");
+        }
+        completedWinner = session.viewerPerspective === "shared" && completed.winner
+          ? (completed.winner === "me" ? "opponent" : "me")
+          : completed.winner;
+      }
+
       setSession(s => ({
-        ...s, myScore: saved.my_score, opponentScore: saved.opponent_score,
+        ...s, myScore: myScoreAfter, opponentScore: opponentScoreAfter,
+        ...(completed ? {
+          closedWinner: completedWinner,
+          matchOutcome: "current_score",
+          dnoProgressionAmount: completed.dno_progression_result ?? s.dnoProgressionAmount ?? null,
+          dnoProgressionEnded: s.betMode === "double_or_nothing" && completedWinner === "opponent" && Number(completed.dno_progression_result ?? NaN) === 0,
+        } : {}),
         gameLog: [...(s.gameLog ?? []), {
           id: saved.result.id, gameNumber: saved.result.game_number,
           myPoints: saved.result.my_points, oppPoints: saved.result.opponent_points,
@@ -2811,14 +2838,18 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 : (winner === "me" ? "You win!" : `${session.opponentName} wins!`)}
             </div>
             {session.betMode === "double_or_nothing" && session.dnoProgressionId && session.matchOutcome === "current_score" ? (
-              <>
-                <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
-                  {savingResult ? "Saving…" : "Continue Double or Nothing"}
-                </button>
-                <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
-                  {savingResult ? "Saving…" : "End Double or Nothing"}
-                </button>
-              </>
+              session.dnoProgressionEnded ? (
+                <div style={{fontSize:12,color:"#BDBDBD",marginTop:10}}>The Double or Nothing progression has ended.</div>
+              ) : (
+                <>
+                  <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
+                    {savingResult ? "Saving…" : "Continue Double or Nothing"}
+                  </button>
+                  <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
+                    {savingResult ? "Saving…" : "End Double or Nothing"}
+                  </button>
+                </>
+              )
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={beginEndMatch} disabled={recordStatus !== "ready" || savingResult}>End Match</button>
             )}
