@@ -2192,6 +2192,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     let refreshInFlight = false;
     let refreshQueued = false;
     const refreshFromDatabase = async () => {
+      if (cancelled) return;
       try {
         const existing = await db.getPracticeGame(session.gameId, profile.id);
         if (!existing || cancelled) return;
@@ -2276,6 +2277,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     scheduleRefresh();
         return () => {
       cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
       unsubscribe();
     };
   }, [session.gameId, profile?.id, recordStatus]);
