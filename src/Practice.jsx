@@ -2078,6 +2078,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const [editingGameMyPoints, setEditingGameMyPoints] = useState("");
   const [editingGameOpponentPoints, setEditingGameOpponentPoints] = useState("");
   const [editingGameWinner, setEditingGameWinner] = useState("me");
+  const [pendingEditGame, setPendingEditGame] = useState(null);
   const [showActiveRackTracker, setShowActiveRackTracker] = useState(false);
   const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
@@ -2320,6 +2321,46 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
 
   const recordRackWin = (who) => { setBetError(""); void saveGameResult({ gameWinner: who }); };
 
+  const openGameEditor = (game) => {
+    if (!game?.id) return;
+    setEditingGameResultId(game.id);
+    setEditingGameMyPoints(game.myPoints == null ? "" : String(game.myPoints));
+    setEditingGameOpponentPoints(game.oppPoints == null ? "" : String(game.oppPoints));
+    setEditingGameWinner(game.winner === "opponent" ? "opponent" : "me");
+    setErr("");
+  };
+
+  const requestGameEditor = (game) => {
+    if (!game?.id) return;
+    if (editingGameResultId && editingGameResultId !== game.id) {
+      const currentGame = gameLog.find(item => item.id === editingGameResultId);
+      if (currentGame) {
+        const hasUnsavedChanges = scoreLimit !== null
+          ? editingGameMyPoints !== (currentGame.myPoints == null ? "" : String(currentGame.myPoints))
+            || editingGameOpponentPoints !== (currentGame.oppPoints == null ? "" : String(currentGame.oppPoints))
+          : editingGameWinner !== (currentGame.winner === "opponent" ? "opponent" : "me");
+        if (hasUnsavedChanges) {
+          setPendingEditGame(game);
+          return;
+        }
+      }
+    }
+    openGameEditor(game);
+  };
+
+  const saveAndSwitchGameEditor = async () => {
+    const currentGame = gameLog.find(item => item.id === editingGameResultId);
+    if (!currentGame || !pendingEditGame) return;
+    const saved = await saveEditedGameResult(currentGame);
+    if (saved) {
+      const nextGame = pendingEditGame;
+      setPendingEditGame(null);
+      openGameEditor(nextGame);
+    } else {
+      setPendingEditGame(null);
+    }
+  };
+
   const saveEditedGameResult = async (game) => {
     if (savingResultRef.current || !game?.id) return;
     let myPoints = null;
@@ -2330,19 +2371,19 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
       const opponentText = editingGameOpponentPoints.trim();
       if (!/^\d+$/.test(myText) || !/^\d+$/.test(opponentText)) {
         setErr("Enter a nonnegative whole-number score for both players.");
-        return;
+        return false;
       }
       myPoints = Number(myText);
       opponentPoints = Number(opponentText);
       if (!Number.isInteger(myPoints) || !Number.isInteger(opponentPoints) || myPoints < 0 || opponentPoints < 0 || myPoints > scoreLimit || opponentPoints > scoreLimit || myPoints === opponentPoints) {
         setErr(`Scores must be whole numbers from 0 to ${scoreLimit}, and cannot be tied.`);
-        return;
+        return false;
       }
       gameWinner = myPoints > opponentPoints ? "me" : "opponent";
     }
     if (!["me", "opponent"].includes(gameWinner)) {
       setErr("Choose the winner of this game.");
-      return;
+      return false;
     }
     savingResultRef.current = true;
     setSavingResult(true);
@@ -2369,8 +2410,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         } : item),
       }));
       setEditingGameResultId(null);
+      return true;
     } catch (error) {
       setErr(error?.message || "The game result could not be updated. Please retry.");
+      return false;
     } finally {
       savingResultRef.current = false;
       setSavingResult(false);
@@ -2783,13 +2826,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                           </div>
                         ) : (
                           <button type="button" className="btn-secondary" style={{marginBottom:10,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} disabled={savingResult}
-                            onClick={() => {
-                              setEditingGameResultId(game.id);
-                              setEditingGameMyPoints(game.myPoints == null ? "" : String(game.myPoints));
-                              setEditingGameOpponentPoints(game.oppPoints == null ? "" : String(game.oppPoints));
-                              setEditingGameWinner(game.winner === "opponent" ? "opponent" : "me");
-                              setErr("");
-                            }}>
+                            onClick={() => requestGameEditor(game)}>
                             Edit Game Result
                           </button>
                         )}
@@ -2813,6 +2850,26 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {pendingEditGame && (
+          <div style={{position:"fixed",inset:0,zIndex:1100,background:"rgba(0,0,0,.78)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+            <div className="card" role="dialog" aria-modal="true" aria-labelledby="practice-edit-switch-title" style={{width:"100%",maxWidth:420,border:"1px solid #555",boxShadow:"0 18px 60px rgba(0,0,0,.55)"}}>
+              <div className="card__title" id="practice-edit-switch-title">Unsaved Game Changes</div>
+              <div style={{fontSize:13,lineHeight:1.5,color:"#BDBDBD",margin:"8px 0 16px"}}>
+                Game {gameLog.find(item => item.id === editingGameResultId)?.gameNumber ?? ""} has changes that haven't been saved. What would you like to do before editing Game {pendingEditGame.gameNumber}?
+              </div>
+              <button type="button" className="btn-primary" style={{width:"100%"}} onClick={saveAndSwitchGameEditor} disabled={savingResult}>
+                Save Changes and Continue
+              </button>
+              <button type="button" className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={() => { const nextGame = pendingEditGame; setPendingEditGame(null); openGameEditor(nextGame); setErr(""); }} disabled={savingResult}>
+                Discard Changes and Continue
+              </button>
+              <button type="button" className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={() => setPendingEditGame(null)} disabled={savingResult}>
+                Stay Here
+              </button>
             </div>
           </div>
         )}
