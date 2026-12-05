@@ -1721,3 +1721,21 @@ describe("shared Practice resume and completion reconciliation", () => {
     expect(practice).not.toContain("const returnToSetup = () => {\n    const confirmed = window.confirm");
   });
 });
+
+
+describe("recovered completed Practice match winner state", () => {
+  it("restores a missing stored winner from viewer-oriented scores and the last scored game", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("function resolveRecoveredPracticeWinner");
+    expect(practice).toContain("const lastScoredGame = [...(gameLog ?? [])]");
+    expect(practice).toContain("return lastScoredGame?.winner ?? null");
+    expect(practice).toContain("matchOutcome: existing.match_outcome");
+    expect(practice).toContain("closedWinner: viewerWinner");
+  });
+
+  it("does not replace an explicitly recorded draw or a stored winner", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain('if (matchOutcome === "draw") return null');
+    expect(practice).toContain("if (viewerStoredWinner) return viewerStoredWinner");
+  });
+});

@@ -47,6 +47,26 @@ function practiceScoreOptions(gameType, opposingScore) {
   return Array.from({ length: max + 1 }, (_, score) => score);
 }
 
+function resolveRecoveredPracticeWinner({ storedWinner, viewerIsSharedParticipant, myScore, opponentScore, myTarget, opponentTarget, gameLog, matchOutcome }) {
+  if (matchOutcome === "draw") return null;
+  const viewerStoredWinner = viewerIsSharedParticipant && storedWinner
+    ? (storedWinner === "me" ? "opponent" : "me")
+    : storedWinner;
+  if (viewerStoredWinner) return viewerStoredWinner;
+
+  const myReached = Number(myScore) >= Number(myTarget);
+  const opponentReached = Number(opponentScore) >= Number(opponentTarget);
+  if (myReached && opponentReached) {
+    const lastScoredGame = [...(gameLog ?? [])]
+      .filter(game => game?.resultStatus !== "unscored" && ["me", "opponent"].includes(game?.winner))
+      .sort((a, b) => Number(b.gameNumber ?? 0) - Number(a.gameNumber ?? 0))[0];
+    return lastScoredGame?.winner ?? null;
+  }
+  if (myReached) return "me";
+  if (opponentReached) return "opponent";
+  return null;
+}
+
 function practiceSessionSnapshot(session) {
   const {
     gameLog, myScore, opponentScore, myPts, oppPts, winner, completedAt,
@@ -2204,9 +2224,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           // of the progression RPC. Do not race that action into DoneStep.
           if (endingDnoRef.current) return;
           const storedWinner = existing.winner;
-          const viewerWinner = viewerIsSharedParticipant && storedWinner
-            ? (storedWinner === "me" ? "opponent" : "me")
-            : storedWinner;
+          const viewerWinner = resolveRecoveredPracticeWinner({
+            storedWinner, viewerIsSharedParticipant, myScore, opponentScore,
+            myTarget, opponentTarget, gameLog, matchOutcome: existing.match_outcome,
+          });
           const target = existing.scoring_method === "best_of_games"
             ? Math.floor(Number(existing.target_games) / 2) + 1
             : existing.scoring_method === "single_game" ? 1 : Number(existing.target_games);
@@ -2257,9 +2278,10 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           const completion = await db.finishPracticeGame(session.gameId);
           if (completion?.completed_at) {
             const storedWinner = completion.winner;
-            const viewerWinner = viewerIsSharedParticipant && storedWinner
-              ? (storedWinner === "me" ? "opponent" : "me")
-              : storedWinner;
+            const viewerWinner = resolveRecoveredPracticeWinner({
+              storedWinner, viewerIsSharedParticipant, myScore, opponentScore,
+              myTarget, opponentTarget, gameLog, matchOutcome: existing.match_outcome,
+            });
             if (viewerWinner) {
               setSession(current => ({
                 ...current, myScore, opponentScore, gameLog,
