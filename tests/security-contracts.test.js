@@ -1,3 +1,13 @@
+describe("unfinished Practice session filtering", () => {
+  it("loads only unfinished games that have not already produced a DNO progression result", () => {
+    const db = read("src/db.js");
+    const fn = db.slice(db.indexOf("export async function listMyUnfinishedPracticeGames"), db.indexOf("export async function listMyPracticeGames"));
+    expect(fn).toContain('.is("winner", null)');
+    expect(fn).toContain('.is("completed_at", null)');
+    expect(fn).toContain('.is("dno_progression_result", null)');
+  });
+});
+
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -450,18 +460,11 @@ describe("Practice game result persistence", () => {
 
 
 describe("Practice active-session finalization", () => {
-  it("finishes an active practice through the database instead of discarding it", () => {
+  it("keeps the Home active-practice card resume-only", () => {
     const active = read("src/ActiveSessionContext.jsx");
-    const db = read("src/db.js");
-    const sql = read("supabase-schema-practice-game-results.sql");
-    expect(active).toContain('db.finishPracticeGame(gameId)');
-    expect(active).toContain("Any recorded games and scores will be saved");
-    expect(active).not.toContain("unsaved score will be discarded");
-    expect(db).toContain('supabase.rpc("finish_practice_game"');
-    expect(sql).toContain("create or replace function public.finish_practice_game(p_practice_game_id uuid)");
-    expect(sql).toContain("completed_at = coalesce(completed_at, now())");
-    expect(sql).toContain("revoke all on function public.finish_practice_game(uuid) from public, anon");
-    expect(sql).toContain("grant execute on function public.finish_practice_game(uuid) to authenticated");
+    expect(active).toContain("Resume Practice");
+    expect(active).not.toContain('aria-label="End practice session"');
+    expect(active).not.toContain('db.finishPracticeGame(gameId)');
   });
 
   it("guards result writes against same-render rapid repeats", () => {
@@ -501,18 +504,18 @@ describe("practice session rating retention and discard", () => {
   });
 
 
-  it("shows a delete action for either participant on incomplete practice history rows", () => {
+  it("keeps destructive unfinished-match actions out of landing and history lists", () => {
     const practice = read("src/Practice.jsx");
     const migration = read("supabase/migrations/20261202170000_shared_unfinished_practice_discard.sql");
+    const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
     expect(migration).toContain("shared_with_profile_id = (select auth.uid())");
-    expect(practice).toContain("onDeleteIncomplete");
-    expect(practice).toContain('(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && (');
-    expect(practice).toContain('g.winner == null && !g.completed_at');
-    expect(practice).toContain("Discard unfinished match");
-    expect(practice).toContain('aria-label="Delete incomplete practice match"');
-    expect(practice).toContain("await db.discardPracticeGame(game.id)");
-    expect(practice).toContain("refreshHistory()");
-    expect(practice).toContain("refreshUnfinishedGames()");
+    expect(landing).not.toContain("onDeleteIncomplete");
+    expect(landing).not.toContain("Discard unfinished match");
+    expect(landing).not.toContain("Delete entire Double or Nothing history");
+    expect(practice).toContain("Discard Practice");
+    expect(practice).toContain("await db.discardPracticeGame(session.gameId)");
+    expect(play).toContain("Delete entire Double or Nothing history");
   });});
 
 
@@ -1553,7 +1556,8 @@ describe("Double or Nothing progression deletion", () => {
     expect(sql).toContain("delete from public.practice_dno_progressions");
     expect(sql).toContain("grant execute on function public.delete_dno_progression(uuid) to authenticated");
     expect(db).toContain('supabase.rpc("delete_dno_progression"');
-    expect(practice).toContain("Delete entire Double or Nothing history");
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
+    expect(play).toContain("Delete entire Double or Nothing history");
     expect(practice).toContain("Every completed and unfinished match");
   });
 });
@@ -1569,5 +1573,21 @@ describe("Double or Nothing explicit end flow", () => {
     expect(practice).toContain('navigate("/practice?home=1", { replace: true });');
     expect(practice).toContain("db.listMyActiveDnoProgressions(profile.id).catch(() => [])");
     expect(practice).not.toContain("onDnoEnded?.({");
+  });
+});
+
+
+describe("resume-only Practice landing actions", () => {
+  it("keeps landing cards resumable and moves destructive actions into live scoring", () => {
+    const practice = read("src/Practice.jsx");
+    const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
+    expect(landing).toContain("Resume Practice");
+    expect(landing).toContain("Current wager:");
+    expect(landing).not.toContain("Discard unfinished match");
+    expect(landing).not.toContain("Delete entire Double or Nothing history");
+    expect(landing).not.toContain("onDiscardUnfinished");
+    expect(landing).not.toContain("onDeleteIncomplete");
+    expect(play).toContain("Delete entire Double or Nothing history");
   });
 });
