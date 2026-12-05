@@ -195,8 +195,11 @@ export default function Practice() {
 
   const refreshHistory = () => {
     if (!profile) { setHistory([]); return; }
-    setHistory(undefined);
-    db.listMyPracticeGames(profile.id).then(setHistory).catch(() => setHistory([]));
+    // Preserve the current list during background/realtime refreshes. The
+    // initial undefined state still displays the first-load placeholder.
+    db.listMyPracticeGames(profile.id)
+      .then(setHistory)
+      .catch(() => setHistory(current => current ?? []));
   };
   const refreshUnfinishedGames = ({ silent = false } = {}) => {
     if (!profile) { setUnfinishedGames([]); return; }
@@ -211,8 +214,10 @@ export default function Practice() {
   };
   const refreshOpponents = () => {
     if (!profile) { setOpponents([]); return; }
-    setOpponents(undefined);
-    db.listMyPracticeOpponents(profile.id).then(setOpponents).catch(() => setOpponents([]));
+    // Keep existing opponent rows visible while links are refreshed.
+    db.listMyPracticeOpponents(profile.id)
+      .then(setOpponents)
+      .catch(() => setOpponents(current => current ?? []));
   };
   useEffect(() => {
     refreshHistory();
