@@ -2583,15 +2583,30 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         ? Number(updated.opponent_score) >= Number(session.opponentRating)
         : Number(updated.opponent_score) >= correctedTarget;
       const lastGameWinner = correctedGameLog.filter(item => item.resultStatus !== "unscored").slice(-1)[0]?.winner ?? null;
-      const correctedWinner = myReached && opponentReached ? lastGameWinner
+      let correctedWinner = myReached && opponentReached ? lastGameWinner
         : myReached ? "me" : opponentReached ? "opponent" : null;
+      let completion = null;
+      if (myReached || opponentReached) {
+        // Editing after Undo can bring an open match back to its target.
+        // Re-run the same authoritative completion path used when recording a game.
+        completion = await db.finishPracticeGame(session.gameId);
+        if (!completion?.completed_at) {
+          throw new Error("The corrected score was saved, but the match could not be finalized. Refresh Practice and try again.");
+        }
+        if (completion.winner) {
+          correctedWinner = session.viewerPerspective === "shared"
+            ? (completion.winner === "me" ? "opponent" : "me")
+            : completion.winner;
+        }
+      }
       setSession(current => ({
         ...current,
         myScore: updated.my_score,
         opponentScore: updated.opponent_score,
         closedWinner: correctedWinner,
         matchOutcome: correctedWinner ? "current_score" : null,
-        dnoProgressionEnded: false,
+        dnoProgressionEnded: current.betMode === "double_or_nothing" && Number(completion?.dno_progression_result ?? NaN) === 0,
+        dnoProgressionAmount: completion?.dno_progression_result ?? current.dnoProgressionAmount ?? null,
         gameLog: correctedGameLog,
       }));
       setEditingGameResultId(null);
