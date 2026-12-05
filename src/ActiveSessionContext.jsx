@@ -143,7 +143,7 @@ export function ActiveSessionProvider({ children }) {
               <div className="next-match-card__eyebrow">Practice Session in Progress</div>
               <div className="next-match-card__opponent">{activeSession.subtitle ? "Resume - " + activeSession.subtitle.split(" · ").join(" - ") : "Resume your saved practice session"}</div>
               <div style={{marginTop:10,display:"flex",alignItems:"center",gap:8}}>
-                <button type="button" className="btn-primary" onClick={() => navigate(activeSession.type === "practice" ? `/practice?resume=1&game=${encodeURIComponent(activeSession?.data?.session?.gameId || "")}` : activeSession.route)}>Resume</button>
+                <button type="button" className="btn-primary" onClick={() => navigate(activeSession.type === "practice" ? `/practice?resume=1&game=${encodeURIComponent(activeSession?.data?.session?.gameId || "")}` : activeSession.route)}>Resume Practice</button>
 
               </div>
             </>
@@ -154,7 +154,7 @@ export function ActiveSessionProvider({ children }) {
             const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
             return (
               <div key={progression.id} style={{marginTop:showPracticeResume || index > 0 ? 12 : 0,paddingTop:showPracticeResume || index > 0 ? 10 : 0,borderTop:showPracticeResume || index > 0 ? "1px solid rgba(255,255,255,.16)" : 0}}>
-                <div className="card__title" style={{color:"#5FCF9E",fontFamily:"Archivo, sans-serif",fontSize:12,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em"}}>Double or Nothing Match in Progress</div>
+                <div className="card__title" style={{color:"#5FCF9E",fontFamily:"Archivo, sans-serif",fontSize:12,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em"}}>Practice Session in Progress</div>
                 <div className="next-match-card__opponent" style={{fontSize:14}}>{item.opponentName || progression?.opponent_name || "Opponent"} · Current wager: ${nextWager.toFixed(2)}</div>
                 <div style={{marginTop:8}}>
                   <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(progression.id)}`)}>Resume Practice</button>
