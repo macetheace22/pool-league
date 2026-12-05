@@ -2112,7 +2112,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const oppTarget = session.scoringMethod === "race_to_points" ? session.opponentRating : gameWinTarget;
   const myTargetDisplay = session.scoringMethod === "race_to_points" ? session.myRating : gameWinTarget;
 
-  const winner = session.matchOutcome === "draw" ? null : (session.closedWinner ?? (myScore >= myTargetDisplay ? "me" : oppScore >= oppTarget ? "opponent" : null));
+  const winner = session.matchOutcome === "draw" ? null : (session.closedWinner ?? null);
 
   const [savingResult, setSavingResult] = useState(false);
   const scrollScoreInputIntoView = (event) => {
@@ -2350,6 +2350,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           myPoints: updated.result.my_points,
           oppPoints: updated.result.opponent_points,
           winner: updated.result.winner,
+          resultStatus: updated.result.result_status ?? "scored",
         } : item),
       }));
       setEditingGameResultId(null);
@@ -2605,6 +2606,29 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               {betError && <div className="error-msg">{betError}</div>}
             </div>
           )}
+          {recordStatus === "ready" && !isEightBall && (
+            <div style={{marginTop:10,width:"100%"}}>
+              <button type="button" className="btn-secondary" style={{width:"100%"}} aria-expanded={showActiveRackTracker}
+                onClick={() => setShowActiveRackTracker(value => !value)}>
+                {showActiveRackTracker ? "Hide Track a Rack" : "Track a Rack"}
+              </button>
+              {showActiveRackTracker && (
+                <div className="practice-game-history__details" style={{marginTop:8}}>
+                  {myPlayer ? (
+                    <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                      player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                      gameType={session.gameType} />
+                  ) : (
+                    <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
+                  )}
+                  {opponentPlayer && myPlayer && (
+                    <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                      player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
 
@@ -2667,31 +2691,6 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               <button className="btn-primary" style={{marginTop:10}} onClick={beginEndMatch} disabled={recordStatus !== "ready" || savingResult}>End Match</button>
             )}
             {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={undoLastGame} disabled={savingResult}>Undo Last Game</button>}
-          </div>
-        )}
-
-        {!isEightBall && recordStatus === "ready" && (
-          <div className="card">
-            <div className="card__title">Current Game</div>
-            <button type="button" className="btn-secondary" style={{width:"100%"}} aria-expanded={showActiveRackTracker}
-              onClick={() => setShowActiveRackTracker(value => !value)}>
-              {showActiveRackTracker ? "Hide Track a Rack" : "Track a Rack"}
-            </button>
-            {showActiveRackTracker && (
-              <div className="practice-game-history__details" style={{marginTop:8}}>
-                {myPlayer ? (
-                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                    player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
-                    gameType={session.gameType} />
-                ) : (
-                  <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
-                )}
-                {opponentPlayer && myPlayer && (
-                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                    player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
-                )}
-              </div>
-            )}
           </div>
         )}
 
