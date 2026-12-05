@@ -2211,6 +2211,29 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           const viewerWinner = viewerIsSharedParticipant && storedWinner
             ? (storedWinner === "me" ? "opponent" : "me")
             : storedWinner;
+          const target = existing.scoring_method === "best_of_games"
+            ? Math.floor(Number(existing.target_games) / 2) + 1
+            : existing.scoring_method === "single_game" ? 1 : Number(existing.target_games);
+          const myTarget = existing.scoring_method === "race_to_points"
+            ? Number(viewerIsSharedParticipant ? existing.opponent_target : existing.my_target)
+            : target;
+          const opponentTarget = existing.scoring_method === "race_to_points"
+            ? Number(viewerIsSharedParticipant ? existing.my_target : existing.opponent_target)
+            : target;
+          const reachedByScore = existing.scoring_method === "race_to_points"
+            ? myScore >= myTarget || opponentScore >= opponentTarget
+            : myScore >= target || opponentScore >= target;
+          if (viewerWinner && reachedByScore) {
+            setSession(current => ({
+              ...current, myScore, opponentScore, gameLog,
+              closedWinner: viewerWinner,
+              matchOutcome: "current_score",
+              dnoProgressionEnded: current.betMode === "double_or_nothing" && Number(existing.dno_progression_result ?? NaN) === 0,
+              dnoProgressionAmount: existing.dno_progression_result ?? current.dnoProgressionAmount ?? null,
+              viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+            }));
+            return;
+          }
           onDone({
             ...session, myScore, opponentScore, gameLog, winner: viewerWinner,
             completedAt: existing.completed_at, alreadyCompleted: true,
