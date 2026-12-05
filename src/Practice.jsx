@@ -2505,17 +2505,34 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         winner: gameWinner,
       });
       if (!updated?.result) throw new Error("The game result could not be updated. Please retry.");
+      const correctedGameLog = (session.gameLog ?? []).map(item => item.id === game.id ? {
+        ...item,
+        myPoints: updated.result.my_points,
+        oppPoints: updated.result.opponent_points,
+        winner: updated.result.winner,
+        resultStatus: updated.result.result_status ?? "scored",
+      } : item);
+      const correctedTarget = session.scoringMethod === "race_to_points"
+        ? null
+        : session.scoringMethod === "best_of_games" ? Math.floor(Number(session.x) / 2) + 1
+          : session.scoringMethod === "single_game" ? 1 : Number(session.x);
+      const myReached = session.scoringMethod === "race_to_points"
+        ? Number(updated.my_score) >= Number(session.myRating)
+        : Number(updated.my_score) >= correctedTarget;
+      const opponentReached = session.scoringMethod === "race_to_points"
+        ? Number(updated.opponent_score) >= Number(session.opponentRating)
+        : Number(updated.opponent_score) >= correctedTarget;
+      const lastGameWinner = correctedGameLog.filter(item => item.resultStatus !== "unscored").slice(-1)[0]?.winner ?? null;
+      const correctedWinner = myReached && opponentReached ? lastGameWinner
+        : myReached ? "me" : opponentReached ? "opponent" : null;
       setSession(current => ({
         ...current,
         myScore: updated.my_score,
         opponentScore: updated.opponent_score,
-        gameLog: (current.gameLog ?? []).map(item => item.id === game.id ? {
-          ...item,
-          myPoints: updated.result.my_points,
-          oppPoints: updated.result.opponent_points,
-          winner: updated.result.winner,
-          resultStatus: updated.result.result_status ?? "scored",
-        } : item),
+        closedWinner: correctedWinner,
+        matchOutcome: correctedWinner ? "current_score" : null,
+        dnoProgressionEnded: false,
+        gameLog: correctedGameLog,
       }));
       setEditingGameResultId(null);
       return true;
@@ -2865,6 +2882,17 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 <div style={{fontSize:12,color:"#BDBDBD",marginTop:10}}>The Double or Nothing progression has ended.</div>
               ) : (
                 <>
+                  {gameLog.length > 0 && (
+                    <button className="btn-secondary" style={{marginTop:10,width:"100%"}} disabled={savingResult}
+                      onClick={() => {
+                        const latestGame = gameLog[gameLog.length - 1];
+                        if (!latestGame) return;
+                        setExpandedGameResultId(latestGame.id);
+                        requestGameEditor(latestGame);
+                      }}>
+                      Edit Game Results
+                    </button>
+                  )}
                   <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
                     {savingResult ? "Saving…" : "Continue Double or Nothing"}
                   </button>
