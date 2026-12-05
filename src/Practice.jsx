@@ -2552,7 +2552,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               {showEndMatchOptions ? "Cancel End Match" : "End Match"}
             </button>
             {showEndMatchOptions && (
-              <div className="practice-session-actions__detail" role="group" aria-label="End practice match options">
+              <div className="practice-session-actions__detail" role="group" aria-label="End practice match">
                 <div style={{fontSize:12,color:"#A8A8A8",lineHeight:1.5}}>Save the current score without declaring a winner, or return to Practice and resume this unfinished match later.</div>
                 <button type="button" className="btn-primary" style={{marginTop:10}} onClick={endMatchAsIs} disabled={savingResult}>{savingResult ? "Ending…" : "End Match As Is"}</button>
                 <button type="button" className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome} disabled={savingResult}>Resume Later</button>
