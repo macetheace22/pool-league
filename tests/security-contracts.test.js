@@ -1646,3 +1646,24 @@ describe("Practice game and match ending decisions", () => {
     expect(migration).toContain("grant execute on function public.finish_practice_match(uuid, text) to authenticated");
   });
 });
+
+
+describe("signed Double or Nothing progression accounting", () => {
+  it("restarts at zero when the streak changes direction and doubles consecutive results", () => {
+    const { calculateDnoProgression } = require("../src/practiceOpponentShortcuts");
+    expect(calculateDnoProgression(["lost", "won", "won"], 20)).toEqual([-20, 0, 20]);
+    expect(calculateDnoProgression(["lost", "lost", "won"], 20)).toEqual([-20, -40, 0]);
+    expect(calculateDnoProgression(["won", "lost", "won"], 20)).toEqual([20, 0, 20]);
+    expect(calculateDnoProgression(["won", "lost", "won", "won", "lost"], 20)).toEqual([20, 0, 20, 40, 0]);
+    expect(calculateDnoProgression(["won", "won", "draw", "won"], 20)).toEqual([20, 40, 40, 80]);
+  });
+
+  it("recalculates completed DNO match edits and stores signed progression values", () => {
+    const migration = read("supabase/migrations/20261205140000_recalculate_dno_progression_and_allow_corrections.sql");
+    expect(migration).toContain("public.recalculate_dno_progression");
+    expect(migration).toContain("v_before < 0 then 0");
+    expect(migration).toContain("v_before > 0 then 0");
+    expect(migration).toContain("perform public.recalculate_dno_progression(v_parent.dno_progression_id)");
+    expect(migration).not.toContain("DNO game corrections in completed matches require progression-wide recalculation and are not available yet");
+  });
+});
