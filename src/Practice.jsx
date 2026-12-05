@@ -2555,7 +2555,6 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     <>
       <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} onBack={onReturnToPracticeHome} />
       <div className="tab-content">
-        <div style={{fontSize:12,color:"#9FC4B4",marginBottom:10}}>Your match stays active and saved as you go. Return to Practice to view your sessions and other Practice features; resume this match whenever you're ready.</div>
         {recordStatus === "checking" && <div className="card"><Loader /><div className="card__title">Preparing your practice game…</div></div>}
         {recordStatus === "error" && (
           <div className="card">
@@ -2775,7 +2774,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                             </div>
                           </div>
                         ) : (
-                          <button type="button" className="btn-secondary" style={{marginBottom:10}} disabled={savingResult}
+                          <button type="button" className="btn-secondary" style={{marginBottom:10,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} disabled={savingResult}
                             onClick={() => {
                               setEditingGameResultId(game.id);
                               setEditingGameMyPoints(game.myPoints == null ? "" : String(game.myPoints));
