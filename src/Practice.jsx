@@ -2188,7 +2188,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   useEffect(() => {
     if (!session.gameId || recordStatus !== "ready") return undefined;
     let cancelled = false;
-    const refreshFromDatabase = async () => {
+    let refreshTimer = null;
+    let refreshInFlight = false;
+    let refreshQueued = false;
+    const performDatabaseRefresh = async () => {
+      if (cancelled) return;
       try {
         const existing = await db.getPracticeGame(session.gameId, profile.id);
         if (!existing || cancelled) return;
@@ -2207,8 +2211,6 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           myWinnings: result.my_winnings ?? 0, opponentWinnings: result.opponent_winnings ?? 0,
           myDnoValueAfter: result.my_dno_value_after ?? 0, opponentDnoValueAfter: result.opponent_dno_value_after ?? 0,
         }));
-        // The other participant may finish the shared match. Move this screen
-        // straight to the completed state so it doesn't ask them to save again.
         if (existing.completed_at) {
           const storedWinner = existing.winner;
           const viewerWinner = viewerIsSharedParticipant && storedWinner
@@ -2221,28 +2223,62 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           });
           return;
         }
-        setBetMode(existing.bet_mode ?? "single");
-        setBetAmount(String(existing.bet_amount ?? ""));
-        setSession(current => ({
-          ...current, myScore, opponentScore,
-          betMode: existing.bet_mode ?? "single",
-          betAmount: String(existing.bet_amount ?? ""),
-          effectiveBetAmount: Number(existing.bet_amount ?? 0),
-          dnoProgressionId: existing.dno_progression_id ?? null,
-          viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
-          gameLog,
-        }));
+        const nextBetMode = existing.bet_mode ?? "single";
+        const nextBetAmount = String(existing.bet_amount ?? "");
+        setBetMode(current => current === nextBetMode ? current : nextBetMode);
+        setBetAmount(current => current === nextBetAmount ? current : nextBetAmount);
+        setSession(current => {
+          const unchanged = current.myScore === myScore &&
+            current.opponentScore === opponentScore &&
+            current.betMode === nextBetMode &&
+            String(current.betAmount ?? "") === nextBetAmount &&
+            Number(current.effectiveBetAmount ?? 0) === Number(existing.bet_amount ?? 0) &&
+            (current.dnoProgressionId ?? null) === (existing.dno_progression_id ?? null) &&
+            current.viewerPerspective === (viewerIsSharedParticipant ? "shared" : "creator") &&
+            JSON.stringify(current.gameLog ?? []) === JSON.stringify(gameLog);
+          if (unchanged) return current;
+          return {
+            ...current, myScore, opponentScore,
+            betMode: nextBetMode,
+            betAmount: nextBetAmount,
+            effectiveBetAmount: Number(existing.bet_amount ?? 0),
+            dnoProgressionId: existing.dno_progression_id ?? null,
+            viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
+            gameLog,
+          };
+        });
       } catch {
         // The local score remains usable if a transient realtime refresh fails.
       }
     };
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(async () => {
+        refreshTimer = null;
+        if (refreshInFlight) {
+          refreshQueued = true;
+          return;
+        }
+        refreshInFlight = true;
+        try {
+          await performDatabaseRefresh();
+        } finally {
+          refreshInFlight = false;
+          if (refreshQueued && !cancelled) {
+            refreshQueued = false;
+            scheduleRefresh();
+          }
+        }
+      }, 120);
+    };
+    const refreshFromDatabase = () => scheduleRefresh();
     const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);
-    // Read once immediately as well as subscribing: if the other participant
-    // completed the match before this screen mounted, the realtime event has
-    // already happened and this device would otherwise keep offering Finish.
+    // Read immediately on mount, then coalesce bursts of row notifications
+    // into one authoritative read without remounting the live scoreboard.
     void refreshFromDatabase();
-    return () => {
+        return () => {
       cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
       unsubscribe();
     };
   }, [session.gameId, profile?.id, recordStatus]);
