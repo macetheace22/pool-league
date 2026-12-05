@@ -2394,7 +2394,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
       if (isEightBall) {
         const myText = myPts.trim();
         const opponentText = oppPts.trim();
-        if (!/^\\d+$/.test(myText) || !/^\\d+$/.test(opponentText)) {
+        if (!/^\d+$/.test(myText) || !/^\d+$/.test(opponentText)) {
           setErr("Enter both players' scores to end this game with scoring.");
           return;
         }
