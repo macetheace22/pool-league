@@ -2063,6 +2063,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const [err, setErr] = useState("");
   const [showScoresheet, setShowScoresheet] = useState(false);
   const [expandedGameResultId, setExpandedGameResultId] = useState(null);
+  const [editingGameResultId, setEditingGameResultId] = useState(null);
+  const [editingGameMyPoints, setEditingGameMyPoints] = useState("");
+  const [editingGameOpponentPoints, setEditingGameOpponentPoints] = useState("");
+  const [editingGameWinner, setEditingGameWinner] = useState("me");
+  const [showActiveRackTracker, setShowActiveRackTracker] = useState(false);
   const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
   const [showEndMatchOptions, setShowEndMatchOptions] = useState(false);
@@ -2297,6 +2302,62 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
 
   const recordRackWin = (who) => { setBetError(""); void saveGameResult({ gameWinner: who }); };
 
+  const saveEditedGameResult = async (game) => {
+    if (savingResultRef.current || !game?.id) return;
+    let myPoints = null;
+    let opponentPoints = null;
+    let gameWinner = editingGameWinner;
+    if (isEightBall) {
+      const myText = editingGameMyPoints.trim();
+      const opponentText = editingGameOpponentPoints.trim();
+      if (!/^\\d+$/.test(myText) || !/^\\d+$/.test(opponentText)) {
+        setErr("Enter a nonnegative whole-number score for both players.");
+        return;
+      }
+      myPoints = Number(myText);
+      opponentPoints = Number(opponentText);
+      if (!Number.isInteger(myPoints) || !Number.isInteger(opponentPoints) || myPoints < 0 || opponentPoints < 0 || myPoints === opponentPoints) {
+        setErr("Enter two different nonnegative whole-number scores.");
+        return;
+      }
+      gameWinner = myPoints > opponentPoints ? "me" : "opponent";
+    }
+    if (!["me", "opponent"].includes(gameWinner)) {
+      setErr("Choose the winner of this game.");
+      return;
+    }
+    savingResultRef.current = true;
+    setSavingResult(true);
+    setErr("");
+    try {
+      const updated = await db.updatePracticeGameResult({
+        practiceGameId: session.gameId,
+        resultId: game.id,
+        myPoints,
+        opponentPoints,
+        winner: gameWinner,
+      });
+      if (!updated?.result) throw new Error("The game result could not be updated. Please retry.");
+      setSession(current => ({
+        ...current,
+        myScore: updated.my_score,
+        opponentScore: updated.opponent_score,
+        gameLog: (current.gameLog ?? []).map(item => item.id === game.id ? {
+          ...item,
+          myPoints: updated.result.my_points,
+          oppPoints: updated.result.opponent_points,
+          winner: updated.result.winner,
+        } : item),
+      }));
+      setEditingGameResultId(null);
+    } catch (error) {
+      setErr(error?.message || "The game result could not be updated. Please retry.");
+    } finally {
+      savingResultRef.current = false;
+      setSavingResult(false);
+    }
+  };
+
   const undoLastGame = async () => {
     if (gameLog.length === 0 || savingResultRef.current) return;
     savingResultRef.current = true;
@@ -2468,6 +2529,28 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" value={oppPts} onChange={e=>setSession(s=>({...s,oppPts:e.target.value}))} onFocus={scrollScoreInputIntoView} placeholder="Enter score" /></div>
             </div>
             {err && <div className="error-msg" style={{marginTop:8}}>{err}</div>}
+            <button type="button" className="btn-secondary" style={{marginTop:10,width:"100%"}} aria-expanded={showActiveRackTracker}
+              onClick={() => setShowActiveRackTracker(value => !value)}>
+              {showActiveRackTracker ? "Hide Track a Rack" : "Track a Rack"}
+            </button>
+            {showActiveRackTracker && (
+              <div className="practice-game-history__details" style={{marginTop:8}}>
+                {myPlayer ? (
+                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                    player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                    gameType={session.gameType} />
+                ) : (
+                  <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
+                )}
+                {opponentPlayer && myPlayer && (
+                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                    player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
+                )}
+                {session.opponentType === "manual" && !opponentPlayer && (
+                  <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
+                )}
+              </div>
+            )}
             <button className="btn-primary" style={{marginTop:10}} onClick={recordGame} disabled={savingResult || recordStatus !== "ready"}>{savingResult ? "Saving…" : "Submit Game Score"}</button>
             {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={undoLastGame} disabled={savingResult}>{savingResult ? "Saving…" : "Undo Last Game"}</button>}
           </div>
@@ -2521,6 +2604,51 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                     </button>
                     {expanded && (
                       <div className="practice-game-history__details">
+                        {editingGameResultId === game.id ? (
+                          <div className="practice-game-history__editor" role="group" aria-label={`Edit game ${gameNumber} result`}>
+                            <div className="card__title">Edit Game {gameNumber} Result</div>
+                            {isEightBall ? (
+                              <div className="practice-score-entry">
+                                <div className="field practice-score-entry__field">
+                                  <div className="form-label">You</div>
+                                  <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric"
+                                    value={editingGameMyPoints} onChange={event => setEditingGameMyPoints(event.target.value)} aria-label={`Your corrected score for game ${gameNumber}`} />
+                                </div>
+                                <div className="practice-score-entry__separator">–</div>
+                                <div className="field practice-score-entry__field">
+                                  <div className="form-label">{session.opponentName}</div>
+                                  <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric"
+                                    value={editingGameOpponentPoints} onChange={event => setEditingGameOpponentPoints(event.target.value)} aria-label={`Opponent corrected score for game ${gameNumber}`} />
+                                </div>
+                              </div>
+                            ) : (
+                              <label className="field">
+                                <span className="form-label">Game winner</span>
+                                <select className="input" value={editingGameWinner} onChange={event => setEditingGameWinner(event.target.value)}>
+                                  <option value="me">You</option>
+                                  <option value="opponent">{session.opponentName}</option>
+                                </select>
+                              </label>
+                            )}
+                            <div style={{display:"flex",gap:8,marginTop:10}}>
+                              <button type="button" className="btn-primary" onClick={() => saveEditedGameResult(game)} disabled={savingResult}>
+                                {savingResult ? "Saving…" : "Save Changes"}
+                              </button>
+                              <button type="button" className="btn-secondary" onClick={() => setEditingGameResultId(null)} disabled={savingResult}>Cancel</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button type="button" className="btn-secondary" style={{marginBottom:10}} disabled={savingResult}
+                            onClick={() => {
+                              setEditingGameResultId(game.id);
+                              setEditingGameMyPoints(game.myPoints == null ? "" : String(game.myPoints));
+                              setEditingGameOpponentPoints(game.oppPoints == null ? "" : String(game.oppPoints));
+                              setEditingGameWinner(game.winner === "opponent" ? "opponent" : "me");
+                              setErr("");
+                            }}>
+                            Edit Game Result
+                          </button>
+                        )}
                         <div className="card__title">Track a Rack</div>
                         {myPlayer ? (
                           <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameNumber}
@@ -2559,31 +2687,12 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             )}
           </div>
         )}
-        {recordStatus === "ready" && (
-          <div className="card">
-            <div className="card__title">Track a Rack</div>
-            {myPlayer ? (
-              <ShotTracker contextType="practice_game" contextId={session.gameId} player={myPlayer}
-                opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
-                gameType={session.gameType} />
-            ) : (
-              <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
-            )}
-            {opponentPlayer && myPlayer && (
-              <ShotTracker contextType="practice_game" contextId={session.gameId} player={opponentPlayer}
-                opponentNum={myPlayer?.num ?? null} gameType={session.gameType} />
-            )}
-            {session.opponentType === "manual" && !opponentPlayer && (
-              <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
-            )}
-          </div>
-        )}
-        <div className="card practice-session-actions practice-session-actions--navigation">
+                <div className="card practice-session-actions practice-session-actions--navigation">
           <div className="card__title">Navigation</div>
-          <button className="btn-secondary" onClick={onReturnToPracticeHome} disabled={savingResult}>Back to Practice</button>
-          <div className="practice-session-actions__hint">Return to the Practice page without ending or deleting this session. You can resume it later.</div>
-          <button className="btn-secondary" style={{marginTop:8}} onClick={onBack} disabled={savingResult}>Back to Setup</button>
-          <div className="practice-session-actions__hint">Change your setup. Your unfinished match and saved results will be kept.</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            <button className="btn-secondary" onClick={onBack} disabled={savingResult}>Back to Setup</button>
+            <button className="btn-secondary" onClick={onReturnToPracticeHome} disabled={savingResult}>Back to Practice</button>
+          </div>
         </div>
         <div className="card practice-session-actions practice-session-actions--destructive">
           <div className="card__title">Destructive actions</div>
