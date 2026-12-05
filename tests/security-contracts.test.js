@@ -1271,8 +1271,8 @@ describe("shared practice identity and completion flow", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain('aria-label={endFlowStep === "game" ? "End current game" : "Choose match outcome"}');
     expect(practice).toContain('"End Game Without Scoring"}');
-    expect(practice).toContain('"End Match as a Draw"}');
-    expect(practice).toContain('"End Match Based on Current Score"}');
+    expect(practice).toContain(">End Match as a Draw</button>");
+    expect(practice).toContain("End Match Based on Current Score");
     expect(practice).toContain(">Back to Practice</button>");
     expect(practice).toContain("winner: null, gameLog");
     expect(practice).toContain("await db.finishPracticeGame(session.gameId)");
