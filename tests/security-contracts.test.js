@@ -1349,7 +1349,8 @@ describe("completed Practice match wager editing", () => {
     const db = read("src/db.js");
     const sql = read("supabase-schema-section-117-practice-match-wagers.sql");
     expect(practice).toContain('key: "single_game"');
-    expect(practice).toContain("One wager is settled when the match is completed");
+    expect(practice).not.toContain("One wager is settled when the match is completed, not after each game.");
+    expect(practice).not.toContain("DNO carries forward only after a completed win.");
     expect(scoresheet).toContain("Edit match wager");
     expect(scoresheet).toContain("This wager applies once to the entire match");
     expect(scoresheet).not.toContain("Rack override ($) · optional");
@@ -1511,7 +1512,7 @@ describe("unified Profile linking codes and conditional DNO guidance", () => {
   it("shows DNO progression guidance only when Double or Nothing is selected", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain('selectedBetMode === "double_or_nothing"');
-    expect(practice).toContain("DNO carries forward only after a completed win.");
+    expect(practice).toContain("A win doubles the DNO value for the next game; a loss resets the DNO value to $0.");
   });
 });
 
