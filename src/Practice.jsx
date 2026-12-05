@@ -656,7 +656,9 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     byOpponent[key].gameWins += Number(g.game_wins ?? 0);
     byOpponent[key].gameLosses += Number(g.game_losses ?? 0);
     byOpponent[key].netWinnings = (byOpponent[key].netWinnings ?? 0)
-      + Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0);
+      + (g.bet_mode === "double_or_nothing"
+        ? Number(dnoShares.get(g.id) ?? 0)
+        : Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0));
   });
   const opponents = Object.values(byOpponent).sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses));
   const visibleGames = filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : showAllSessions ? (history ?? []) : (history ?? []).slice(0, 10);
