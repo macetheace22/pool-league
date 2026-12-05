@@ -470,7 +470,7 @@ describe("Practice active-session finalization", () => {
   it("guards result writes against same-render rapid repeats", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain("const savingResultRef = useRef(false);");
-    expect(practice).toContain("if (savingResultRef.current) return;");
+    expect(practice).toContain("if (savingResultRef.current) return null;");
     expect(practice).toContain("savingResultRef.current = true;");
     expect(practice).toContain("savingResultRef.current = false;");
   });
@@ -1269,8 +1269,10 @@ describe("shared practice identity and completion flow", () => {
 
   it("lets an unfinished opponent match end without a winner or remain resumable", () => {
     const practice = read("src/Practice.jsx");
-    expect(practice).toContain('aria-label="End practice match"');
-    expect(practice).toContain('"Save Match Without Winner"}');
+    expect(practice).toContain('aria-label={endFlowStep === "game" ? "End current game" : "Choose match outcome"}');
+    expect(practice).toContain('"End Game Without Scoring"}');
+    expect(practice).toContain('"End Match as a Draw"}');
+    expect(practice).toContain('"End Match Based on Current Score"}');
     expect(practice).toContain(">Back to Practice</button>");
     expect(practice).toContain("winner: null, gameLog");
     expect(practice).toContain("await db.finishPracticeGame(session.gameId)");
