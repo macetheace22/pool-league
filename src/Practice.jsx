@@ -915,6 +915,7 @@ function PracticeTypeStep({ session, setSession, onNext, onCancel }) {
 // account. The scoped RPC returns full name and username, not private contact
 // details; the account holder must still confirm the link.
 function PracticeLinkCodeEntry({ onLinked }) {
+  const { refreshProfile } = useAuth();
   const [code, setCode] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
@@ -924,22 +925,19 @@ function PracticeLinkCodeEntry({ onLinked }) {
     if (!normalized) return;
     setSaving(true);
     setStatus("");
-    const result = await db.redeemPracticeOpponentClaimCode(normalized);
+    const result = await db.redeemAccountLinkCode(normalized);
     setSaving(false);
-    if (result.ok) {
+    if (!result.error && result.type === "league") {
+      setCode("");
+      setStatus("IBA identity connected. Your existing Practice history is now linked to your account.");
+      await refreshProfile?.();
+      onLinked?.();
+    } else if (!result.error && result.type === "practice") {
       setCode("");
       setStatus("Code accepted. Your Practice identity link is now awaiting confirmation.");
       onLinked?.();
     } else {
-      const messages = {
-        INVALID_CODE: "That linking code wasn't recognized.",
-        CODE_USED: "That linking code has already been used or revoked.",
-        CODE_EXPIRED: "That linking code has expired.",
-        OWN_CODE: "You cannot redeem a code you created yourself.",
-        PENDING_EXISTS: "A linking request is already waiting for this Practice identity.",
-        OPPONENT_UNAVAILABLE: "That Practice identity is no longer available to link.",
-      };
-      setStatus(messages[String(result.status ?? "")] || "The linking code could not be redeemed.");
+      setStatus(result.error || "The linking code could not be redeemed.");
     }
   };
 
@@ -1112,6 +1110,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
         opponentRating: p.rating,
         opponentLinkedProfileId: null,
         opponentClaimCode: "",
+        opponentPlayerInviteCode: "",
       }));
     } else if (person.practiceOpponent) {
       const o = person.practiceOpponent;
@@ -1645,6 +1644,9 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   const [claimCode, setClaimCode] = useState(session.opponentClaimCode ?? "");
   const [claimCodeLoading, setClaimCodeLoading] = useState(false);
   const [claimCodeError, setClaimCodeError] = useState("");
+  const [playerInviteCode, setPlayerInviteCode] = useState(session.opponentPlayerInviteCode ?? "");
+  const [playerInviteLoading, setPlayerInviteLoading] = useState(false);
+  const [playerInviteError, setPlayerInviteError] = useState("");
 
   useEffect(() => {
     if (isSkills || session.opponentType !== "manual" || !session.opponentId || session.opponentLinkedProfileId || session.opponentClaimCode) return undefined;
@@ -1668,6 +1670,30 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
     return () => { cancelled = true; };
   }, [isSkills, session.opponentType, session.opponentId, session.opponentLinkedProfileId, session.opponentClaimCode]);
 
+  useEffect(() => {
+    if (isSkills || session.opponentType !== "player" || !session.opponentPlayerNum ||
+        session.opponentLinkedProfileId || session.opponentPlayerInviteCode) return undefined;
+    let cancelled = false;
+    setPlayerInviteLoading(true);
+    setPlayerInviteError("");
+    db.createPracticePlayerInviteCode(session.opponentPlayerNum).then(result => {
+      if (cancelled) return;
+      if (result?.code) {
+        setPlayerInviteCode(result.code);
+        setSession(current => ({ ...current, opponentPlayerInviteCode: result.code }));
+      } else {
+        setPlayerInviteError(result?.error || "A linking code could not be generated for this IBA player.");
+      }
+      setPlayerInviteLoading(false);
+    }).catch(error => {
+      if (!cancelled) {
+        setPlayerInviteError(error?.message || "A linking code could not be generated for this IBA player.");
+        setPlayerInviteLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [isSkills, session.opponentType, session.opponentPlayerNum, session.opponentLinkedProfileId, session.opponentPlayerInviteCode]);
+
   return (
     <>
       <PageHeader title="Practice" subtitle={isSkills ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
@@ -1685,6 +1711,21 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
               {claimCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(claimCode)}>Copy</button>}
             </div>
             {claimCodeError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{claimCodeError}</div>}
+          </div>
+        )}
+        {!isSkills && session.opponentType === "player" && session.opponentPlayerNum && (
+          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
+            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
+            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
+              Send this code to {session.opponentName}. They can enter it here on the Practice page after creating an account. Their profile name must match the IBA player record.
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
+              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
+                {playerInviteLoading ? "Generating…" : playerInviteCode || "Unavailable"}
+              </div>
+              {playerInviteCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(playerInviteCode)}>Copy</button>}
+            </div>
+            {playerInviteError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{playerInviteError}</div>}
           </div>
         )}
         <div className="card">
