@@ -2062,6 +2062,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const oppPts = session.oppPts ?? "";
   const [err, setErr] = useState("");
   const [showScoresheet, setShowScoresheet] = useState(false);
+  const [expandedGameResultId, setExpandedGameResultId] = useState(null);
   const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
   const [showEndMatchOptions, setShowEndMatchOptions] = useState(false);
@@ -2427,54 +2428,37 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
-        {recordStatus === "ready" && (
-          <div className="card">
-            <div className="card__title">Track a Rack</div>
-            {myPlayer ? (
-              <ShotTracker contextType="practice_game" contextId={session.gameId} player={myPlayer}
-                opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
-                gameType={session.gameType} />
-            ) : (
-              <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
-            )}
-            {opponentPlayer && myPlayer && (
-              <ShotTracker contextType="practice_game" contextId={session.gameId} player={opponentPlayer}
-                opponentNum={myPlayer?.num ?? null} gameType={session.gameType} />
-            )}
-            {session.opponentType === "manual" && !opponentPlayer && (
-              <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
-            )}
-          </div>
-        )}
-        {recordStatus === "ready" && session.practiceType === "opponent" && (
-          <div className="card" style={{marginBottom:10}}>
-            <div className="card__title">Match Wager</div>
-            <div style={{fontSize:11,color:"#9A9A9A",marginTop:4}}>One wager is settled when the match is completed, not after each game.</div>
-            <div style={{fontSize:13,fontWeight:700,color:"#F5F5F5",marginTop:10}}>
-              {betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}
-            </div>
-            {betError && <div className="error-msg" style={{marginTop:8}}>{betError}</div>}
-            <div style={{fontSize:11,color:"#888",marginTop:6}}>{session.scoringMethod === "single_game"
-              ? "Single Game supports Single Wager only."
-              : betMode === "double_or_nothing"
-                ? "DNO carries forward only after a completed win. A loss ends the progression at $0. End DNO after a completed win to lock in the amount already earned."
-                : null}</div>
-          </div>
-        )}
         <div className="play-tally">
           <div className="play-tally__side">
             <div className="play-tally__name">You</div>
             <button type="button" className="play-tally__score play-tally__score-button" aria-label="View practice scoresheet" disabled={recordStatus !== "ready"} onClick={() => setShowScoresheet(true)}>{myScore}</button>
-            <div className="play-tally__target">of {myTargetDisplay}</div>
+            <div className="play-tally__target">{session.scoringMethod === "race_to_points"
+              ? `${Math.max(0, myTargetDisplay - myScore)} balls to rating`
+              : `of ${myTargetDisplay}`}</div>
             {!isEightBall && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || !!winner || recordStatus !== "ready"} onClick={() => recordRackWin("me")}>Record Rack Win</button>}
           </div>
           <div className="play-tally__vs">vs</div>
           <div className="play-tally__side">
             <div className="play-tally__name">{session.opponentName}</div>
             <button type="button" className="play-tally__score play-tally__score-button" aria-label="View practice scoresheet" onClick={() => setShowScoresheet(true)}>{oppScore}</button>
-            <div className="play-tally__target">of {oppTarget}</div>
+            <div className="play-tally__target">{session.scoringMethod === "race_to_points"
+              ? `${Math.max(0, oppTarget - oppScore)} balls to rating`
+              : `of ${oppTarget}`}</div>
             {!isEightBall && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || !!winner || recordStatus !== "ready"} onClick={() => recordRackWin("opponent")}>Record Rack Win</button>}
           </div>
+          {recordStatus === "ready" && session.practiceType === "opponent" && (
+            <div className="play-tally__wager">
+              <span>Current Wager</span>
+              <strong>{betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}</strong>
+              <span>One wager is settled when the match is completed, not after each game.</span>
+              {betError && <span className="error-msg">{betError}</span>}
+              <span>{session.scoringMethod === "single_game"
+                ? "Single Game supports Single Wager only."
+                : betMode === "double_or_nothing"
+                  ? "DNO carries forward only after a completed win. A loss ends the progression at $0. End DNO after a completed win to lock in the amount already earned."
+                  : null}</span>
+            </div>
+          )}
         </div>
 
 
@@ -2518,6 +2502,37 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
+        {gameLog.length > 0 && (
+          <div className="card practice-game-history">
+            <div className="card__title">Games Played</div>
+            <div className="practice-game-history__list">
+              {gameLog.map((game, index) => {
+                const gameKey = game.id ?? `game-${game.gameNumber ?? index + 1}`;
+                const expanded = expandedGameResultId === gameKey;
+                const gameWinnerName = game.winner === "me" ? "You" : game.winner === "opponent" ? session.opponentName : "Winner";
+                return (
+                  <div className="practice-game-history__item" key={gameKey}>
+                    <button type="button" className="practice-game-history__row"
+                      aria-expanded={expanded}
+                      onClick={() => setExpandedGameResultId(current => current === gameKey ? null : gameKey)}>
+                      <span>Game {game.gameNumber ?? index + 1}</span>
+                      <strong>{game.myPoints == null && game.oppPoints == null ? gameWinnerName : `${game.myPoints ?? 0} – ${game.oppPoints ?? 0}`}</strong>
+                      <span>{expanded ? "Hide details" : "View details"}</span>
+                    </button>
+                    {expanded && (
+                      <div className="practice-game-history__detail">
+                        <span>You: {game.myPoints == null ? "Rack win" : `${game.myPoints} points`}</span>
+                        <span>{session.opponentName}: {game.oppPoints == null ? "—" : `${game.oppPoints} points`}</span>
+                        <strong>Winner: {gameWinnerName}</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {session.practiceType === "opponent" && recordStatus === "ready" && !winner && (
           <>
             <button type="button" className="btn-secondary" style={{marginTop:8}} onClick={() => setShowEndMatchOptions(true)} disabled={savingResult}>End Match</button>
@@ -2540,6 +2555,25 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         <button className="btn-secondary" onClick={onBack}>← Back to Setup</button>
         <button className="btn-secondary" style={{marginTop:8}} onClick={onReturnToPracticeHome}>← Back to Practice</button>
         <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={onDiscard} disabled={savingResult || recordStatus !== "ready"}>Discard Practice</button>
+        {recordStatus === "ready" && (
+          <div className="card">
+            <div className="card__title">Track a Rack</div>
+            {myPlayer ? (
+              <ShotTracker contextType="practice_game" contextId={session.gameId} player={myPlayer}
+                opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                gameType={session.gameType} />
+            ) : (
+              <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
+            )}
+            {opponentPlayer && myPlayer && (
+              <ShotTracker contextType="practice_game" contextId={session.gameId} player={opponentPlayer}
+                opponentNum={myPlayer?.num ?? null} gameType={session.gameType} />
+            )}
+            {session.opponentType === "manual" && !opponentPlayer && (
+              <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
+            )}
+          </div>
+        )}
       </div>
     </>
   );
@@ -2640,7 +2674,7 @@ export const practiceCss = `
 .practice-scoresheet__event time{grid-column:1/-1;font-size:9px;color:#777;}
 
 .chip{background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:20px;padding:8px 14px;color:#E0E0E0;font-size:12px;font-weight:600;cursor:pointer;}
-.play-tally{display:flex;align-items:center;gap:10px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:16px;padding:20px 10px;}
+.play-tally{display:flex;align-items:center;gap:10px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:16px;padding:20px 10px;}.play-tally{flex-wrap:wrap;}.play-tally__wager{flex:0 0 100%;display:flex;justify-content:center;align-items:center;gap:7px;padding-top:10px;border-top:1px solid #303030;font-size:10.5px;color:#929292;text-align:center;}.play-tally__wager strong{color:#F2F2F2;font-size:11px;}.practice-game-history__list{display:flex;flex-direction:column;gap:6px;margin-top:8px;}.practice-game-history__item{border:1px solid #303030;border-radius:8px;overflow:hidden;}.practice-game-history__row{width:100%;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:10px;background:#171717;border:0;color:#E6E6E6;text-align:left;font-size:11px;}.practice-game-history__row strong{text-align:center;font-family:monospace;font-size:13px;}.practice-game-history__row span:last-child{text-align:right;color:#9FC4B4;font-size:10px;}.practice-game-history__detail{display:flex;flex-wrap:wrap;gap:8px 14px;padding:9px 10px;background:#202020;color:#A8A8A8;font-size:10.5px;}.practice-game-history__detail strong{color:#F2F2F2;}
 .play-tally__side{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
 .play-tally__vs{font-size:11px;color:#6A6A6A;font-weight:700;}
 .play-tally__name{font-size:12px;font-weight:700;color:#9FC4B4;text-align:center;}
