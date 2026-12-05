@@ -450,18 +450,11 @@ describe("Practice game result persistence", () => {
 
 
 describe("Practice active-session finalization", () => {
-  it("finishes an active practice through the database instead of discarding it", () => {
+  it("keeps the Home active-practice card resume-only", () => {
     const active = read("src/ActiveSessionContext.jsx");
-    const db = read("src/db.js");
-    const sql = read("supabase-schema-practice-game-results.sql");
-    expect(active).toContain('db.finishPracticeGame(gameId)');
-    expect(active).toContain("Any recorded games and scores will be saved");
-    expect(active).not.toContain("unsaved score will be discarded");
-    expect(db).toContain('supabase.rpc("finish_practice_game"');
-    expect(sql).toContain("create or replace function public.finish_practice_game(p_practice_game_id uuid)");
-    expect(sql).toContain("completed_at = coalesce(completed_at, now())");
-    expect(sql).toContain("revoke all on function public.finish_practice_game(uuid) from public, anon");
-    expect(sql).toContain("grant execute on function public.finish_practice_game(uuid) to authenticated");
+    expect(active).toContain("Resume Practice");
+    expect(active).not.toContain('aria-label="End practice session"');
+    expect(active).not.toContain('db.finishPracticeGame(gameId)');
   });
 
   it("guards result writes against same-render rapid repeats", () => {
@@ -501,18 +494,19 @@ describe("practice session rating retention and discard", () => {
   });
 
 
-  it("shows a delete action for either participant on incomplete practice history rows", () => {
+  it("keeps destructive unfinished-match actions out of landing and history lists", () => {
     const practice = read("src/Practice.jsx");
     const migration = read("supabase/migrations/20261202170000_shared_unfinished_practice_discard.sql");
+    const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
     expect(migration).toContain("shared_with_profile_id = (select auth.uid())");
-    expect(practice).toContain("onDeleteIncomplete");
-    expect(practice).toContain('(g.viewer_perspective === "creator" || g.viewer_perspective === "linked") && (');
+    expect(landing).not.toContain("onDeleteIncomplete");
+    expect(landing).not.toContain("Discard unfinished match");
+    expect(landing).not.toContain("Delete entire Double or Nothing history");
+    expect(play).toContain("Discard Practice");
+    expect(play).toContain("await db.discardPracticeGame(session.gameId)");
+    expect(play).toContain("Delete entire Double or Nothing history");
     expect(practice).toContain('g.winner == null && !g.completed_at');
-    expect(practice).toContain("Discard unfinished match");
-    expect(practice).toContain('aria-label="Delete incomplete practice match"');
-    expect(practice).toContain("await db.discardPracticeGame(game.id)");
-    expect(practice).toContain("refreshHistory()");
-    expect(practice).toContain("refreshUnfinishedGames()");
   });});
 
 
