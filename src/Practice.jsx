@@ -478,7 +478,7 @@ export default function Practice() {
         x: previousMatch?.target_games ?? 5,
         myRating: shared ? (previousMatch?.opponent_rating ?? "") : (previousMatch?.my_rating ?? ""),
         betMode: "double_or_nothing",
-        betAmount: String(progression.starting_amount ?? ""),
+        betAmount: String(Number(progression.current_earned ?? 0) !== 0 ? Math.abs(Number(progression.current_earned)) : Number(progression.starting_amount ?? "")),
         dnoProgressionId: progression.id,
       };
       setSessionState(nextSession);
@@ -2461,7 +2461,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         } else if (decision === "draw") {
           setSession(current => ({ ...current, matchOutcome: "draw", closedWinner: null, alreadyCompleted: true, completedAt }));
         } else {
-          setSession(current => ({ ...current, matchOutcome: decision, closedWinner: matchWinner, alreadyCompleted: true, completedAt }));
+          setSession(current => ({ ...current, matchOutcome: decision, closedWinner: matchWinner, dnoProgressionAmount: result.dno_progression_result ?? null, alreadyCompleted: true, completedAt }));
         }
         return;
       }
@@ -2505,8 +2505,13 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     try {
       const saved = await db.finishPracticeGame(session.gameId);
       if (!saved) throw new Error("The completed DNO match could not be saved. Please try again.");
+      const progressionAmount = saved?.dno_progression_result ?? session.dnoProgressionAmount ?? null;
       onContinueDno?.({
         ...session,
+        betAmount: String(progressionAmount != null && Number(progressionAmount) !== 0
+          ? Math.abs(Number(progressionAmount))
+          : Number(session.betAmount ?? 0)),
+        dnoProgressionAmount: progressionAmount,
         myScore,
         opponentScore: oppScore,
         winner,
