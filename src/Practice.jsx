@@ -2450,9 +2450,13 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="play-tally__wager">
               <span>Current Wager</span>
               <strong>{betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}</strong>
-              <span>Settled when the match is completed.</span>
+              <span>One wager is settled when the match is completed, not after each game.</span>
               {betError && <span className="error-msg">{betError}</span>}
-              {session.scoringMethod === "single_game" && betMode === "double_or_nothing" && <span>Single Game supports Single Wager only.</span>}
+              <span>{session.scoringMethod === "single_game"
+                ? "Single Game supports Single Wager only."
+                : betMode === "double_or_nothing"
+                  ? "DNO carries forward only after a completed win. A loss ends the progression at $0. End DNO after a completed win to lock in the amount already earned."
+                  : null}</span>
             </div>
           )}
         </div>
