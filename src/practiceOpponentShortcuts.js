@@ -77,10 +77,13 @@ export function allocateDnoProgressionShares(history = []) {
     const finalGame = [...ordered].reverse().find(game => game.dno_progression_result != null);
     const finalResult = finalGame ? Number(finalGame.dno_progression_result) : null;
     if (finalResult == null || !Number.isFinite(finalResult)) continue;
-    const signedShares = Math.round((finalResult / ordered.length) * 100) / 100;
-    ordered.forEach(game => {
-      const sign = game.viewer_perspective === "linked" ? -1 : 1;
-      shares.set(game.id, signedShares * sign);
+    const cents = Math.round(Math.abs(finalResult) * 100);
+    const baseCents = Math.floor(cents / ordered.length);
+    const extraCents = cents % ordered.length;
+    ordered.forEach((game, index) => {
+      const amount = (baseCents + (index < extraCents ? 1 : 0)) / 100;
+      const sign = Math.sign(finalResult) * (game.viewer_perspective === "linked" ? -1 : 1);
+      shares.set(game.id, sign * amount);
     });
   }
   return shares;
