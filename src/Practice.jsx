@@ -2369,6 +2369,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   };
 
   const requestGameRowNavigation = (game, gameKey) => {
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const nextExpandedKey = expandedGameResultId === gameKey ? null : gameKey;
     if (editingGameResultId) {
       const currentGame = gameLog.find(item => item.id === editingGameResultId);
