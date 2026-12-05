@@ -1,6 +1,13 @@
 -- Practice game closure is distinct from match closure.
 -- No game, match, DNO progression, or shot-event row is deleted by these RPCs.
 
+-- Drawn DNO matches are neutral and leave the progression active.
+alter table public.practice_games
+  drop constraint if exists practice_games_dno_match_outcome_valid;
+alter table public.practice_games
+  add constraint practice_games_dno_match_outcome_valid
+  check (dno_match_outcome is null or dno_match_outcome in ('won', 'lost', 'interrupted', 'draw'));
+
 alter table public.practice_game_results
   add column if not exists result_status text not null default 'scored';
 alter table public.practice_game_results
