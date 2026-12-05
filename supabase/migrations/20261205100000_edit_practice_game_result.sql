@@ -40,8 +40,8 @@ begin
     raise exception 'Only opponent Practice match games can be edited';
   end if;
 
-  if v_parent.bet_mode = 'double_or_nothing' then
-    raise exception 'DNO game corrections require progression-wide recalculation and are not available yet. No changes were made.';
+  if v_parent.bet_mode = 'double_or_nothing' and v_parent.completed_at is not null then
+    raise exception 'DNO game corrections in completed matches require progression-wide recalculation and are not available yet. No changes were made.';
   end if;
 
   select * into v_result
