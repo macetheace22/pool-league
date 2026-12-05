@@ -569,7 +569,24 @@ export default function Practice() {
   if (phase === "play") {
     return wrap(<PlayStep profile={profile} session={session} setSession={setSession}
       onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }}
-      onDnoEnded={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }}
+      onDnoEnded={async () => {
+        // end_dno_progression already closes every match in the progression
+        // and preserves its saved scores/results. Do not send the current game
+        // through DoneStep, which would call finish_practice_game a second time
+        // against an already-ended progression.
+        const [nextHistory, nextUnfinished, nextDno] = await Promise.all([
+          db.listMyPracticeGames(profile.id).catch(() => []),
+          db.listMyUnfinishedPracticeGames(profile.id).catch(() => []),
+          db.listMyActiveDnoProgressions(profile.id).catch(() => []),
+        ]);
+        setHistory(nextHistory);
+        setUnfinishedGames(nextUnfinished);
+        setActiveDnoResumes(nextDno);
+        clearActiveSession();
+        setSessionState(null);
+        setPhase("landing");
+        navigate("/practice?home=1", { replace: true });
+      }}
       onContinueDno={(finalSession) => {
         setSessionState(finalSession);
         setPhase("config");
@@ -2383,15 +2400,9 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
       if (!ended || ended.status !== "ended") {
         throw new Error("The DNO progression did not confirm that it ended. Please try again.");
       }
-      onDnoEnded?.({
-        ...session,
-        myScore,
-        opponentScore: oppScore,
-        winner: winner === "me" ? null : winner,
-        gameLog,
-        completedAt: session.completedAt ?? null,
-        alreadyCompleted: false,
-      });
+      // The database operation closes all matches in this progression and
+      // preserves their results. The parent returns directly to Practice.
+      await onDnoEnded?.();
     } catch (error) {
       setErr(error?.message || "The DNO progression could not be ended. Please try again.");
     } finally {
