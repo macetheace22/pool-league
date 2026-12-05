@@ -738,7 +738,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           </div>
         )}
 
-        {!(rawOpponents ?? []).some(opponent => opponent.linked_profile_id) && (
+        {!profile?.player_num && (
           <PracticeLinkCodeEntry onLinked={onLinked} />
         )}
 
