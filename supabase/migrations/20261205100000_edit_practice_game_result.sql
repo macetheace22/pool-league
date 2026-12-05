@@ -100,6 +100,8 @@ begin
       when v_parent.scoring_method = 'race_to_points' and v_opponent_score >= coalesce(v_parent.opponent_target, 2147483647) then 'opponent'
       when v_parent.scoring_method = 'best_of_games' and v_my_score >= floor(v_parent.target_games / 2.0)::integer + 1 then 'me'
       when v_parent.scoring_method = 'best_of_games' and v_opponent_score >= floor(v_parent.target_games / 2.0)::integer + 1 then 'opponent'
+      when v_parent.scoring_method = 'race_to_games' and v_my_score >= coalesce(v_parent.target_games, 2147483647) then 'me'
+      when v_parent.scoring_method = 'race_to_games' and v_opponent_score >= coalesce(v_parent.target_games, 2147483647) then 'opponent'
       when v_parent.scoring_method = 'single_game' and v_my_score >= 1 then 'me'
       when v_parent.scoring_method = 'single_game' and v_opponent_score >= 1 then 'opponent'
       else null
