@@ -508,7 +508,7 @@ export default function Practice() {
         <div style={{fontSize:12,color:"#D5E9DF",marginTop:8}}>Opponent: <strong>{opponentName || progression.opponent_name || "Opponent"}</strong></div>
         <div style={{fontSize:12,color:"#D5E9DF",marginTop:5}}>Current progression amount: <strong>{earnedLabel}</strong></div>
         <div style={{fontSize:12,color:"#D5E9DF",marginTop:5}}>Next wager: <strong>${nextWager.toFixed(2)}</strong></div>
-        <div style={{fontSize:10.5,color:"#9FC4B4",marginTop:8}}>Continue the same progression against this opponent, or end it and keep the winnings earned so far.</div>
+        <div style={{fontSize:10.5,color:"#9FC4B4",marginTop:8}}>Continue the same progression against this opponent, or end it and lock in the current amount.</div>
         <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:14}}>
           <button type="button" className="btn-primary" onClick={continueDno}>Continue Double or Nothing</button>
           <button type="button" className="btn-secondary" style={{background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={endDno}>End Double or Nothing</button>
