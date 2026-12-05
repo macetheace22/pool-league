@@ -282,7 +282,7 @@ export default function ShotTracker({ contextType, contextId, setNum = null, pla
 
 export const shotTrackerCss = `
 .shot-tracker{margin-top:8px;}
-.shot-tracker__toggle{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;background:#141414;border:1.5px dashed #3A3A3A;border-radius:9px;padding:8px;font-family:'Archivo',sans-serif;font-size:11px;font-weight:700;color:#9A9A9A;cursor:pointer;}
+.shot-tracker__toggle{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;background:transparent;border:1.5px solid #3A3A3A;border-radius:10px;padding:11px;font-family:'Archivo',sans-serif;font-size:13px;font-weight:600;color:#E0E0E0;cursor:pointer;}
 .shot-tracker__panel{display:flex;flex-direction:column;gap:12px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:10px;padding:12px;margin-top:6px;}
 .shot-tracker__section{display:flex;flex-direction:column;gap:7px;}
 .shot-tracker__section-label{font-family:'Archivo',sans-serif;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7F7F7F;}
