@@ -2337,7 +2337,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           closedWinner: completedWinner,
           matchOutcome: "current_score",
           dnoProgressionAmount: completed.dno_progression_result ?? s.dnoProgressionAmount ?? null,
-          dnoProgressionEnded: s.betMode === "double_or_nothing" && completedWinner === "opponent" && Number(completed.dno_progression_result ?? NaN) === 0,
+          dnoProgressionEnded: s.betMode === "double_or_nothing" && Number(completed.dno_progression_result ?? NaN) === 0,
         } : {}),
         gameLog: [...(s.gameLog ?? []), {
           id: saved.result.id, gameNumber: saved.result.game_number,
@@ -2740,7 +2740,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="play-tally__target">{session.scoringMethod === "race_to_points"
               ? (Math.max(0, myTargetDisplay - myScore) === 0 ? "Rating reached" : `${Math.max(0, myTargetDisplay - myScore)} balls to rating`)
               : `of ${myTargetDisplay}`}</div>
-            {!isEightBall && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || !!winner || recordStatus !== "ready"} onClick={() => recordRackWin("me")}>Record Rack Win</button>}
+            {!isEightBall && !winner && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || recordStatus !== "ready"} onClick={() => recordRackWin("me")}>Record Rack Win</button>}
           </div>
           <div className="play-tally__vs">vs</div>
           <div className="play-tally__side">
@@ -2749,7 +2749,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="play-tally__target">{session.scoringMethod === "race_to_points"
               ? (Math.max(0, oppTarget - oppScore) === 0 ? "Rating reached" : `${Math.max(0, oppTarget - oppScore)} balls to rating`)
               : `of ${oppTarget}`}</div>
-            {!isEightBall && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || !!winner || recordStatus !== "ready"} onClick={() => recordRackWin("opponent")}>Record Rack Win</button>}
+            {!isEightBall && !winner && <button className="btn-primary" style={{marginTop:8,padding:"8px 10px",fontSize:11}} disabled={savingResult || recordStatus !== "ready"} onClick={() => recordRackWin("opponent")}>Record Rack Win</button>}
           </div>
           {recordStatus === "ready" && session.practiceType === "opponent" && (
             <div className="play-tally__wager">
@@ -2853,7 +2853,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={beginEndMatch} disabled={recordStatus !== "ready" || savingResult}>End Match</button>
             )}
-            {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={undoLastGame} disabled={savingResult}>Undo Last Game</button>}
+            }
           </div>
         )}
 
