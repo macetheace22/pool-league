@@ -10,7 +10,7 @@ alter table public.practice_game_results
 alter table public.practice_game_results
   add constraint practice_game_results_status_winner_check
   check (
-    (result_status = 'scored' and winner in ('me', 'opponent'))
+    (result_status = 'scored' and winner is not null and winner in ('me', 'opponent'))
     or (result_status = 'unscored' and winner is null and my_points is null and opponent_points is null)
   );
 
