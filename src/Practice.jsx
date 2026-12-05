@@ -2451,7 +2451,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
       const matchWinner = result.winner ?? null;
       const completedAt = result.completed_at || new Date().toISOString();
       if (session.betMode === "double_or_nothing" && session.dnoProgressionId) {
-        if (decision === "draw") {
+        if (session.viewerPerspective === "shared") {
+          // The progression belongs to the creator. A shared participant can
+          // record the match result but cannot continue or settle the creator's DNO.
+          await onDnoEnded?.();
+        } else if (decision === "draw") {
           setSession(current => ({ ...current, matchOutcome: "draw", closedWinner: null, alreadyCompleted: true, completedAt }));
         } else if (matchWinner === "me") {
           setSession(current => ({ ...current, matchOutcome: "current_score", closedWinner: "me", alreadyCompleted: true, completedAt }));
@@ -2839,6 +2843,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                   {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
                   <button className="btn-primary" style={{marginTop:14}} onClick={() => endCurrentGame(true)} disabled={savingResult}>{savingResult ? "Saving…" : "End Game With Score"}</button>
                   <button className="btn-secondary" style={{marginTop:8}} onClick={() => endCurrentGame(false)} disabled={savingResult}>{savingResult ? "Saving…" : "End Game Without Scoring"}</button>
+                  <button className="btn-secondary" style={{marginTop:8}} onClick={() => {setEndFlowStep("match");setErr("");}} disabled={savingResult}>No Additional Game in Progress</button>
                   <button className="btn-secondary" style={{marginTop:8}} onClick={() => {setEndFlowStep(null);setErr("");}} disabled={savingResult}>Cancel</button>
                 </>
               ) : (
