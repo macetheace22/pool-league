@@ -1670,6 +1670,14 @@ describe("signed Double or Nothing progression accounting", () => {
 });
 
 
+describe("DNO progression match ordering", () => {
+  it("orders Practice matches by played_at, not a nonexistent created_at column", () => {
+    const migration = read("supabase/migrations/20261205180000_fix_dno_progression_order_column.sql");
+    expect(migration).toContain("order by g.completed_at, g.played_at, g.id");
+    expect(migration).not.toContain("g.created_at");
+  });
+});
+
 describe("automatic Practice match completion at rating targets", () => {
   it("finalizes a match as soon as either player's target is reached and uses the final game winner for simultaneous targets", () => {
     const practice = read("src/Practice.jsx");
