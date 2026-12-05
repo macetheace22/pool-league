@@ -1697,7 +1697,7 @@ describe("automatic Practice match completion at rating targets", () => {
     expect(migration).toContain("v_parent.opponent_score >= v_opponent_target");
     expect(migration).toContain("completed_at = case when v_winner is null");
     expect(migration).toContain("perform public.recalculate_dno_progression(v_parent.dno_progression_id)");
-    expect(practice).toContain("Edit Game Results");
+    expect(practice).toContain("Edit Last Game");
     expect(practice).toContain("let correctedWinner = myReached && opponentReached ? lastGameWinner");
     expect(practice).toContain("completion = await db.finishPracticeGame(session.gameId)");
     expect(practice).toContain("The corrected score was saved, but the match could not be finalized.");
