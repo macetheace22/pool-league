@@ -448,9 +448,9 @@ function TeamColumn({ teamName, rollups, team, isMasters, format, ratingTotal, b
   );
 }
 
-export default function Scoresheet({ match, practiceGame = null, profile = null, onClose, closeLabel = "Back to History", canEditWagers = false, onWagersUpdated }) {
+export default function Scoresheet({ match, practiceGame = null, profile = null, onClose, closeLabel = "Back to History", canEditWagers = false, canEditGameResults = false, onWagersUpdated }) {
   return practiceGame
-    ? <PracticeScoresheetView game={practiceGame} profile={profile} onClose={onClose} closeLabel={closeLabel} canEditWagers={canEditWagers} onWagersUpdated={onWagersUpdated} />
+    ? <PracticeScoresheetView game={practiceGame} profile={profile} onClose={onClose} closeLabel={closeLabel} canEditWagers={canEditWagers} canEditGameResults={canEditGameResults} onWagersUpdated={onWagersUpdated} />
     : <LeagueScoresheet match={match} onClose={onClose} closeLabel={closeLabel} />;
 }
 
@@ -587,7 +587,7 @@ function practiceScoringMethodLabel(key) {
   return ({ race_to_points: "Race to Points", race_to_games: "Race to Games", best_of_games: "Best of X Games" })[key] ?? "Practice";
 }
 
-function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWagers = false, onWagersUpdated }) {
+function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWagers = false, canEditGameResults = false, onWagersUpdated }) {
   const [results, setResults] = useState(undefined);
   const [events, setEvents] = useState(undefined);
   const [error, setError] = useState("");
@@ -595,6 +595,11 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
   const [wagerDraft, setWagerDraft] = useState([]);
   const [savingWagers, setSavingWagers] = useState(false);
   const [wagerError, setWagerError] = useState("");
+  const [editingResultId, setEditingResultId] = useState(null);
+  const [resultDraft, setResultDraft] = useState({ myPoints: "", opponentPoints: "", winner: "me" });
+  const [savingResult, setSavingResult] = useState(false);
+  const [resultError, setResultError] = useState("");
+  const [scoreSummary, setScoreSummary] = useState({ myScore: game.my_score ?? 0, opponentScore: game.opponent_score ?? 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -622,6 +627,63 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
     if (String(num) === String(game.opponent_player_num)) return game.opponent_name || `Player #${num}`;
     return `Player #${num}`;
   };
+  const beginResultEdit = (result) => {
+    setResultDraft({
+      myPoints: result.my_points == null ? "" : String(result.my_points),
+      opponentPoints: result.opponent_points == null ? "" : String(result.opponent_points),
+      winner: result.winner === "opponent" ? "opponent" : "me",
+    });
+    setResultError("");
+    setEditingResultId(result.id);
+  };
+  const saveResultEdit = async (result) => {
+    let myPoints = null;
+    let opponentPoints = null;
+    let winner = resultDraft.winner;
+    if (game.game_type === "8ball") {
+      const myText = resultDraft.myPoints.trim();
+      const opponentText = resultDraft.opponentPoints.trim();
+      if (!/^\d+$/.test(myText) || !/^\d+$/.test(opponentText)) {
+        setResultError("Enter a nonnegative whole-number score for both players.");
+        return;
+      }
+      myPoints = Number(myText);
+      opponentPoints = Number(opponentText);
+      if (!Number.isInteger(myPoints) || !Number.isInteger(opponentPoints) || myPoints < 0 || opponentPoints < 0 || myPoints === opponentPoints) {
+        setResultError("Enter two different nonnegative whole-number scores.");
+        return;
+      }
+      winner = myPoints > opponentPoints ? "me" : "opponent";
+    }
+    setSavingResult(true);
+    setResultError("");
+    try {
+      const updated = await db.updatePracticeGameResult({
+        practiceGameId: game.id,
+        resultId: result.id,
+        myPoints,
+        opponentPoints,
+        winner,
+      });
+      if (!updated?.result) throw new Error("The game result could not be updated.");
+      setResults(current => (current ?? []).map(row => row.id === result.id ? {
+        ...row,
+        my_points: isLinkedViewer ? updated.result.opponent_points : updated.result.my_points,
+        opponent_points: isLinkedViewer ? updated.result.my_points : updated.result.opponent_points,
+        winner: isLinkedViewer
+          ? (updated.result.winner === "me" ? "opponent" : "me")
+          : updated.result.winner,
+      } : row));
+      setScoreSummary({ myScore: updated.my_score, opponentScore: updated.opponent_score });
+      setEditingResultId(null);
+      onWagersUpdated?.();
+    } catch (e) {
+      setResultError(e?.message || "Unable to update this game result.");
+    } finally {
+      setSavingResult(false);
+    }
+  };
+
   const beginWagerEdit = () => {
     setWagerDraft({ betMode: game.scoring_method === "single_game" ? "single" : (game.bet_mode || "single"), betAmount: game.bet_amount == null ? "" : String(game.bet_amount) });
     setWagerError("");
@@ -657,9 +719,9 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
       <div className="practice-scoresheet__header">
         <div className="practice-scoresheet__eyebrow">Practice scoresheet</div>
         <div className="practice-scoresheet__players">
-          <div><strong>You</strong><b>{game.my_score ?? 0}</b></div>
+          <div><strong>You</strong><b>{scoreSummary.myScore}</b></div>
           <span>vs</span>
-          <div><strong>{game.opponent_name || "Practice"}</strong><b>{game.opponent_score ?? 0}</b></div>
+          <div><strong>{game.opponent_name || "Practice"}</strong><b>{scoreSummary.opponentScore}</b></div>
         </div>
         <div className="practice-scoresheet__meta">
           {practiceGameTypeLabel(game.game_type)} · {game.practice_type === "skills_drills" ? "Skills & Drills" : practiceScoringMethodLabel(game.scoring_method)}{game.bet_mode ? " · " + (game.bet_mode === "double_or_nothing" ? "Double or Nothing" : "Single Wager") + " $" + Number(game.bet_mode === "double_or_nothing" ? (game.dno_wager_amount ?? game.bet_amount ?? 0) : Math.max(Number(game.bet_amount ?? 0), Number(game.my_winnings ?? 0), Number(game.opponent_winnings ?? 0))).toFixed(2) : ""}
@@ -673,23 +735,61 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
         <div className="practice-scoresheet__section">
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
             <div className="practice-scoresheet__section-title">Game-by-game results</div>
+            {game.bet_mode === "double_or_nothing" && <div className="practice-wager-editor__hint">Editing DNO game results is temporarily unavailable because it must recalculate the entire progression, including later matches. Your existing results remain unchanged.</div>}
             {canEditWagers && results.length > 0 && !editingWagers && <button type="button" className="scoresheet-detail-options__toggle" onClick={beginWagerEdit}>Edit Wagers</button>}
           </div>
           {results.length === 0 ? <div className="practice-scoresheet__empty">No individual game results were saved.</div> : (
             <div className="practice-scoresheet__table-wrap">
               <table className="practice-scoresheet__table">
-                <thead><tr><th>Game</th><th>You</th><th>{game.opponent_name || "Opponent"}</th><th>Winner</th></tr></thead>
+                <thead><tr><th>Game</th><th>You</th><th>{game.opponent_name || "Opponent"}</th><th>Winner</th>{canEditGameResults && <th>Action</th>}</tr></thead>
                 <tbody>{displayResults.map(result => (
                   <tr key={result.id}>
                     <td>{result.game_number}</td>
                     <td>{result.my_points ?? (result.winner === "me" ? "Win" : "—")}</td>
                     <td>{result.opponent_points ?? (result.winner === "opponent" ? "Win" : "—")}</td>
                     <td>{result.winner === "me" ? "You" : game.opponent_name || "Opponent"}</td>
+                    {canEditGameResults && <td><button type="button" className="scoresheet-detail-options__toggle" onClick={() => beginResultEdit(result)}>Edit</button></td>}
                   </tr>
                 ))}</tbody>
               </table>
             </div>
           )}
+          {editingResultId && (() => {
+            const result = displayResults.find(row => row.id === editingResultId);
+            if (!result) return null;
+            return (
+              <div className="practice-wager-editor" role="group" aria-label={`Edit game ${result.game_number} result`}>
+                <div className="practice-scoresheet__section-title">Edit Game {result.game_number}</div>
+                {game.game_type === "8ball" ? (
+                  <div className="practice-wager-editor__row">
+                    <label>You's score
+                      <input type="number" min="0" step="1" inputMode="numeric" value={resultDraft.myPoints}
+                        onChange={event => setResultDraft(current => ({...current,myPoints:event.target.value}))}/>
+                    </label>
+                    <label>{game.opponent_name || "Opponent"}'s score
+                      <input type="number" min="0" step="1" inputMode="numeric" value={resultDraft.opponentPoints}
+                        onChange={event => setResultDraft(current => ({...current,opponentPoints:event.target.value}))}/>
+                    </label>
+                  </div>
+                ) : (
+                  <label>Game winner
+                    <select value={resultDraft.winner} onChange={event => setResultDraft(current => ({...current,winner:event.target.value}))}>
+                      <option value="me">You</option>
+                      <option value="opponent">{game.opponent_name || "Opponent"}</option>
+                    </select>
+                  </label>
+                )}
+                {resultError && <div className="error-msg">{resultError}</div>}
+                <div style={{display:"flex",gap:8}}>
+                  <button type="button" className="btn-primary" disabled={savingResult} onClick={() => saveResultEdit(result)}>
+                    {savingResult ? "Saving…" : "Save Game Changes"}
+                  </button>
+                  <button type="button" className="btn-secondary" disabled={savingResult} onClick={() => {setEditingResultId(null);setResultError("");}}>Cancel</button>
+                </div>
+                <div className="practice-wager-editor__hint">Only this game's result will change. Other games and Track a Rack details stay attached to their original games.</div>
+              </div>
+            );
+          })()}
           {editingWagers && (
             <div className="practice-wager-editor">
               <div className="practice-scoresheet__section-title">Edit match wager</div>

@@ -3405,6 +3405,18 @@ export async function listPracticeGameResults(practiceGameId, viewerIsSharedPart
     winner: row.winner === "me" ? "opponent" : row.winner === "opponent" ? "me" : row.winner,
   })) : rows;
 }
+export async function updatePracticeGameResult({ practiceGameId, resultId, myPoints = null, opponentPoints = null, winner }) {
+  if (!practiceGameId || !resultId || !winner) throw new Error("A practice match, game, and winner are required.");
+  const { data, error } = await supabase.rpc("update_practice_game_result", {
+    p_practice_game_id: practiceGameId,
+    p_result_id: resultId,
+    p_my_points: myPoints,
+    p_opponent_points: opponentPoints,
+    p_winner: winner,
+  });
+  if (error) throw error;
+  return data;
+}
 export async function recordPracticeGameResult({ practiceGameId, myPoints = null, opponentPoints = null, winner }) {
   if (!practiceGameId || !winner) throw new Error("A practice game and winner are required.");
   const { data, error } = await supabase.rpc("record_practice_game_result", {
