@@ -10,6 +10,12 @@ alter table public.practice_dno_progressions
 alter table public.practice_dno_progressions
   drop constraint if exists practice_dno_progressions_final_result_check;
 
+alter table public.practice_games
+  drop constraint if exists practice_games_dno_match_outcome_valid;
+alter table public.practice_games
+  add constraint practice_games_dno_match_outcome_valid
+  check (dno_match_outcome is null or dno_match_outcome in ('won', 'lost', 'draw', 'interrupted'));
+
 create or replace function public.recalculate_dno_progression(p_progression_id uuid)
 returns numeric(12,2)
 language plpgsql
