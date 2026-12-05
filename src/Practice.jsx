@@ -2502,23 +2502,21 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="card__title">Games Played</div>
             <div className="practice-game-history__list">
               {gameLog.map((game, index) => {
-                const gameWinnerName = game.winner === "me" ? "You" : game.winner === "opponent" ? session.opponentName : "Winner";
                 const gameKey = game.id ?? `game-${game.gameNumber ?? index + 1}`;
                 const gameNumber = game.gameNumber ?? index + 1;
                 const expanded = expandedGameResultId === gameKey;
+                const hasScore = game.myPoints != null || game.oppPoints != null;
+                const resultLabel = game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "—";
                 return (
                   <div className="practice-game-history__item" key={gameKey}>
-                    <button type="button" className="practice-game-history__trigger list-row"
+                    <button type="button" className="practice-game-history__trigger"
                       aria-expanded={expanded}
                       onClick={() => setExpandedGameResultId(current => current === gameKey ? null : gameKey)}>
-                      <div className="list-row__body">
-                        <div>
-                          <div className="list-row__name">Game {gameNumber}</div>
-                          <div className="list-row__sub">
-                            {game.myPoints == null && game.oppPoints == null ? "Rack win recorded" : `You ${game.myPoints ?? 0} – ${game.oppPoints ?? 0} ${session.gameType === "8ball" ? "points" : "balls"}`} · Winner: {gameWinnerName}
-                          </div>
-                        </div>
-                      </div>
+                      <span className="practice-game-history__game">Game {gameNumber}</span>
+                      <span className="practice-game-history__score">
+                        {hasScore ? `${game.myPoints ?? 0} – ${game.oppPoints ?? 0}` : "Rack win"}
+                      </span>
+                      <span className={`practice-game-history__outcome${resultLabel === "Won" ? " is-won" : resultLabel === "Lost" ? " is-lost" : ""}`}>{resultLabel}</span>
                       <span className="practice-game-history__chevron">{expanded ? "Hide details −" : "View details +"}</span>
                     </button>
                     {expanded && (
@@ -2688,7 +2686,7 @@ export const practiceCss = `
 .practice-scoresheet__event time{grid-column:1/-1;font-size:9px;color:#777;}
 
 .chip{background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:20px;padding:8px 14px;color:#E0E0E0;font-size:12px;font-weight:600;cursor:pointer;}
-.practice-game-history__item{border:1px solid #303030;border-radius:10px;overflow:hidden;margin-top:7px;}.practice-game-history__trigger{width:100%;text-align:left;cursor:pointer;background:transparent;border:0;}.practice-game-history__chevron{flex:0 0 auto;color:#9FC4B4;font-size:11px;font-weight:700;white-space:nowrap;}.practice-game-history__details{padding:12px;border-top:1px solid #303030;background:#191919;}.practice-game-history__details .card__title{margin-bottom:8px;}
+.practice-game-history__item{border:1px solid #303030;border-radius:10px;overflow:hidden;margin-top:7px;}.practice-game-history__trigger{width:100%;min-height:54px;display:grid;grid-template-columns:68px minmax(0,1fr) 42px auto;align-items:center;gap:8px;padding:10px 12px;text-align:left;cursor:pointer;background:transparent;border:0;color:#E0E0E0;}.practice-game-history__game{font-size:13px;font-weight:700;white-space:nowrap;}.practice-game-history__score{text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}.practice-game-history__outcome{font-size:11px;font-weight:700;text-align:center;color:#929292;}.practice-game-history__outcome.is-won{color:#9FC4B4;}.practice-game-history__outcome.is-lost{color:#D59A9A;}.practice-game-history__chevron{color:#9FC4B4;font-size:11px;font-weight:700;white-space:nowrap;text-align:right;}.practice-game-history__details{padding:12px;border-top:1px solid #303030;background:#191919;}.practice-game-history__details .card__title{margin-bottom:8px;}@media(max-width:380px){.practice-game-history__trigger{grid-template-columns:56px minmax(0,1fr) 36px auto;gap:5px;padding:10px 8px;}.practice-game-history__game{font-size:12px;}.practice-game-history__score{font-size:14px;}.practice-game-history__chevron{font-size:10px;}}
 .play-tally{display:flex;align-items:center;gap:10px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:16px;padding:20px 10px;flex-wrap:wrap;}.play-tally__wager{flex:0 0 100%;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 8px 0;border-top:1px solid #303030;font-size:12px;color:#929292;text-align:center;}.play-tally__wager-heading{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:5px 12px;}.play-tally__wager-heading>span{color:#A7A7A7;font-size:12px;}.play-tally__wager-heading strong{color:#F2F2F2;font-size:14px;}.play-tally__wager .error-msg{margin:0;text-align:center;}.practice-game-history__row span:last-child{text-align:right;color:#9FC4B4;}
 .play-tally__side{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
 .play-tally__vs{font-size:11px;color:#6A6A6A;font-weight:700;}
