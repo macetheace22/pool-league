@@ -2853,7 +2853,6 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             ) : (
               <button className="btn-primary" style={{marginTop:10}} onClick={beginEndMatch} disabled={recordStatus !== "ready" || savingResult}>End Match</button>
             )}
-            }
           </div>
         )}
 
