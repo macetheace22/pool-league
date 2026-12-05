@@ -3482,7 +3482,7 @@ export async function finishPracticeGame(practiceGameId) {
   const { data, error } = await supabase.rpc("finish_practice_game", {
     p_practice_game_id: practiceGameId,
   });
-  if (error) return null;
+  if (error) throw error;
   return data ?? { ok: true };
 }
 // Retained for compatibility with any older callers.
