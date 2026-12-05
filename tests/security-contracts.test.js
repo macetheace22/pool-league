@@ -1553,7 +1553,8 @@ describe("Double or Nothing progression deletion", () => {
     expect(sql).toContain("delete from public.practice_dno_progressions");
     expect(sql).toContain("grant execute on function public.delete_dno_progression(uuid) to authenticated");
     expect(db).toContain('supabase.rpc("delete_dno_progression"');
-    expect(practice).toContain("Delete entire Double or Nothing history");
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
+    expect(play).toContain("Delete entire Double or Nothing history");
     expect(practice).toContain("Every completed and unfinished match");
   });
 });
@@ -1569,5 +1570,21 @@ describe("Double or Nothing explicit end flow", () => {
     expect(practice).toContain('navigate("/practice?home=1", { replace: true });');
     expect(practice).toContain("db.listMyActiveDnoProgressions(profile.id).catch(() => [])");
     expect(practice).not.toContain("onDnoEnded?.({");
+  });
+});
+
+
+describe("resume-only Practice landing actions", () => {
+  it("keeps landing cards resumable and moves destructive actions into live scoring", () => {
+    const practice = read("src/Practice.jsx");
+    const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
+    expect(landing).toContain("Resume Practice");
+    expect(landing).toContain("Current wager:");
+    expect(landing).not.toContain("Discard unfinished match");
+    expect(landing).not.toContain("Delete entire Double or Nothing history");
+    expect(landing).not.toContain("onDiscardUnfinished");
+    expect(landing).not.toContain("onDeleteIncomplete");
+    expect(play).toContain("Delete entire Double or Nothing history");
   });
 });
