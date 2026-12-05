@@ -643,7 +643,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
     if (game.game_type === "8ball") {
       const myText = resultDraft.myPoints.trim();
       const opponentText = resultDraft.opponentPoints.trim();
-      if (!/^\\d+$/.test(myText) || !/^\\d+$/.test(opponentText)) {
+      if (!/^\d+$/.test(myText) || !/^\d+$/.test(opponentText)) {
         setResultError("Enter a nonnegative whole-number score for both players.");
         return;
       }
@@ -719,9 +719,9 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
       <div className="practice-scoresheet__header">
         <div className="practice-scoresheet__eyebrow">Practice scoresheet</div>
         <div className="practice-scoresheet__players">
-          <div><strong>You</strong><b>{game.my_score ?? 0}</b></div>
+          <div><strong>You</strong><b>{scoreSummary.myScore}</b></div>
           <span>vs</span>
-          <div><strong>{game.opponent_name || "Practice"}</strong><b>{game.opponent_score ?? 0}</b></div>
+          <div><strong>{game.opponent_name || "Practice"}</strong><b>{scoreSummary.opponentScore}</b></div>
         </div>
         <div className="practice-scoresheet__meta">
           {practiceGameTypeLabel(game.game_type)} · {game.practice_type === "skills_drills" ? "Skills & Drills" : practiceScoringMethodLabel(game.scoring_method)}{game.bet_mode ? " · " + (game.bet_mode === "double_or_nothing" ? "Double or Nothing" : "Single Wager") + " $" + Number(game.bet_mode === "double_or_nothing" ? (game.dno_wager_amount ?? game.bet_amount ?? 0) : Math.max(Number(game.bet_amount ?? 0), Number(game.my_winnings ?? 0), Number(game.opponent_winnings ?? 0))).toFixed(2) : ""}
