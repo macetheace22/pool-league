@@ -1,5 +1,6 @@
--- Allow either participant to correct one game in an unfinished Practice match.
+-- Allow either participant to correct one game in a Practice match.
 -- The game row and Track a Rack events remain in place; only its recorded result changes.
+-- Completed DNO matches are blocked until the entire progression can be recalculated.
 create or replace function public.update_practice_game_result(
   p_practice_game_id uuid,
   p_result_id uuid,
