@@ -36,6 +36,9 @@ function formatNetWinnings(value) {
 }
 
 function gameTypeLabel(key) { return GAME_TYPES.find(g => g.key === key)?.label ?? key; }
+function practiceGameScoreLimit(gameType) {
+  return ({ "8ball": 15, "9ball": 9, "10ball": 10 })[gameType] ?? null;
+}
 
 function practiceSessionSnapshot(session) {
   const {
@@ -2090,6 +2093,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   }, [session.betMode, session.betAmount]);
 
   const isEightBall = session.gameType === "8ball";
+  const scoreLimit = practiceGameScoreLimit(session.gameType);
+  const updateEditedScore = (value, setValue) => {
+    if (!/^\\d*$/.test(value)) return;
+    if (value === "" || Number(value) <= scoreLimit) setValue(value);
+  };
   const myDisplayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You";
   const myPlayer = profile?.id ? { num: profile.player_num ?? null, profileId: profile.id, name: myDisplayName } : null;
   const [linkedOpponentIdentity, setLinkedOpponentIdentity] = useState(null);
@@ -2317,7 +2325,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     let myPoints = null;
     let opponentPoints = null;
     let gameWinner = editingGameWinner;
-    if (isEightBall) {
+    if (scoreLimit !== null) {
       const myText = editingGameMyPoints.trim();
       const opponentText = editingGameOpponentPoints.trim();
       if (!/^\d+$/.test(myText) || !/^\d+$/.test(opponentText)) {
@@ -2326,8 +2334,8 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
       }
       myPoints = Number(myText);
       opponentPoints = Number(opponentText);
-      if (!Number.isInteger(myPoints) || !Number.isInteger(opponentPoints) || myPoints < 0 || opponentPoints < 0 || myPoints === opponentPoints) {
-        setErr("Enter two different nonnegative whole-number scores.");
+      if (!Number.isInteger(myPoints) || !Number.isInteger(opponentPoints) || myPoints < 0 || opponentPoints < 0 || myPoints > scoreLimit || opponentPoints > scoreLimit || myPoints === opponentPoints) {
+        setErr(`Scores must be whole numbers from 0 to ${scoreLimit}, and cannot be tied.`);
         return;
       }
       gameWinner = myPoints > opponentPoints ? "me" : "opponent";
@@ -2743,18 +2751,18 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                         {editingGameResultId === game.id ? (
                           <div className="practice-game-history__editor" role="group" aria-label={`Edit game ${gameNumber} result`}>
                             <div className="card__title">Edit Game {gameNumber} Result</div>
-                            {isEightBall ? (
+                            {scoreLimit !== null ? (
                               <div className="practice-score-entry">
                                 <div className="field practice-score-entry__field">
                                   <div className="form-label">You</div>
-                                  <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric"
-                                    value={editingGameMyPoints} onChange={event => setEditingGameMyPoints(event.target.value)} aria-label={`Your corrected score for game ${gameNumber}`} />
+                                  <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2}
+                                    value={editingGameMyPoints} onChange={event => updateEditedScore(event.target.value, setEditingGameMyPoints)} onFocus={event => event.currentTarget.select()} aria-label={`Your corrected score for game ${gameNumber}`} />
                                 </div>
                                 <div className="practice-score-entry__separator">–</div>
                                 <div className="field practice-score-entry__field">
                                   <div className="form-label">{session.opponentName}</div>
-                                  <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric"
-                                    value={editingGameOpponentPoints} onChange={event => setEditingGameOpponentPoints(event.target.value)} aria-label={`Opponent corrected score for game ${gameNumber}`} />
+                                  <input className="input practice-score-entry__input" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2}
+                                    value={editingGameOpponentPoints} onChange={event => updateEditedScore(event.target.value, setEditingGameOpponentPoints)} onFocus={event => event.currentTarget.select()} aria-label={`Opponent corrected score for game ${gameNumber}`} />
                                 </div>
                               </div>
                             ) : (
@@ -2766,7 +2774,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                                 </select>
                               </label>
                             )}
-                            <div style={{display:"flex",gap:8,marginTop:10}}>
+                            <div className="practice-game-history__editor-actions">
                               <button type="button" className="btn-primary" onClick={() => saveEditedGameResult(game)} disabled={savingResult}>
                                 {savingResult ? "Saving…" : "Save Changes"}
                               </button>
@@ -2986,7 +2994,7 @@ export const practiceCss = `
 .practice-scoresheet__event time{grid-column:1/-1;font-size:9px;color:#777;}
 
 .chip{background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:20px;padding:8px 14px;color:#E0E0E0;font-size:12px;font-weight:600;cursor:pointer;}
-.practice-session-actions{display:flex;flex-direction:column;gap:8px;}.practice-session-actions .card__title{margin-bottom:2px;}.practice-session-actions__detail{margin-top:4px;padding:12px;background:#191919;border:1px solid #303030;border-radius:10px;}.practice-session-actions__hint{font-size:11px;line-height:1.45;color:#858585;}.practice-session-actions--navigation{border-color:#303030;}.practice-session-actions--destructive{border-color:#5A3030;}.practice-game-history__item{border:1px solid #303030;border-radius:10px;overflow:hidden;margin-top:7px;}.practice-game-history__trigger{width:100%;min-height:54px;display:grid;grid-template-columns:68px minmax(0,1fr) 42px auto;align-items:center;gap:8px;padding:10px 12px;text-align:left;cursor:pointer;background:transparent;border:0;color:#E0E0E0;}.practice-game-history__game{font-size:13px;font-weight:700;white-space:nowrap;}.practice-game-history__score{text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}.practice-game-history__outcome{font-size:11px;font-weight:700;text-align:center;color:#929292;}.practice-game-history__outcome.is-won{color:#9FC4B4;}.practice-game-history__outcome.is-lost{color:#D59A9A;}.practice-game-history__chevron{color:#9FC4B4;font-size:11px;font-weight:700;white-space:nowrap;text-align:right;}.practice-game-history__details{padding:12px;border-top:1px solid #303030;background:#191919;}.practice-game-history__details .card__title{margin-bottom:8px;}@media(max-width:380px){.practice-game-history__trigger{grid-template-columns:56px minmax(0,1fr) 36px auto;gap:5px;padding:10px 8px;}.practice-game-history__game{font-size:12px;}.practice-game-history__score{font-size:14px;}.practice-game-history__chevron{font-size:10px;}}
+.practice-session-actions{display:flex;flex-direction:column;gap:8px;}.practice-session-actions .card__title{margin-bottom:2px;}.practice-session-actions__detail{margin-top:4px;padding:12px;background:#191919;border:1px solid #303030;border-radius:10px;}.practice-session-actions__hint{font-size:11px;line-height:1.45;color:#858585;}.practice-session-actions--navigation{border-color:#303030;}.practice-session-actions--destructive{border-color:#5A3030;}.practice-game-history__item{border:1px solid #303030;border-radius:10px;overflow:hidden;margin-top:7px;}.practice-game-history__trigger{width:100%;min-height:54px;display:grid;grid-template-columns:68px minmax(0,1fr) 42px auto;align-items:center;gap:8px;padding:10px 12px;text-align:left;cursor:pointer;background:transparent;border:0;color:#E0E0E0;}.practice-game-history__game{font-size:13px;font-weight:700;white-space:nowrap;}.practice-game-history__score{text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}.practice-game-history__outcome{font-size:11px;font-weight:700;text-align:center;color:#929292;}.practice-game-history__outcome.is-won{color:#9FC4B4;}.practice-game-history__outcome.is-lost{color:#D59A9A;}.practice-game-history__chevron{color:#9FC4B4;font-size:11px;font-weight:700;white-space:nowrap;text-align:right;}.practice-game-history__details{padding:12px;border-top:1px solid #303030;background:#191919;}.practice-game-history__details .card__title{margin-bottom:8px;}.practice-game-history__editor{margin-bottom:18px;}.practice-game-history__editor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;margin-bottom:18px;}.practice-game-history__editor-actions button{width:100%;min-width:0;box-sizing:border-box;}@media(max-width:380px){.practice-game-history__trigger{grid-template-columns:56px minmax(0,1fr) 36px auto;gap:5px;padding:10px 8px;}.practice-game-history__game{font-size:12px;}.practice-game-history__score{font-size:14px;}.practice-game-history__chevron{font-size:10px;}}
 .play-tally{display:flex;align-items:center;gap:10px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:16px;padding:20px 10px;flex-wrap:wrap;}.play-tally__wager{flex:0 0 100%;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 8px 0;border-top:1px solid #303030;font-size:12px;color:#929292;text-align:center;}.play-tally__wager-heading{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:5px 12px;}.play-tally__wager-heading>span{color:#A7A7A7;font-size:12px;}.play-tally__wager-heading strong{color:#F2F2F2;font-size:14px;}.play-tally__wager .error-msg{margin:0;text-align:center;}.practice-game-history__row span:last-child{text-align:right;color:#9FC4B4;}
 .play-tally__side{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
 .play-tally__vs{font-size:11px;color:#6A6A6A;font-weight:700;}
