@@ -148,6 +148,7 @@ export default function Practice() {
             myPoints: result.my_points,
             oppPoints: result.opponent_points,
             winner: result.winner,
+            resultStatus: result.result_status ?? "scored",
             betMode: result.bet_mode ?? null,
             betAmount: result.bet_amount ?? null,
             myWinnings: result.my_winnings ?? 0,
@@ -2070,7 +2071,8 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const [showActiveRackTracker, setShowActiveRackTracker] = useState(false);
   const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
   const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
-  const [showEndMatchOptions, setShowEndMatchOptions] = useState(false);
+  const [endFlowStep, setEndFlowStep] = useState(null);
+  const [endGameWinner, setEndGameWinner] = useState("me");
   const [betMode, setBetMode] = useState(session.betMode ?? "single");
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
   const [betError, setBetError] = useState("");
@@ -2110,7 +2112,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const oppTarget = session.scoringMethod === "race_to_points" ? session.opponentRating : gameWinTarget;
   const myTargetDisplay = session.scoringMethod === "race_to_points" ? session.myRating : gameWinTarget;
 
-  const winner = myScore >= myTargetDisplay ? "me" : oppScore >= oppTarget ? "opponent" : null;
+  const winner = session.matchOutcome === "draw" ? null : (session.closedWinner ?? (myScore >= myTargetDisplay ? "me" : oppScore >= oppTarget ? "opponent" : null));
 
   const [savingResult, setSavingResult] = useState(false);
   const scrollScoreInputIntoView = (event) => {
@@ -2257,7 +2259,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   }
 
   const saveGameResult = async ({ myPoints = null, oppPoints = null, gameWinner }) => {
-    if (savingResultRef.current) return;
+    if (savingResultRef.current) return null;
     savingResultRef.current = true;
     setErr("");
     setSavingResult(true);
@@ -2271,14 +2273,15 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         gameLog: [...(s.gameLog ?? []), {
           id: saved.result.id, gameNumber: saved.result.game_number,
           myPoints: saved.result.my_points, oppPoints: saved.result.opponent_points,
-          winner: saved.result.winner,
-          myWinnings: 0,
-          opponentWinnings: 0,
+          winner: saved.result.winner, resultStatus: "scored",
+          myWinnings: 0, opponentWinnings: 0,
         }],
         myPts: "", oppPts: "",
       }));
+      return saved;
     } catch (error) {
       setErr(error?.message || "The game result could not be saved. Please retry.");
+      return null;
     } finally {
       savingResultRef.current = false;
       setSavingResult(false);
@@ -2377,9 +2380,96 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     }
   };
 
-  const finish = () => {
-    onDone({ ...session, myScore, opponentScore: oppScore, winner, gameLog, completedAt: new Date().toISOString() });
+  const beginEndMatch = () => {
+    setErr("");
+    setEndFlowStep(winner ? "match" : "game");
   };
+
+  const endCurrentGame = async (withScore) => {
+    if (savingResult || recordStatus !== "ready" || !session.gameId) return;
+    if (withScore) {
+      let gameWinner = endGameWinner;
+      let myPoints = null;
+      let opponentPoints = null;
+      if (isEightBall) {
+        const myText = myPts.trim();
+        const opponentText = oppPts.trim();
+        if (!/^\\d+$/.test(myText) || !/^\\d+$/.test(opponentText)) {
+          setErr("Enter both players' scores to end this game with scoring.");
+          return;
+        }
+        myPoints = Number(myText);
+        opponentPoints = Number(opponentText);
+        if (!Number.isInteger(myPoints) || !Number.isInteger(opponentPoints) || myPoints < 0 || opponentPoints < 0 || myPoints === opponentPoints) {
+          setErr("Enter two different nonnegative whole-number scores.");
+          return;
+        }
+        gameWinner = myPoints > opponentPoints ? "me" : "opponent";
+      }
+      const saved = await saveGameResult({ myPoints, oppPoints: opponentPoints, gameWinner });
+      if (!saved) return;
+    } else {
+      savingResultRef.current = true;
+      setSavingResult(true);
+      setErr("");
+      try {
+        const saved = await db.recordUnscoredPracticeGameResult(session.gameId);
+        if (!saved?.result) throw new Error("The unscored game could not be saved. Please try again.");
+        setSession(current => ({
+          ...current,
+          gameLog: [...(current.gameLog ?? []), {
+            id: saved.result.id, gameNumber: saved.result.game_number,
+            myPoints: null, oppPoints: null, winner: null, resultStatus: "unscored",
+          }],
+          myPts: "", oppPts: "",
+        }));
+      } catch (error) {
+        setErr(error?.message || "The unscored game could not be saved. Please try again.");
+        return;
+      } finally {
+        savingResultRef.current = false;
+        setSavingResult(false);
+      }
+    }
+    setEndFlowStep("match");
+  };
+
+  const closeMatchWithDecision = async (decision) => {
+    if (savingResult || recordStatus !== "ready" || !session.gameId) return;
+    if (decision === "current_score" && myScore === oppScore) {
+      setErr("The score is tied. Choose End as a Draw instead.");
+      return;
+    }
+    savingResultRef.current = true;
+    setSavingResult(true);
+    setErr("");
+    try {
+      const result = await db.finishPracticeMatch(session.gameId, decision);
+      if (!result?.completed_at) throw new Error("The match could not be closed. Your saved games and shot history remain intact.");
+      setEndFlowStep(null);
+      const matchWinner = result.winner ?? null;
+      const completedAt = result.completed_at || new Date().toISOString();
+      if (session.betMode === "double_or_nothing" && session.dnoProgressionId) {
+        if (decision === "draw") {
+          setSession(current => ({ ...current, matchOutcome: "draw", closedWinner: null, alreadyCompleted: true, completedAt }));
+        } else if (matchWinner === "me") {
+          setSession(current => ({ ...current, matchOutcome: "current_score", closedWinner: "me", alreadyCompleted: true, completedAt }));
+        } else {
+          await onDnoEnded?.();
+        }
+        return;
+      }
+      onDone({ ...session, myScore, opponentScore: oppScore, winner: matchWinner,
+        matchOutcome: decision, alreadyCompleted: true, completedAt, gameLog });
+    } catch (error) {
+      setErr(error?.message || "The match could not be closed. Please try again.");
+    } finally {
+      savingResultRef.current = false;
+      setSavingResult(false);
+    }
+  };
+
+  const finish = beginEndMatch;
 
   const endDno = async () => {
     if (savingResult || !session.dnoProgressionId) return;
@@ -2403,7 +2493,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   };
 
   const continueDno = async () => {
-    if (savingResult || !session.dnoProgressionId || winner !== "me") return;
+    if (savingResult || !session.dnoProgressionId || (winner !== "me" && session.matchOutcome !== "draw")) return;
     setSavingResult(true);
     setErr("");
     try {
@@ -2564,7 +2654,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 ? (winner === "me" ? "You won the last match for Double or Nothing" : `${session.opponentName} won the last match for Double or Nothing`)
                 : (winner === "me" ? "You win!" : `${session.opponentName} wins!`)}
             </div>
-            {session.betMode === "double_or_nothing" && session.dnoProgressionId && winner === "me" ? (
+            {session.betMode === "double_or_nothing" && session.dnoProgressionId && winner === "me" && session.matchOutcome === "current_score" ? (
               <>
                 <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
                   {savingResult ? "Saving…" : "Continue Double or Nothing"}
@@ -2574,7 +2664,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 </button>
               </>
             ) : (
-              <button className="btn-primary" style={{marginTop:10}} onClick={finish} disabled={recordStatus !== "ready" || savingResult}>Finish Practice</button>
+              <button className="btn-primary" style={{marginTop:10}} onClick={beginEndMatch} disabled={recordStatus !== "ready" || savingResult}>End Match</button>
             )}
             {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={undoLastGame} disabled={savingResult}>Undo Last Game</button>}
           </div>
@@ -2597,6 +2687,15 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
+        {session.matchOutcome === "draw" && session.betMode === "double_or_nothing" && session.dnoProgressionId && (
+          <div className="card" style={{textAlign:"center",borderColor:"#8A8A8A"}}>
+            <div className="card__title">Match ended in a draw</div>
+            <div style={{fontSize:12,color:"#BDBDBD",marginTop:6}}>The DNO amount already earned is unchanged. Decide whether to continue the progression or lock in that amount.</div>
+            <button className="btn-primary" style={{marginTop:12}} onClick={continueDno} disabled={savingResult}>Continue Double or Nothing</button>
+            <button className="btn-secondary" style={{marginTop:8}} onClick={endDno} disabled={savingResult}>End Double or Nothing</button>
+          </div>
+        )}
+
         {gameLog.length > 0 && (
           <div className="card practice-game-history">
             <div className="card__title">Games Played</div>
@@ -2606,7 +2705,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                 const gameNumber = game.gameNumber ?? index + 1;
                 const expanded = expandedGameResultId === gameKey;
                 const hasScore = game.myPoints != null || game.oppPoints != null;
-                const resultLabel = game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "—";
+                const resultLabel = game.resultStatus === "unscored" ? "Unscored" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "—";
                 return (
                   <div className="practice-game-history__item" key={gameKey}>
                     <button type="button" className="practice-game-history__trigger"
@@ -2614,7 +2713,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                       onClick={() => setExpandedGameResultId(current => current === gameKey ? null : gameKey)}>
                       <span className="practice-game-history__game">Game {gameNumber}</span>
                       <span className="practice-game-history__score">
-                        {hasScore ? `${game.myPoints ?? 0} – ${game.oppPoints ?? 0}` : "Rack win"}
+                        {game.resultStatus === "unscored" ? "No score recorded" : hasScore ? `${game.myPoints ?? 0} – ${game.oppPoints ?? 0}` : "Rack win"}
                       </span>
                       <span className={`practice-game-history__outcome${resultLabel === "Won" ? " is-won" : resultLabel === "Lost" ? " is-lost" : ""}`}>{resultLabel}</span>
                       <span className="practice-game-history__chevron">{expanded ? "Hide details −" : "View details +"}</span>
@@ -2693,15 +2792,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
         {session.practiceType === "opponent" && recordStatus === "ready" && !winner && (
           <div className="card practice-session-actions">
             <div className="card__title">Match actions</div>
-            <button type="button" className="btn-secondary" onClick={() => setShowEndMatchOptions(value => !value)} disabled={savingResult}>
-              {showEndMatchOptions ? "Cancel" : "End Match"}
-            </button>
-            <div className="practice-session-actions__hint">Save the current match score without declaring a winner. This does not delete the match or its shot details.</div>
-            {showEndMatchOptions && (
-              <div className="practice-session-actions__detail" role="group" aria-label="End practice match">
-                <button type="button" className="btn-primary" onClick={endMatchAsIs} disabled={savingResult}>{savingResult ? "Saving…" : "Save Match Without Winner"}</button>
-              </div>
-            )}
+            <button type="button" className="btn-secondary" onClick={beginEndMatch} disabled={savingResult}>End Match</button>
           </div>
         )}
                 <div className="card practice-session-actions practice-session-actions--navigation">
@@ -2711,6 +2802,56 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <button className="btn-secondary" onClick={onReturnToPracticeHome} disabled={savingResult}>Back to Practice</button>
           </div>
         </div>
+        {endFlowStep && (
+          <div style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.78)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+            <div role="dialog" aria-modal="true" aria-label={endFlowStep === "game" ? "End current game" : "Choose match outcome"}
+              className="card" style={{width:"100%",maxWidth:460,maxHeight:"90vh",overflowY:"auto",border:"1px solid #555",boxShadow:"0 18px 60px rgba(0,0,0,.55)"}}>
+              {endFlowStep === "game" ? (
+                <>
+                  <div className="card__title">What should happen to the current game?</div>
+                  <div style={{fontSize:12,color:"#BDBDBD",margin:"8px 0 14px"}}>This game will be closed now and cannot be resumed. Its Track a Rack details will stay attached to it.</div>
+                  {isEightBall ? (
+                    <div className="practice-score-entry">
+                      <div className="field practice-score-entry__field"><div className="form-label">You</div>
+                        <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric" value={myPts} onChange={event => setSession(current => ({...current,myPts:event.target.value}))} placeholder="Score" />
+                      </div>
+                      <div className="practice-score-entry__separator">–</div>
+                      <div className="field practice-score-entry__field"><div className="form-label">{session.opponentName}</div>
+                        <input className="input practice-score-entry__input" type="number" min="0" step="1" inputMode="numeric" value={oppPts} onChange={event => setSession(current => ({...current,oppPts:event.target.value}))} placeholder="Score" />
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="field" style={{marginTop:8}}>
+                      <span className="form-label">Who won this game?</span>
+                      <select className="input" value={endGameWinner} onChange={event => setEndGameWinner(event.target.value)}>
+                        <option value="me">You</option>
+                        <option value="opponent">{session.opponentName}</option>
+                      </select>
+                    </label>
+                  )}
+                  {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
+                  <button className="btn-primary" style={{marginTop:14}} onClick={() => endCurrentGame(true)} disabled={savingResult}>{savingResult ? "Saving…" : "End Game With Score"}</button>
+                  <button className="btn-secondary" style={{marginTop:8}} onClick={() => endCurrentGame(false)} disabled={savingResult}>{savingResult ? "Saving…" : "End Game Without Scoring"}</button>
+                  <button className="btn-secondary" style={{marginTop:8}} onClick={() => {setEndFlowStep(null);setErr("");}} disabled={savingResult}>Cancel</button>
+                </>
+              ) : (
+                <>
+                  <div className="card__title">What should happen to the match?</div>
+                  <div style={{fontSize:12,color:"#BDBDBD",margin:"8px 0 14px"}}>Current score: <strong>{myScore} – {oppScore}</strong>. This decision applies to the match, not to an individual game.</div>
+                  {session.betMode === "double_or_nothing" && <div style={{fontSize:11,color:"#9FC4B4",marginBottom:12}}>A draw keeps the earned DNO amount unchanged. You can then choose whether to continue the progression or end it.</div>}
+                  <button className="btn-secondary" style={{width:"100%"}} onClick={() => setEndFlowStep(null)} disabled={savingResult}>Keep Match Open</button>
+                  <button className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={() => closeMatchWithDecision("draw")} disabled={savingResult}>End Match as a Draw</button>
+                  <button className="btn-primary" style={{width:"100%",marginTop:8}} onClick={() => closeMatchWithDecision("current_score")} disabled={savingResult || myScore === oppScore}>
+                    {savingResult ? "Saving…" : "End Match Based on Current Score"}
+                  </button>
+                  {myScore === oppScore && <div style={{fontSize:11,color:"#999",marginTop:8}}>The score is tied. Choose a draw or keep the match open.</div>}
+                  {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
+                  <button className="btn-secondary" style={{marginTop:8}} onClick={() => {setEndFlowStep(null);setErr("");}} disabled={savingResult}>Cancel</button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         <div className="card practice-session-actions practice-session-actions--destructive">
           <div className="card__title">Destructive actions</div>
           {session.betMode === "double_or_nothing" && session.dnoProgressionId && (
