@@ -9,6 +9,7 @@ describe("unfinished Practice session filtering", () => {
 });
 
 import { describe, it, expect } from "vitest";
+import { calculateDnoProgression } from "../src/practiceOpponentShortcuts.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -1650,7 +1651,6 @@ describe("Practice game and match ending decisions", () => {
 
 describe("signed Double or Nothing progression accounting", () => {
   it("restarts at zero when the streak changes direction and doubles consecutive results", () => {
-    const { calculateDnoProgression } = require("../src/practiceOpponentShortcuts");
     expect(calculateDnoProgression(["lost", "won", "won"], 20)).toEqual([-20, 0, 20]);
     expect(calculateDnoProgression(["lost", "lost", "won"], 20)).toEqual([-20, -40, 0]);
     expect(calculateDnoProgression(["won", "lost", "won"], 20)).toEqual([20, 0, 20]);
