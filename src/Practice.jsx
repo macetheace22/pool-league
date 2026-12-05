@@ -786,7 +786,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
                 </button>
               </div>
-              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} canEditGameResults={g.bet_mode !== "double_or_nothing"} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
+              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
             </div>
           ))}
           {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
@@ -2310,7 +2310,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     if (isEightBall) {
       const myText = editingGameMyPoints.trim();
       const opponentText = editingGameOpponentPoints.trim();
-      if (!/^\\d+$/.test(myText) || !/^\\d+$/.test(opponentText)) {
+      if (!/^\d+$/.test(myText) || !/^\d+$/.test(opponentText)) {
         setErr("Enter a nonnegative whole-number score for both players.");
         return;
       }
