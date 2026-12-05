@@ -192,7 +192,7 @@ export function Home() {
       <style>{css}</style>
       <style>{shellCss}</style>
       <style>{dashboardCss}</style>
-      <PageHeader title="Home" subtitle={profile ? `Welcome, ${profile.username}` : undefined} hideBack />
+      <PageHeader title="Home" subtitle={profile ? `Welcome, ${[profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username}` : undefined} hideBack />
       <div className="tab-content">
         {homeLoading ? <Loader /> : <>
         {captainMakeups.length > 0 && (
