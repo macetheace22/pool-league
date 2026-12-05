@@ -1693,3 +1693,31 @@ describe("automatic Practice match completion at rating targets", () => {
     expect(practice).toContain("const correctedWinner = myReached && opponentReached ? lastGameWinner");
   });
 });
+
+
+describe("shared Practice resume and completion reconciliation", () => {
+  it("does not swap already viewer-normalized rating targets a second time", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("opponentRating: game.opponent_rating ?? stored.opponentRating ?? null");
+    expect(practice).toContain("myRating: game.my_rating ?? stored.myRating ?? null");
+    expect(practice).not.toContain("linkedViewer ? (game.my_rating");
+    expect(practice).not.toContain('game.viewer_perspective === "linked" ? (game.opponent_rating');
+  });
+
+  it("finalizes an already-open match when the authoritative totals have reached a target", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("if (reachedByScore)");
+    expect(practice).toContain("const completion = await db.finishPracticeGame(session.gameId)");
+    expect(practice).toContain("closedWinner: viewerWinner");
+  });
+
+  it("uses an in-app confirmation before returning from scoring to setup", () => {
+    const practice = read("src/Practice.jsx");
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
+    expect(play).toContain("setShowReturnToSetupConfirm(true)");
+    expect(play).toContain('role="dialog"');
+    expect(play).toContain("Return to Setup?");
+    expect(play).toContain("Stay in Match");
+    expect(practice).not.toContain("const returnToSetup = () => {\n    const confirmed = window.confirm");
+  });
+});
