@@ -864,7 +864,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             <button type="button" className="btn-icon" aria-label="Close practice session history" onClick={() => { setShowAllSessions(false); setSelectedGameId(null); }} style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center"}}><X size={19}/></button>
           </div>
           <div style={{maxWidth:760,margin:"0 auto",padding:"14px 16px"}}>
-            <div style={{fontSize:11,color:"#929292",marginBottom:12}}>Select a session to view its saved game results and Track a Rack history.</div>
+            <div style={{fontSize:11,color:"#929292",marginBottom:12}}>Select a session to view its saved game results and Track a Rack history. For Double or Nothing (DNO) sessions, financial amounts reflect the outcome of the DNO progression, not cumulative individual match winnings.</div>
             {history === undefined && <Loader />}
             {history && history.length === 0 && <div className="card" style={{textAlign:"center",padding:"28px 18px"}}>
               <div style={{fontSize:14,fontWeight:700,marginBottom:6}}>No practice sessions yet</div>
