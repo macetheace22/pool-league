@@ -96,9 +96,17 @@ export function dnoProgressionHistoryStatus(game) {
   if (game?.bet_mode !== "double_or_nothing") return null;
   if (game.dno_match_outcome === "interrupted" || game.dno_earned_after == null) return null;
 
-  const storedAmount = Number(game.dno_earned_after);
-  if (!Number.isFinite(storedAmount)) return null;
-  const amount = storedAmount * (game.viewer_perspective === "linked" ? -1 : 1);
+  const earnedAfter = Number(game.dno_earned_after);
+  const earnedBefore = Number(game.dno_earned_before ?? 0);
+  const wager = Number(game.dno_wager_amount ?? 0);
+  if (![earnedAfter, earnedBefore, wager].every(Number.isFinite)) return null;
+
+  // A first loss is down the wager. If a player had already built up winnings,
+  // losing the next match returns the progression to even (not a net loss).
+  const creatorAmount = game.dno_match_outcome === "lost"
+    ? earnedBefore > 0 ? 0 : -wager
+    : earnedAfter;
+  const amount = creatorAmount * (game.viewer_perspective === "linked" ? -1 : 1);
   const label = amount > 0
     ? `Up $${Math.abs(amount).toFixed(2)}`
     : amount < 0
