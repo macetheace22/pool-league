@@ -17,7 +17,7 @@ const styles = `
 .app-dialog__actions{display:flex;justify-content:flex-end;gap:9px;margin-top:19px}
 .app-dialog__button{min-height:40px;min-width:94px;padding:0 15px;border-radius:9px;font:700 13px 'Archivo',sans-serif;cursor:pointer}
 .app-dialog__button--cancel{background:#202020;color:#E0E0E0;border:1.5px solid #454545}
-.app-dialog__button--ok{background:#5FCF9E;color:#0B1F16;border:1px solid #5FCF9E}
+.app-dialog__button--ok{background:#5FCF9E;color:#0B1F16;border:1px solid #5FCF9E}.app-dialog__button--destructive{background:#B94141;color:#FFF;border:1px solid #D65B5B}
 .app-dialog__button:focus-visible{outline:2px solid #A7F3D0;outline-offset:2px}
 `;
 
@@ -26,6 +26,7 @@ export function AppDialogProvider({ children }) {
   const [value,setValue]=useState("");
   const resolver=useRef(null);
   const primary=useRef(null);
+  const previousFocus=useRef(null);
   const open=useCallback(config=>new Promise(resolve=>{
     if(resolver.current) resolver.current(config.type==="alert"?undefined:false);
     resolver.current=resolve; setValue(config.defaultValue??""); setDialog(config);
@@ -38,10 +39,24 @@ export function AppDialogProvider({ children }) {
   const showPrompt=useCallback((message,options={})=>open({type:"prompt",title:options.title??"Add a Note",message:String(message??""),defaultValue:options.defaultValue??"",placeholder:options.placeholder??"",multiline:!!options.multiline,confirmLabel:options.confirmLabel??"Save",cancelLabel:options.cancelLabel??"Cancel"}),[open]);
   useEffect(()=>{
     if(!dialog)return;
+    previousFocus.current=document.activeElement;
     primary.current?.focus();
-    const key=e=>{if(e.key==="Escape"){e.preventDefault();close(dialog.type==="alert"?undefined:dialog.type==="prompt"?null:false);}};
+    const key=e=>{
+      if(e.key==="Escape"){e.preventDefault();close(dialog.type==="alert"?undefined:dialog.type==="prompt"?null:false);return;}
+      if(e.key==="Tab"){
+        const panel=document.querySelector(".app-dialog");
+        const focusable=panel?.querySelectorAll("button:not([disabled]),input:not([disabled]),textarea:not([disabled])");
+        if(!focusable?.length)return;
+        const first=focusable[0],last=focusable[focusable.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      }
+    };
     document.addEventListener("keydown",key);
-    return()=>document.removeEventListener("keydown",key);
+    return()=>{
+      document.removeEventListener("keydown",key);
+      if(previousFocus.current?.isConnected)previousFocus.current.focus();
+    };
   },[dialog,close]);
   return <AppDialogContext.Provider value={{showAlert,showConfirm,showPrompt}}>
     {children}
@@ -52,7 +67,7 @@ export function AppDialogProvider({ children }) {
         {dialog.type==="prompt"&&(dialog.multiline?<textarea ref={primary} className="app-dialog__field" rows={4} value={value} placeholder={dialog.placeholder} onChange={e=>setValue(e.target.value)}/>:<input ref={primary} className="app-dialog__field" value={value} placeholder={dialog.placeholder} onChange={e=>setValue(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();close(value);}}}/>)}
         <div className="app-dialog__actions">
           {dialog.type!=="alert"&&<button type="button" className="app-dialog__button app-dialog__button--cancel" onClick={()=>close(dialog.type==="prompt"?null:false)}>{dialog.cancelLabel}</button>}
-          <button ref={dialog.type==="prompt"?undefined:primary} type="button" className="app-dialog__button app-dialog__button--ok" onClick={()=>close(dialog.type==="prompt"?value:dialog.type==="confirm"?true:undefined)}>{dialog.confirmLabel}</button>
+          <button ref={dialog.type==="prompt"?undefined:primary} type="button" className={"app-dialog__button "+(dialog.destructive?"app-dialog__button--destructive":"app-dialog__button--ok")} onClick={()=>close(dialog.type==="prompt"?value:dialog.type==="confirm"?true:undefined)}>{dialog.confirmLabel}</button>
         </div>
       </section>
     </div></>}
