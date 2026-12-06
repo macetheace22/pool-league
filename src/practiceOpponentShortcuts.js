@@ -100,9 +100,9 @@ export function dnoProgressionHistoryStatus(game) {
   if (!Number.isFinite(storedAmount)) return null;
   const amount = storedAmount * (game.viewer_perspective === "linked" ? -1 : 1);
   const label = amount > 0
-    ? `Up ${Math.abs(amount).toFixed(2)}`
+    ? `Up $${Math.abs(amount).toFixed(2)}`
     : amount < 0
-      ? `Down ${Math.abs(amount).toFixed(2)}`
+      ? `Down $${Math.abs(amount).toFixed(2)}`
       : "Even";
   const settled = game.dno_progression_result != null;
   return {
