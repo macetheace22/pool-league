@@ -709,7 +709,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   const formatLastPlayed = (value) => value
     ? new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
     : null;
-  const formatWager = (amount) => Number(amount) > 0 ? `Wager ${Number(amount).toFixed(2)}` : null;
+  const formatWager = (amount) => Number(amount) > 0 ? `Wager $${Number(amount).toFixed(2)}` : null;
 
   return (
     <>
@@ -752,7 +752,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                 const details = [
                   latestGame ? gameTypeLabel(latestGame.game_type) : null,
                   latestGame ? `${latestGame.my_score ?? 0}–${latestGame.opponent_score ?? 0}` : null,
-                  currentWager > 0 ? `Double or Nothing ${currentWager.toFixed(2)}` : null,
+                  currentWager > 0 ? `Double or Nothing $${currentWager.toFixed(2)}` : null,
                   formatLastPlayed(latestGame?.played_at ?? latestGame?.completed_at ?? latestGame?.created_at ?? progression?.created_at),
                 ].filter(Boolean).join(" · ");
                 return (
