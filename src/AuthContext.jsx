@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, ChevronRight, Check, AlertCircle } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import * as db from "./db";
+import { useAppDialog } from "./AppDialog";
 
 const ROLES = {
   manager:    { label: "League Manager" },
@@ -62,32 +63,24 @@ function decodeJwtClaims(token) {
 
 export function AuthProvider({ children }) {
   const navigate = useNavigate();
+  const { showAlert, showConfirm } = useAppDialog();
   const [authLoading, setAuthLoading] = useState(true);
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [previewProfile, setPreviewProfile] = useState(null);
   const [managerProfile, setManagerProfile] = useState(null);
   const [impersonationMode, setImpersonationMode] = useState(null);
-  const [impersonationDialog, setImpersonationDialog] = useState(null);
-  const dialogResolver = useRef(null);
   const impersonationTransitionRef = useRef(false);
   const authEventVersionRef = useRef(0);
 
   const showImpersonationAlert = (message) => {
-    setImpersonationDialog({ type: "alert", message });
+    void showAlert(message, { title: "Impersonation Notice" });
   };
 
-  const showImpersonationConfirm = (message) => new Promise((resolve) => {
-    dialogResolver.current = resolve;
-    setImpersonationDialog({ type: "confirm", message });
+  const showImpersonationConfirm = (message) => showConfirm(message, {
+    title: "Confirm Impersonation",
+    confirmLabel: "Continue",
   });
-
-  const closeImpersonationDialog = (confirmed = false) => {
-    const resolve = dialogResolver.current;
-    dialogResolver.current = null;
-    setImpersonationDialog(null);
-    if (resolve) resolve(confirmed);
-  };
 
   const clearManagerBackup = async () => {
     localStorage.removeItem(managerSessionStorageKey);
@@ -373,22 +366,6 @@ export function AuthProvider({ children }) {
       <div className={previewProfile ? "mimic-preview-mode" : undefined}>
         {children}
       </div>
-
-      {impersonationDialog && (
-        <>
-          <style>{impersonationDialogCss}</style>
-          <div className="impersonation-overlay" role="presentation" onClick={() => closeImpersonationDialog(false)}>
-          <div className="impersonation-dialog" role="dialog" aria-modal="true" aria-labelledby="impersonation-dialog-title" onClick={event => event.stopPropagation()}>
-            <div id="impersonation-dialog-title" className="impersonation-dialog__title">{impersonationDialog.type === "confirm" ? "Confirm impersonation" : "Impersonation notice"}</div>
-            <div className="impersonation-dialog__message">{impersonationDialog.message}</div>
-            <div className="impersonation-dialog__actions">
-              {impersonationDialog.type === "confirm" && <button type="button" onClick={() => closeImpersonationDialog(false)} className="impersonation-dialog__button impersonation-dialog__button--secondary">Cancel</button>}
-              <button type="button" onClick={() => closeImpersonationDialog(impersonationDialog.type === "confirm")} className="impersonation-dialog__button impersonation-dialog__button--primary">{impersonationDialog.type === "confirm" ? "Continue" : "OK"}</button>
-            </div>
-          </div>
-          </div>
-        </>
-      )}
 
       {previewProfile && (
         <>
