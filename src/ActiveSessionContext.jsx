@@ -135,9 +135,9 @@ export function ActiveSessionProvider({ children }) {
     <ActiveSessionContext.Provider value={value}>
       {children}
       {profileId && showOpenPracticeIndicator && (
-        <div className="next-match-card" style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto"}}>
+        <div className="next-match-card" style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto",fontFamily:"'Archivo',sans-serif"}}>
           <div className="card__title" style={{color:"#5FCF9E"}}>Open Practice Matches</div>
-          <div className="next-match-card__opponent" style={{fontSize:15}}>You have one or more Practice matches in progress.</div>
+          <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>You have one or more Practice matches in progress.</div>
           <div style={{marginTop:10,display:"flex",alignItems:"center",gap:8}}>
             <button type="button" className="btn-primary" onClick={() => navigate("/practice")}>Go to Practice</button>
           </div>
