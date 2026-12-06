@@ -789,7 +789,7 @@ function FullMatchForfeitForm({ match, onCancel, onConfirm }) {
 }
 
 function DraftScreen({ match, activeSet, setActiveSet, onSave, mySide, isManager }) {
-  const { showConfirm } = useAppDialog();
+  const { showAlert, showConfirm } = useAppDialog();
   const [fullMatchForfeitOpen, setFullMatchForfeitOpen] = useState(false);
   const used = usedPlayerNums(match);
 
