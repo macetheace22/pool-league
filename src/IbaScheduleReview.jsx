@@ -3,6 +3,7 @@ import { Check, X, AlertCircle, RefreshCw, Upload, Calendar } from "lucide-react
 import { supabase } from "./supabaseClient";
 import { PageHeader, AccessDenied, shellCss } from "./Shell";
 import { useAuth } from "./AuthContext";
+import { useAppDialog } from "./AppDialog";
 
 const summaryText = (s = {}) => {
   const parts = [];
@@ -30,6 +31,7 @@ function chicagoDate() {
 
 export default function IbaScheduleReview() {
   const { profile } = useAuth();
+  const { showConfirm, showPrompt } = useAppDialog();
   const [rows, setRows] = useState([]);
   const [tbaRows, setTbaRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -107,9 +109,7 @@ export default function IbaScheduleReview() {
   }, [profile?.role]);
 
   const decide = async (row, decision) => {
-    const note = window.prompt(decision === "approved"
-      ? "Optional note for this approved change:"
-      : "Optional note for this rejected change:");
+    const note = await showPrompt(decision === "approved" ? "Optional note for this approved change:" : "Optional note for this rejected change:", { title: decision === "approved" ? "Approve Schedule Change" : "Reject Schedule Change", placeholder: "Optional review note", multiline: true, confirmLabel: "Save Note" });
     if (note === null) return;
     setBusyId(row.id); setError("");
     const { error: e } = await supabase
@@ -128,9 +128,7 @@ export default function IbaScheduleReview() {
   };
 
   const apply = async (row) => {
-    const confirmed = window.confirm(
-      `Apply the approved IBA schedule change for ${divisionLabel(row)}? This will replace that division's live schedule with the approved IBA snapshot. The current schedule is preserved in application history.`
-    );
+    const confirmed = await showConfirm("Apply the approved IBA schedule change for " + divisionLabel(row) + "? This will replace that division live schedule with the approved IBA snapshot. The current schedule is preserved in application history.", { title: "Apply IBA Schedule Change", confirmLabel: "Apply Change" });
     if (!confirmed) return;
     setBusyId(row.id); setError("");
     const { data, error: e } = await supabase.rpc("apply_iba_schedule_change", { p_check_id: row.id });
@@ -146,9 +144,7 @@ export default function IbaScheduleReview() {
   };
 
   const convertTba = async (row) => {
-    const confirmed = window.confirm(
-      `Convert ${row.side.toUpperCase()} ${row.tbdCode} in ${divisionLabel({divisions: row.division})}, Week ${row.weekNum} to BYE? This is a manager-controlled post-Week-5 schedule change.`
-    );
+    const confirmed = await showConfirm("Convert " + row.side.toUpperCase() + " " + row.tbdCode + " in " + divisionLabel({divisions: row.division}) + ", Week " + row.weekNum + " to BYE? This is a manager-controlled post-Week-5 schedule change.", { title: "Convert TBA to BYE", confirmLabel: "Convert to BYE" });
     if (!confirmed) return;
     setBusyId(row.id); setError("");
     const { data, error: e } = await supabase.rpc("convert_iba_tba_to_bye", {

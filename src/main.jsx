@@ -16,6 +16,7 @@ import DropoutResolutionReview from './DropoutResolutionReview.jsx';
 import ReplacementTeamResolution from './ReplacementTeamResolution.jsx';
 import { TournamentsPage, TournamentImportPage } from './Tournaments.jsx';
 import { ActiveSessionProvider } from './ActiveSessionContext.jsx';
+import { AppDialogProvider } from './AppDialog.jsx';
 
 // Reset the document scroll position whenever the active route changes.
 // This covers links, bottom-tab navigation, and browser Back/Forward without
@@ -108,6 +109,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ScrollToTop />
       <DirtySaveButtonBehavior />
+      <AppDialogProvider>
       <NavHistoryProvider>
         <AuthProvider>
           <ActiveSessionProvider>
@@ -153,6 +155,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           </ActiveSessionProvider>
         </AuthProvider>
       </NavHistoryProvider>
+      </AppDialogProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

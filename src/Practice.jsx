@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { Search, Check, ChevronRight, Trophy, Plus, Pencil, X, Trash2 } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { useAppDialog } from "./AppDialog";
 import { PageHeader, TabBar, shellCss } from "./Shell";
 import { css, Loader } from "./AdminApp";
 import { dashboardCss } from "./Dashboard";
@@ -103,6 +104,7 @@ function practiceGameRow(profile, session) {
 }
 
 export default function Practice() {
+  const { showAlert, showConfirm } = useAppDialog();
   const { profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -418,7 +420,7 @@ export default function Practice() {
   };
 
   const deleteDnoProgression = async (progression) => {
-    const confirmed = window.confirm("Permanently delete this entire Double or Nothing history for both players? Every completed and unfinished match, score, result, and related shot detail in this progression will be deleted. This cannot be undone.");
+    const confirmed = await showConfirm("Permanently delete this entire Double or Nothing history for both players? Every completed and unfinished match, score, result, and related shot detail in this progression will be deleted. This cannot be undone.", { title: "Delete Double or Nothing History", confirmLabel: "Delete History", destructive: true });
     if (!confirmed) return;
     try {
       await db.deleteDnoProgression(progression.id);
@@ -431,7 +433,7 @@ export default function Practice() {
       setPhase("landing");
       navigate("/practice?home=1", { replace: true });
     } catch (error) {
-      window.alert(error?.message || "The Double or Nothing history could not be deleted. Please try again.");
+      showAlert(error?.message || "The Double or Nothing history could not be deleted. Please try again.", { title: "Could Not Delete History" });
     }
   };
 
@@ -485,10 +487,11 @@ export default function Practice() {
       data: { phase: nextPhase, startedByUser: true, session: practiceSessionSnapshot(session) },
     });
   };
-  const cancelSession = () => {
+  const cancelSession = async () => {
     if (session?.gameId) {
-      const confirmed = window.confirm(
-        "Leave Practice setup? Your unfinished session and all saved results will be kept. You can resume it from Practice > Practice Session in Progress. To permanently delete it, choose Discard Practice instead."
+      const confirmed = await showConfirm(
+        "Leave Practice setup? Your unfinished session and all saved results will be kept. You can resume it from Practice > Practice Session in Progress. To permanently delete it, choose Discard Practice instead.",
+        { title: "Leave Practice Setup", confirmLabel: "Leave Setup" }
       );
       if (!confirmed) return;
     }
@@ -506,7 +509,7 @@ export default function Practice() {
   };
   const discardSession = async () => {
     if (!session?.gameId || !profile?.id) return;
-    const confirmed = window.confirm("Discard this practice session? All saved game results and Track a Rack shot details for this unfinished session will be permanently deleted.");
+    const confirmed = await showConfirm("Discard this practice session? All saved game results and Track a Rack shot details for this unfinished session will be permanently deleted.", { title: "Discard Practice Session", confirmLabel: "Discard Session", destructive: true });
     if (!confirmed) return;
     try {
       await db.discardPracticeGame(session.gameId);
@@ -524,7 +527,7 @@ export default function Practice() {
       setActiveDnoResumes(nextDno);
       setPhase("landing");
     } catch (error) {
-      window.alert(error?.message || "The practice session could not be discarded. Please try again.");
+      showAlert(error?.message || "The practice session could not be discarded. Please try again.", { title: "Could Not Discard Session" });
     }
   };
 
@@ -1124,8 +1127,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
 
   const removeOpponent = async (opponent) => {
     if (!opponent?.id || opponent.linked_profile_id) return;
-    const confirmed = window.confirm(
-      `Remove ${opponent.display_name || opponent.name} from your Practice opponents? This can only be done because they have no Practice match history.`
+    const confirmed = await showConfirm(
+      `Remove ${opponent.display_name || opponent.name} from your Practice opponents? This can only be done because they have no Practice match history.`,
+      { title: "Remove Practice Opponent", confirmLabel: "Remove", destructive: true }
     );
     if (!confirmed) return;
     setSaving(true);

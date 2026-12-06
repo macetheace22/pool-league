@@ -10,6 +10,7 @@ import ShotTracker, { shotTrackerCss } from "./ShotTracker";
 import Scoresheet from "./Scoresheet";
 import { mergeLiveMatchState } from "./liveMatchSync";
 import { useActiveSession } from "./ActiveSessionContext";
+import { useAppDialog } from "./AppDialog";
 import { detectSetWinner } from "./setWinner";
 import { hasLaterStartedSet } from "./forfeitRules";
 import { liveSetDisposition } from "./liveSetDisposition";
@@ -788,6 +789,7 @@ function FullMatchForfeitForm({ match, onCancel, onConfirm }) {
 }
 
 function DraftScreen({ match, activeSet, setActiveSet, onSave, mySide, isManager }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [fullMatchForfeitOpen, setFullMatchForfeitOpen] = useState(false);
   const used = usedPlayerNums(match);
 
@@ -814,7 +816,7 @@ function DraftScreen({ match, activeSet, setActiveSet, onSave, mySide, isManager
 
   const forfeitSet = (setIdx, forfeitingSide, forfeitingPlayer, receivingPlayer) => {
     if (hasLaterStartedSet(match.sets, setIdx)) {
-      window.alert("A forfeited set must be the last set of the match. A later set has already started or been played.");
+      showAlert("A forfeited set must be the last set of the match. A later set has already started or been played.", { title: "Cannot Forfeit This Set" });
       return;
     }
     const receivingSide = forfeitingSide === "home" ? "away" : "home";
@@ -1253,8 +1255,7 @@ function LiveScreen({ match, activeSet, setActiveSet, onSave, pairingId, mySide,
           </div>
           <button className="btn-secondary" style={{width:"100%",borderColor:"#B7791F",color:"#F6C66A"}}
             onClick={() => {
-              const confirmed = window.confirm("End this postseason match early? Use this only when the teams agree that the current lead cannot be overcome after considering possible rating bonuses, penalties, and forfeit rules. All remaining sets will be recorded as UNPLAYED.");
-              if (confirmed) onSave(createPostseasonSuddenDeathState(match, mySide ?? (isManager ? "manager" : "unknown")));
+              showConfirm("End this postseason match early? Use this only when the teams agree that the current lead cannot be overcome after considering possible rating bonuses, penalties, and forfeit rules. All remaining sets will be recorded as UNPLAYED.", { title: "End Match Early", confirmLabel: "End Match" }).then(confirmed => { if (confirmed) onSave(createPostseasonSuddenDeathState(match, mySide ?? (isManager ? "manager" : "unknown"))); });
             }}>
             End Match Early
           </button>
@@ -1308,6 +1309,7 @@ function SetTabBar({ sets, activeSet, onSelect }) {
 }
 
 export function SetEntry({ set, match, onUpdateSet, onShowScoresheet, contextType, contextId }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const TIMEOUTS_ENABLED = isTimeoutEligibleFormat(match.format);
   const [homeVal, setHomeVal] = useState("");
   const [awayVal, setAwayVal] = useState("");
@@ -1340,6 +1342,23 @@ export function SetEntry({ set, match, onUpdateSet, onShowScoresheet, contextTyp
 
   const canAdd = !set.complete && homeVal !== "" && awayVal !== "" && !isNaN(Number(homeVal)) && !isNaN(Number(awayVal));
 
+  const commitRack = () => {
+      const rack = {
+        home: Number(homeVal), away: Number(awayVal), innings: Number(inningsVal) || 0,
+        safetyHome: safHomeVal, safetyAway: safAwayVal,
+        ...(TIMEOUTS_ENABLED && {
+          timeoutHome: timeoutHomeCount > 0,
+          timeoutAway: timeoutAwayCount > 0,
+          ...(timeoutHomeCount > 0 && { timeoutHomeCount }),
+          ...(timeoutAwayCount > 0 && { timeoutAwayCount }),
+        }),
+      };
+      const newRacks = [...set.racks, rack];
+      const newWinner = detectSetWinner(newRacks, set.playerHome, set.playerAway, match.format);
+      onUpdateSet({ ...set, racks: newRacks, winnerSlot: newWinner, complete: newWinner !== null });
+      setHomeVal(""); setAwayVal(""); setInningsVal(""); setTimeoutHomeCount(0); setTimeoutAwayCount(0); setSafHomeVal(0); setSafAwayVal(0);
+  };
+
   const addRack = () => {
     const timeoutSelections = [
       { selected: timeoutHomeCount, used: timeoutUsedHome, allowance: timeoutAllowanceHome, name: set.playerHome.name },
@@ -1351,23 +1370,11 @@ export function SetEntry({ set, match, onUpdateSet, onShowScoresheet, contextTyp
       const message = timeoutSelections.length === 1
         ? `${names} is being recorded for more coaching time-outs than the remaining allowance for this set. Continue only if the opponent acknowledged the time-out(s) without giving the required warning.`
         : `${names} are being recorded for more coaching time-outs than the remaining allowance for this set. Continue only if the opponent acknowledged the time-out(s) without giving the required warning.`;
-      if (!window.confirm(message)) return;
+      showConfirm(message, { title: "Confirm Coaching Time-outs", confirmLabel: "Continue" }).then(confirmed => { if (confirmed) commitRack(); });
+      return;
     }
 
-    const rack = {
-      home: Number(homeVal), away: Number(awayVal), innings: Number(inningsVal) || 0,
-      safetyHome: safHomeVal, safetyAway: safAwayVal,
-      ...(TIMEOUTS_ENABLED && {
-        timeoutHome: timeoutHomeCount > 0,
-        timeoutAway: timeoutAwayCount > 0,
-        ...(timeoutHomeCount > 0 && { timeoutHomeCount }),
-        ...(timeoutAwayCount > 0 && { timeoutAwayCount }),
-      }),
-    };
-    const newRacks = [...set.racks, rack];
-    const newWinner = detectSetWinner(newRacks, set.playerHome, set.playerAway, match.format);
-    onUpdateSet({ ...set, racks: newRacks, winnerSlot: newWinner, complete: newWinner !== null });
-    setHomeVal(""); setAwayVal(""); setInningsVal(""); setTimeoutHomeCount(0); setTimeoutAwayCount(0); setSafHomeVal(0); setSafAwayVal(0);
+    commitRack();
   };
 
   const removeLastRack = () => {

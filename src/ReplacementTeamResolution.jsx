@@ -5,9 +5,11 @@ import { css } from "./AdminApp";
 import { supabase } from "./supabaseClient";
 import * as db from "./db";
 import { normalizeReplacementPreview, validateReplacementResolution } from "./replacementResolution";
+import { useAppDialog } from "./AppDialog";
 
 export default function ReplacementTeamResolution() {
   const { profile } = useAuth();
+  const { showConfirm } = useAppDialog();
   const [seasons, setSeasons] = useState([]);
   const [divisions, setDivisions] = useState([]);
   const [dropoutResolutions, setDropoutResolutions] = useState([]);
@@ -105,7 +107,7 @@ export default function ReplacementTeamResolution() {
     const key = resolution.id + ":" + slot.sourceByeWeekId;
     const scheduledDate = makeupDates[key];
     if (!scheduledDate) { setMessage("Choose a date for this replacement-team makeup."); return; }
-    if (!window.confirm(`Schedule the makeup against ${slot.opponentName} on ${scheduledDate}?`)) return;
+    if (!await showConfirm(`Schedule the makeup against ${slot.opponentName} on ${scheduledDate}?`, { title: "Schedule Makeup Match", confirmLabel: "Schedule Makeup" })) return;
     setSchedulingMakeupId(key);
     setMessage("");
     const { data, error } = await supabase.rpc("schedule_team_replacement_makeup", {
@@ -176,7 +178,7 @@ export default function ReplacementTeamResolution() {
       effectiveDate, preview, inheritedStandings,
     });
     if (errorText) { setMessage(errorText); return; }
-    if (!window.confirm("Record this replacement team resolution? Original dropout match history will remain unchanged.")) return;
+    if (!await showConfirm("Record this replacement team resolution? Original dropout match history will remain unchanged.", { title: "Record Replacement Resolution", confirmLabel: "Record Resolution" })) return;
     setBusy(true); setMessage("");
     const { data, error } = await supabase.rpc("record_team_replacement_resolution", {
       p_dropout_resolution_id: dropoutResolutionId,
@@ -224,7 +226,7 @@ export default function ReplacementTeamResolution() {
           <div className="field"><span className="form-label">Management note</span><textarea className="input" rows="4" value={note} onChange={e=>setNote(e.target.value)} /></div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
             <button className="btn-primary" onClick={recordResolution} disabled={busy||!preview}>Record replacement resolution</button>
-            {recordedResolutionId&&<button className="btn-next" disabled={applyingSchedule} onClick={async()=>{if(!window.confirm("Apply this replacement team to future scheduled matchups? Existing completed matches and BYE weeks will remain unchanged."))return;setApplyingSchedule(true);setMessage("");const {data,error}=await supabase.rpc("apply_team_replacement_schedule",{p_replacement_resolution_id: recordedResolutionId});setApplyingSchedule(false);if(error){setMessage(error.message);return;}setMessage(data?.status==="already_applied"?"Replacement schedule was already applied":`Replacement schedule applied: ${data?.changedMatchupCount??0} future matchup(s) updated.`);setRecordedResolutionId("");await loadHistory();}}>{applyingSchedule?"Applying…":"Apply replacement to future schedule"}</button>}
+            {recordedResolutionId&&<button className="btn-next" disabled={applyingSchedule} onClick={async()=>{if(!await showConfirm("Apply this replacement team to future scheduled matchups? Existing completed matches and BYE weeks will remain unchanged.", { title: "Apply Replacement Schedule", confirmLabel: "Apply Schedule" }))return;setApplyingSchedule(true);setMessage("");const {data,error}=await supabase.rpc("apply_team_replacement_schedule",{p_replacement_resolution_id: recordedResolutionId});setApplyingSchedule(false);if(error){setMessage(error.message);return;}setMessage(data?.status==="already_applied"?"Replacement schedule was already applied":`Replacement schedule applied: ${data?.changedMatchupCount??0} future matchup(s) updated.`);setRecordedResolutionId("");await loadHistory();}}>{applyingSchedule?"Applying…":"Apply replacement to future schedule"}</button>}
           </div>
           {message&&<div className={message.includes("applied")||message.includes("recorded")?"success-msg":"error-msg"}>{message}</div>}
         </div>
@@ -234,7 +236,7 @@ export default function ReplacementTeamResolution() {
             <div style={{display:"flex",justifyContent:"space-between",gap:8}}><strong>{h.replacement_team_id}</strong><span className="role-pill role-pill--sm">{h.status}</span></div>
             <div style={{color:"#9A9A9A",marginTop:4}}>Effective {h.effective_date} · Inherited points {h.inherited_standings?.totalPoints??0} · Makeup {h.makeup_matches_used??0}/{h.makeup_matches_allowed??0} used</div>
             {h.note&&<div style={{marginTop:4}}>{h.note}</div>}
-            {!scheduleApplications.some(row=>row.replacement_resolution_id===h.id&&row.status==="applied")&&<button className="btn-next" style={{marginTop:8}} disabled={applyingSchedule} onClick={async()=>{if(!window.confirm("Apply this replacement team to future scheduled matchups? Existing completed matches and BYE weeks will remain unchanged."))return;setApplyingSchedule(true);setMessage("");const {data,error}=await supabase.rpc("apply_team_replacement_schedule",{p_replacement_resolution_id:h.id});setApplyingSchedule(false);if(error){setMessage(error.message);return;}setMessage(data?.status==="already_applied"?"Replacement schedule was already applied.":"Replacement schedule applied.");await loadHistory();}}>Apply replacement to future schedule</button>}
+            {!scheduleApplications.some(row=>row.replacement_resolution_id===h.id&&row.status==="applied")&&<button className="btn-next" style={{marginTop:8}} disabled={applyingSchedule} onClick={async()=>{if(!await showConfirm("Apply this replacement team to future scheduled matchups? Existing completed matches and BYE weeks will remain unchanged.", { title: "Apply Replacement Schedule", confirmLabel: "Apply Schedule" }))return;setApplyingSchedule(true);setMessage("");const {data,error}=await supabase.rpc("apply_team_replacement_schedule",{p_replacement_resolution_id:h.id});setApplyingSchedule(false);if(error){setMessage(error.message);return;}setMessage(data?.status==="already_applied"?"Replacement schedule was already applied.":"Replacement schedule applied.");await loadHistory();}}>Apply replacement to future schedule</button>}
             {(h.eligible_makeup_weeks??[]).map(slot=>{const key=h.id+":"+slot.sourceByeWeekId;const existing=makeupMatches.find(row=>row.replacement_resolution_id===h.id&&row.source_bye_week_id===slot.sourceByeWeekId&&row.status!=="voided");return <div key={key} style={{marginTop:10,padding:10,border:"1px solid #2E2E2E",borderRadius:10,background:"#141414"}}><strong>Bye from Week {slot.sourceWeekNum??"—"} · {slot.sourceWeekDate??""}</strong><div style={{color:"#9A9A9A",marginTop:3}}>Opponent: {slot.opponentName??"Unknown team"}</div>{existing?<div style={{marginTop:6}}>Scheduled {existing.scheduled_date} · {existing.status}</div>:<div style={{display:"flex",flexDirection:"column",gap:8,marginTop:8}}><div className="field"><span className="form-label">Makeup date</span><input className="input" type="date" value={makeupDates[key]??""} onChange={event=>setMakeupDates(prev=>({...prev,[key]:event.target.value}))}/></div><button className="btn-primary" disabled={!!schedulingMakeupId||(h.makeup_matches_used??0)>=(h.makeup_matches_allowed??0)} onClick={()=>scheduleMakeup(h,slot)}>{schedulingMakeupId===key?"Scheduling…":"Schedule makeup"}</button></div>}</div>})}
           </div>)}
         </div>

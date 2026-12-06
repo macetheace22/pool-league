@@ -5,9 +5,11 @@ import { css } from "./AdminApp";
 import { supabase } from "./supabaseClient";
 import * as db from "./db";
 import { DROPOUT_REMEDIES, normalizeDropoutPreview, validateDropoutResolution } from "./dropoutResolution";
+import { useAppDialog } from "./AppDialog";
 
 export default function DropoutResolutionReview() {
   const { profile } = useAuth();
+  const { showConfirm } = useAppDialog();
   const [seasons, setSeasons] = useState([]);
   const [divisions, setDivisions] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -74,7 +76,7 @@ export default function DropoutResolutionReview() {
     const errorText = validateDropoutResolution({ seasonId, divisionId, teamId, effectiveDate, remedies, note });
     if (errorText) { setMessage(errorText); return; }
     if (!preview) { setMessage("Preview the affected matches and schedule before applying the resolution."); return; }
-    if (!window.confirm("Record this dropout resolution? Original completed match history will remain unchanged.")) return;
+    if (!await showConfirm("Record this dropout resolution? Original completed match history will remain unchanged.", { title: "Record Dropout Resolution", confirmLabel: "Record Resolution" })) return;
     setBusy(true); setMessage("");
     const { data, error } = await supabase.rpc("record_team_dropout_resolution", {
       p_season_id: seasonId, p_division_id: divisionId, p_dropout_team_id: teamId,

@@ -4,9 +4,11 @@ import { useAuth } from "./AuthContext";
 import { PageHeader, TabBar, shellCss, AccessDenied } from "./Shell";
 import { css, Loader } from "./AdminApp";
 import * as db from "./db";
+import { useAppDialog } from "./AppDialog";
 
 export default function LeagueNewsManager() {
   const { profile, realProfile, isMimicking } = useAuth();
+  const { showConfirm } = useAppDialog();
   const canManage = realProfile?.role === "manager" && !isMimicking;
   const [posts, setPosts] = useState(undefined);
   const [editing, setEditing] = useState(null);
@@ -69,7 +71,7 @@ export default function LeagueNewsManager() {
   };
 
   const remove = async post => {
-    if (!window.confirm(`Delete “${post.title}”? This cannot be undone.`)) return;
+    if (!await showConfirm(`Delete “${post.title}”? This cannot be undone.`, { title: "Delete Announcement", confirmLabel: "Delete", destructive: true })) return;
     setError(""); setNotice("");
     try {
       await db.deleteLeagueNews(post.id);

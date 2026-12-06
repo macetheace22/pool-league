@@ -7,6 +7,7 @@ import {
 import { supabase } from "./supabaseClient";
 import * as db from "./db";
 import { buildRule55TieBreakAudit } from "./rule55TieBreak";
+import { useAppDialog } from "./AppDialog";
 import { buildDivisionMvpTieBreakAudit } from "./divisionMvpTieBreak";
 import SearchableOptionSelect from "./SearchableOptionSelect";
 import { getActiveTeamIds, getCaptainTeamIds, getCaptainMatchSlot } from "./teamMembership";
@@ -2360,6 +2361,7 @@ function SeasonDivBanner({ seasons, activeSeasons, viewingSeason, viewingDiv, on
 
 // ─── Seasons Tab ──────────────────────────────────────────────────────────────
 function SeasonsTab({ seasons, subTab, onCreateSeason, onDeleteSeason, onToggleActive, onAddDivision, onRemoveDivision, onUpdateDivision, onSetPlayoffsDate, onSeasonCreated, onSeasonTabChange, onImportIbaSchedule, seasonIdsNeedingTeams = new Set(), onImportTeams }) {
+  const { showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [type, setType]     = useState("Summer");
@@ -2407,7 +2409,7 @@ function SeasonsTab({ seasons, subTab, onCreateSeason, onDeleteSeason, onToggleA
   const deleteSeason = async (s) => {
     if (s.is_active) { setError("Deactivate this season before deleting it."); return; }
     const label = `${s.type} ${s.year}`;
-    if (!window.confirm(`Delete ${label} and its season-specific data? This cannot be undone.`)) return;
+    if (!await showConfirm(`Delete ${label} and its season-specific data? This cannot be undone.`, { title: "Delete Season", confirmLabel: "Delete Season", destructive: true })) return;
     setError("");
     const deleted = await onDeleteSeason(s.id);
     if (!deleted) {
@@ -2653,6 +2655,7 @@ function SeasonsTab({ seasons, subTab, onCreateSeason, onDeleteSeason, onToggleA
 
 // ─── Tonight Tab ──────────────────────────────────────────────────────────────
 function TonightTab({ teams, schedule, resolveRoster, activeSeason, viewingDiv, isViewingActive, myProfile, isManager }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [launching, setLaunching] = useState(null);
   const currentWeek = findCurrentWeek(schedule);
@@ -2706,7 +2709,7 @@ function TonightTab({ teams, schedule, resolveRoster, activeSeason, viewingDiv, 
   const goScoreMatch = async (match) => {
     if (!match.homeTeam || !match.awayTeam || match.isBye || !match.pairing.id) return;
     if (!viewingDiv?.format || !viewingDiv?.day) {
-      alert("This division is missing its IBA format or day. Update the division before starting live scoring.");
+      showAlert("This division is missing its IBA format or day. Update the division before starting live scoring.");
       return;
     }
     setLaunching(match.pairing.id);
@@ -2720,7 +2723,7 @@ function TonightTab({ teams, schedule, resolveRoster, activeSeason, viewingDiv, 
         eligByNum = db.eligibilityByPlayerNum(await db.listPlayoffEligibility(viewingDiv.id));
       }
       const result = await db.setLiveMatch(match.pairing.id, buildSeed(match, eligByNum));
-      if (!result?.ok) { setLaunching(null); alert("Could not start this match — please try again."); return; }
+      if (!result?.ok) { setLaunching(null); showAlert("Could not start this match — please try again."); return; }
     }
     setLaunching(null);
     navigate(`/live?pairing=${match.pairing.id}`);
@@ -2930,6 +2933,7 @@ function ApplyForfeitPanel({ matchRow, onCancel, onDone }) {
 }
 
 function HistoryTab({ divisionId, teams, isManager, playoffsStartDate, myProfile, seasonFormat, seasonLabelText, initialView = "standings", showTabs = true, initialMatchId = null }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [subTab, setSubTab] = useState(initialView);
@@ -2997,7 +3001,7 @@ function HistoryTab({ divisionId, teams, isManager, playoffsStartDate, myProfile
     const { ok, reason } = await db.reopenMatchForEditing(m.id);
     setReopening(null);
     if (!ok) {
-      alert(reason === "ALREADY_REOPENED"
+      showAlert(reason === "ALREADY_REOPENED"
         ? "This match is already reopened for editing."
         : "This can only be reopened by a captain on match night, or by a league manager afterward.");
       return;
@@ -3016,7 +3020,7 @@ function HistoryTab({ divisionId, teams, isManager, playoffsStartDate, myProfile
     const result = await db.resumeMakeupMatch(m);
     setResuming(null);
     if (result?.ok) navigate(`/live?pairing=${m.state?.schedulePairingId}`);
-    else alert("Could not resume this match — it may be missing its original schedule link.");
+    else showAlert("Could not resume this match — it may be missing its original schedule link.");
   };
 
   const refresh = () => {
@@ -4298,6 +4302,7 @@ function WeeklyImportPanel({ divisionId, teams, mode }) {
 
 // ─── Account Settings ─────────────────────────────────────────────────────────
 function AccountSettings({ profile, onProfileRefresh }) {
+  const { showConfirm } = useAppDialog();
   const [firstName, setFirstName] = useState(profile.first_name ?? "");
   const [lastName, setLastName] = useState(profile.last_name ?? "");
   const [username, setUsername] = useState(profile.username);
@@ -4448,7 +4453,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
 
   const removeOwnTeam = async (membership) => {
     const teamName = membership.teams?.name ?? "this team";
-    if (!window.confirm(`Remove ${teamName} from your profile? This ends the active membership but does not delete roster or match history.`)) return;
+    if (!await showConfirm(`Remove ${teamName} from your profile? This ends the active membership but does not delete roster or match history.`, { title: "Remove Team", confirmLabel: "Remove Team" })) return;
     setSavingMembershipId(membership.id);
     setError("");
     const result = await db.removeOwnTeamMembership(membership.team_id);
@@ -4727,6 +4732,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
 
 // ─── Manage My Team (captain) ──────────────────────────────────────────────────
 function ManageMyTeamPage({ teamId, profileId }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const searchRequestRef = useRef(0);
   const [team, setTeam] = useState(null);
   const [roster, setRoster] = useState([]);
@@ -4829,7 +4835,7 @@ function ManageMyTeamPage({ teamId, profileId }) {
   };
 
   const removePlayer = async (num) => {
-    if (!confirm("Remove this player from your roster?")) return;
+    if (!(await showConfirm("Remove this player from your roster?", { destructive: true, confirmLabel: "Remove" }))) return;
     const ok = await db.removePlayerFromTeam(teamId, num);
     if (!ok) { setError("Could not remove player."); return; }
     setError(""); flash("Player removed."); await refresh();
@@ -4994,6 +5000,7 @@ function opponentNameFor(pairing, teamId, teams) {
 }
 
 function LineupPlannerPanel({ teamId, profileId }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [overview, setOverview] = useState(undefined); // undefined = loading, null = no schedule
   const [roster, setRoster] = useState([]);
   const [plans, setPlans] = useState([]);
@@ -5083,7 +5090,7 @@ function LineupPlannerPanel({ teamId, profileId }) {
   };
 
   const clearWeek = async (planId, weekId) => {
-    if (!confirm("Clear this week's planned lineup? This doesn't affect the schedule or match itself, just the note to your team.")) return;
+    if (!(await showConfirm("Clear this week's planned lineup? This doesn't affect the schedule or match itself, just the note to your team.", { destructive: true, confirmLabel: "Clear lineup" }))) return;
     const ok = await db.deleteLineupPlan(planId);
     if (!ok) { setError("Could not clear this week's plan. Please try again."); return; }
     if (selectedWeekId === weekId) { setSelectedNums(new Set()); setNote(""); }
@@ -5411,6 +5418,7 @@ function formatLastSeen(iso) {
 
 // ─── Accounts Tab ─────────────────────────────────────────────────────────────
 function PlayerTransferRequestsTab() {
+  const { showConfirm } = useAppDialog();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -5427,7 +5435,7 @@ function PlayerTransferRequestsTab() {
 
   const decide = async (row, approve) => {
     const action = approve ? "approve" : "decline";
-    if (!window.confirm(`${approve ? "Approve" : "Decline"} transfer of ${row.player?.name || row.player_num} from ${row.fromTeam?.name || "the current team"} to ${row.toTeam?.name || "the receiving team"}?`)) return;
+    if (!await showConfirm(`${approve ? "Approve" : "Decline"} transfer of ${row.player?.name || row.player_num} from ${row.fromTeam?.name || "the current team"} to ${row.toTeam?.name || "the receiving team"}?`, { title: approve ? "Approve Player Transfer" : "Decline Player Transfer", confirmLabel: approve ? "Approve Transfer" : "Decline Transfer" })) return;
     setBusyId(row.id);
     const ok = await db.decidePlayerTransferRequest(row.id, approve);
     setBusyId(null);
@@ -5825,6 +5833,7 @@ function AnnualMvpInvitationReview({ seasonId }) {
 }
 
 function SeasonalTournamentReview({ seasonId }) {
+  const { showConfirm } = useAppDialog();
   const [snapshot, setSnapshot] = useState(null);
   const [existing, setExisting] = useState([]);
   const [drafts, setDrafts] = useState({ championship: [], consolation: [] });
@@ -5906,12 +5915,7 @@ function SeasonalTournamentReview({ seasonId }) {
   const reconcileTournament = async (type, saved) => {
     const teamCount = drafts[type]?.length ?? 0;
     const matchCount = saved.matches?.length ?? 0;
-    const confirmed = window.confirm(
-      `Approve reconciliation of the Seasonal ${type === "championship" ? "Championship" : "Consolation"} bracket?\\n\\n` +
-      `The current qualification snapshot proposes ${teamCount} teams and ${matchCount} bracket slots. ` +
-      "Unplayed slots may be updated. Completed and in-progress matches and their results will be preserved. " +
-      "If the proposed bracket conflicts with recorded results or changes the bracket layout, the operation will be rejected without changing the saved bracket."
-    );
+    const confirmed = await showConfirm(`Approve reconciliation of the Seasonal ${type === "championship" ? "Championship" : "Consolation"} bracket?\n\nThe current qualification snapshot proposes ${teamCount} teams and ${matchCount} bracket slots. Unplayed slots may be updated. Completed and in-progress matches and their results will be preserved. If the proposed bracket conflicts with recorded results or changes the bracket layout, the operation will be rejected without changing the saved bracket.`, { title: "Approve Bracket Reconciliation", confirmLabel: "Approve & Reconcile" });
     if (!confirmed) return;
     setSaving("reconcile-" + type);
     setError("");
@@ -6281,6 +6285,7 @@ function formatAddress(loc) {
 }
 
 function LocationsTab({ locations, onRefresh }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [newName, setNewName] = useState("");
   const [newStreet, setNewStreet] = useState("");
   const [newCity, setNewCity] = useState("");
@@ -6319,7 +6324,7 @@ function LocationsTab({ locations, onRefresh }) {
     setError(""); setEditId(null); onRefresh();
   };
   const removeLocation = async (loc) => {
-    if (!confirm(`Remove "${loc.name}" from the locations list? Teams already using it keep their venue text — this just removes it from the dropdown.`)) return;
+    if (!(await showConfirm(`Remove "${loc.name}" from the locations list? Teams already using it keep their venue text — this just removes it from the dropdown.`, { destructive: true, confirmLabel: "Remove" }))) return;
     const ok = await db.deleteLocation(loc.id);
     if (!ok) { setError("Could not remove location."); return; }
     setError(""); onRefresh();
@@ -6404,6 +6409,7 @@ function LocationsTab({ locations, onRefresh }) {
 
 // ─── Teams Tab ────────────────────────────────────────────────────────────────
 function TeamsTab({ teams, onSave, onDeleteTeam, readOnly, onNext, hideReadOnlyBanner, captainsByTeam, locations, onAssignCaptain, onRemoveCaptain, onGenerateCaptainInvite }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [pasteMode, setPasteMode] = useState(!readOnly && teams.length===0);
   const [raw, setRaw]       = useState("");
   const [parsed, setParsed] = useState([]);
@@ -6442,7 +6448,7 @@ function TeamsTab({ teams, onSave, onDeleteTeam, readOnly, onNext, hideReadOnlyB
   };
   const saveEdit = async () => {
     const ok = await onSave(teams.map(t=>t.id===editId?{...editData}:t));
-    if (ok === false) { alert("Could not save — that team number may already be in use in this division."); return; }
+    if (ok === false) { showAlert("Could not save — that team number may already be in use in this division."); return; }
     setEditId(null);
   };
   const deleteTeam = async (teamId) => { if (onDeleteTeam) await onDeleteTeam(teamId); };
@@ -6624,6 +6630,7 @@ function SearchableTeamSelect({ teams, value, onChange, search = "", onSearch, p
 }
 
 function CaptainField({ team, allProfiles, captainsByTeam, onAssign, onRemove, onGenerateInvite, onRefreshProfiles }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [mode, setMode] = useState("existing"); // "existing" | "invite"
 
   const [pickedId, setPickedId] = useState("");
@@ -6647,7 +6654,7 @@ function CaptainField({ team, allProfiles, captainsByTeam, onAssign, onRemove, o
     const picked = candidates.find(p => p.id === pickedId);
     if (!picked) { setErr("Pick a valid account from the list."); return; }
     if (picked.role === "captain") {
-      if (!confirm(`${picked.username} already has captain access. Assign them as captain of ${team.name} too?`)) return;
+      if (!(await showConfirm(`${picked.username} already has captain access. Assign them as captain of ${team.name} too?`))) return;
     }
     setSaving(true); setErr("");
     const ok = await onAssign(picked.id, currentCaptain?.id ?? null);
@@ -6657,7 +6664,7 @@ function CaptainField({ team, allProfiles, captainsByTeam, onAssign, onRemove, o
   };
   const removeCaptain = async () => {
     if (!currentCaptain) return;
-    if (!confirm(`Remove ${currentCaptain.username} as captain of ${team.name}?`)) return;
+    if (!(await showConfirm(`Remove ${currentCaptain.username} as captain of ${team.name}?`, { destructive: true, confirmLabel: "Remove captain" }))) return;
     setSaving(true); setErr("");
     const ok = await onRemove(currentCaptain.id);
     setSaving(false);
