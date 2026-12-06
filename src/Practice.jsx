@@ -414,7 +414,7 @@ export default function Practice() {
     // Use the same DB rehydration path as the Home/global Resume button.
     // This prevents the Practice landing-page Resume action from entering
     // PlayStep with only the lightweight unfinished-list snapshot.
-    navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`, { replace: true });
+    navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`);
   };
 
   const deleteDnoProgression = async (progression) => {
@@ -466,9 +466,15 @@ export default function Practice() {
     }
 
     if (params.get("start") === "1" && phase === "landing") startSession();
+
+    // When Back returns from a resumed match to the prior Practice landing
+    // entry, the URL has no resume query. Restore the landing phase as well.
+    if (!params.has("resume") && !params.has("resume-dno") && !params.has("home") &&
+        (phase === "play" || phase === "resume")) {
+      setPhase("landing");
+    }
     // The query string represents navigation intent. Do not rerun this effect
-    // for phase changes: doing so resets a resumed match to the landing screen
-    // whenever Practice was opened through the bottom tab (?home=1).
+    // for ordinary phase changes: the resume query remains the active match URL.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
   const activatePracticeSession = (nextPhase) => {
@@ -492,13 +498,6 @@ export default function Practice() {
     refreshUnfinishedGames();
   };
   const returnToSetup = () => changePhase("config");
-  const returnToPracticeHome = () => {
-    // Keep the active session and its saved results intact; only return to
-    // the Practice landing page so the player can use the rest of the app.
-    refreshHistory();
-    refreshUnfinishedGames();
-    changePhase("landing");
-  };
   const discardSession = async () => {
     if (!session?.gameId || !profile?.id) return;
     const confirmed = window.confirm("Discard this practice session? All saved game results and Track a Rack shot details for this unfinished session will be permanently deleted.");
@@ -585,7 +584,7 @@ export default function Practice() {
         setActiveSession({ type: "practice", ownerId: profile?.id, route: "/practice", title: finalSession.opponentName ? `vs ${finalSession.opponentName}` : "Practice session", subtitle: "Continue Double or Nothing", data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(finalSession) } });
       }}
       onDeleteDnoProgression={deleteDnoProgression}
-      onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
+      onBack={returnToSetup} onDiscard={discardSession} />);
   }
   if (phase === "done") {
     return wrap(<DoneStep profile={profile} session={session}
@@ -600,7 +599,7 @@ export default function Practice() {
     rawOpponents={opponents}
     onStart={startSession}
     onResume={resumeUnfinishedGame}
-    onResumeDno={(item) => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`, { replace: true })}
+    onResumeDno={(item) => navigate(`/practice?resume-dno=${encodeURIComponent(item.progression.id)}`)}
     activeDnoResumes={activeDnoResumes ?? []}
     onDeleteDnoProgression={(progression) => deleteDnoProgression(progression)}
     onLinked={() => { refreshOpponents(); refreshHistory(); refreshUnfinishedGames(); }}
@@ -2016,7 +2015,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
 }
 
 // ─── Step 5: play (running tally) ───────────────────────────────────────────
-function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinueDno, onDeleteDnoProgression, onBack, onReturnToPracticeHome, onDiscard }) {
+function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinueDno, onDeleteDnoProgression, onBack, onDiscard }) {
   const [recordStatus, setRecordStatus] = useState("checking");
   const [recordError, setRecordError] = useState("");
   const [recordAttempt, setRecordAttempt] = useState(0);
@@ -2804,7 +2803,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
 
   return (
     <>
-      <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} onBack={onReturnToPracticeHome} />
+      <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} />
       <div className="tab-content">
         {recordStatus === "checking" && <div className="card"><Loader /><div className="card__title">Preparing your practice game…</div></div>}
         {recordStatus === "error" && (
@@ -2954,7 +2953,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               ) : (
                 <>
                   {gameLog.length > 0 && (
-                    <button className="btn-secondary" style={{marginTop:10,width:"100%"}} disabled={savingResult}
+                    <button className="btn-secondary" style={{marginTop:10,width:"100%",background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} disabled={savingResult}
                       onClick={() => {
                         const latestGame = gameLog[gameLog.length - 1];
                         if (!latestGame) return;
