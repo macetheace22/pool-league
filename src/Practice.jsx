@@ -1108,17 +1108,10 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     .sort(comparePeople);
 
   const pickPerson = (person) => {
-    const openMatch = (unfinishedGames ?? []).find(game => {
-      if (person.leaguePlayer && String(game.opponent_player_num ?? "") === String(person.leaguePlayer.num ?? "")) return true;
-      if (person.practiceOpponent && String(game.opponent_id ?? "") === String(person.practiceOpponent.id ?? "")) return true;
-      return false;
-    });
-    if (openMatch) {
-      setCreateMessage(`You already have an open Practice match against ${person.name}. Resume that match before starting another one against this opponent.`);
-      return;
-    }
-
+    // Multiple independent matches may remain open against the same opponent.
+    // Each match has its own practice_games row and can be resumed separately.
     setCreateMessage("");
+
     if (person.leaguePlayer) {
       const p = person.leaguePlayer;
       setSession(s => ({
