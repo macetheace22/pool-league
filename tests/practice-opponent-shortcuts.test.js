@@ -169,6 +169,6 @@ describe("dnoProgressionHistoryStatus", () => {
       dno_earned_after: null,
       dno_match_outcome: "interrupted",
       dno_progression_result: 40,
-    })).toEqual({ label: "Interrupted", color: "#A3A3A3", settled: true });
+    })).toBeNull();
   });
 });
