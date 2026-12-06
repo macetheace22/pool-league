@@ -1783,3 +1783,17 @@ describe("app-wide in-app dialogs", () => {
     }
   });
 });
+
+
+describe("practice-only signup approval", () => {
+  it("marks only the explicit no-IBA-code signup path as role-setup complete", () => {
+    const auth = read("src/AuthContext.jsx");
+    const migration = read("supabase-schema-section-122-practice-only-account-auto-approval.sql");
+    expect(auth).toContain("practice_only_signup: codeValid?.isSkipped === true");
+    expect(migration).toContain("new.raw_user_meta_data->>'practice_only_signup'");
+    expect(migration).toContain("(v_invite.code is not null or v_practice_only)");
+    expect(migration).toContain("v_invite.player_num");
+    expect(migration).not.toContain("v_profile_role := 'manager'");
+    expect(migration).not.toContain("v_profile_role := 'captain'");
+  });
+});
