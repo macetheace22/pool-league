@@ -498,6 +498,12 @@ export default function Practice() {
     refreshUnfinishedGames();
   };
   const returnToSetup = () => changePhase("config");
+  const returnToPracticeHome = () => {
+    refreshHistory();
+    refreshUnfinishedGames();
+    changePhase("landing");
+    navigate("/practice", { replace: true });
+  };
   const discardSession = async () => {
     if (!session?.gameId || !profile?.id) return;
     const confirmed = window.confirm("Discard this practice session? All saved game results and Track a Rack shot details for this unfinished session will be permanently deleted.");
@@ -584,7 +590,7 @@ export default function Practice() {
         setActiveSession({ type: "practice", ownerId: profile?.id, route: "/practice", title: finalSession.opponentName ? `vs ${finalSession.opponentName}` : "Practice session", subtitle: "Continue Double or Nothing", data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(finalSession) } });
       }}
       onDeleteDnoProgression={deleteDnoProgression}
-      onBack={returnToSetup} onDiscard={discardSession} />);
+      onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
   }
   if (phase === "done") {
     return wrap(<DoneStep profile={profile} session={session}
@@ -2015,7 +2021,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
 }
 
 // ─── Step 5: play (running tally) ───────────────────────────────────────────
-function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinueDno, onDeleteDnoProgression, onBack, onDiscard }) {
+function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinueDno, onDeleteDnoProgression, onBack, onReturnToPracticeHome, onDiscard }) {
   const [recordStatus, setRecordStatus] = useState("checking");
   const [recordError, setRecordError] = useState("");
   const [recordAttempt, setRecordAttempt] = useState(0);
