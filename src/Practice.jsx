@@ -302,6 +302,8 @@ export default function Practice() {
           dnoStartingAmount: Number(progression.starting_amount ?? 0),
           dnoProgressionAmount: Number(progression.current_earned ?? 0),
           dnoProgressionId: progression.id,
+          // This continues an existing DNO relationship; it is not a new opponent invite.
+          isResumingDno: true,
         };
         setSessionState(nextSession);
         setPhase("config");
@@ -1519,7 +1521,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
     <>
       <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
       <div className="tab-content">
-        {session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && (
+        {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
             <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
@@ -1709,7 +1711,7 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
             {claimCodeError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{claimCodeError}</div>}
           </div>
         )}
-        {!isSkills && session.opponentType === "player" && session.opponentPlayerNum && (
+        {!session.isResumingDno && !isSkills && session.opponentType === "player" && session.opponentPlayerNum && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
             <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
