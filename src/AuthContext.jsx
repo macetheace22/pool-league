@@ -510,7 +510,7 @@ function RegisterScreen({ onBack }) {
     if (taken) { setLoading(false); setError("Username taken."); return; }
     const { error } = await supabase.auth.signUp({
       email: email.trim(), password,
-      options: { data: { invite_code: code.trim(), first_name: firstName.trim(), last_name: lastName.trim(), username: username.trim(), phone_number: phone.trim() } },
+      options: { data: { invite_code: code.trim(), practice_only_signup: codeValid?.isSkipped === true, first_name: firstName.trim(), last_name: lastName.trim(), username: username.trim(), phone_number: phone.trim() } },
     });
     setLoading(false);
     if (error) {
