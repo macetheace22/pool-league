@@ -30,25 +30,12 @@ function readManagerSessionBackup() {
   }
 }
 
-const impersonationDialogCss = `
-.impersonation-overlay{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.76);}
-.impersonation-dialog{width:100%;max-width:420px;padding:18px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.55);color:#FFF;font-family:'Archivo',sans-serif;}
-.impersonation-dialog__title{font-family:'Archivo Black',sans-serif;font-size:16px;line-height:1.25;margin-bottom:10px;color:#FFF;}
-.impersonation-dialog__message{font-size:12.5px;line-height:1.55;color:#B8B8B8;white-space:pre-wrap;}
-.impersonation-dialog__actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:18px;}
-.impersonation-dialog__button{height:40px;min-width:96px;padding:0 16px;border-radius:9px;font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
-.impersonation-dialog__button--secondary{background:#1C1C1C;color:#E0E0E0;border:1.5px solid #3A3A3A;}
-.impersonation-dialog__button--primary{background:#5FCF9E;color:#0B1F16;border:1px solid #5FCF9E;}
-.impersonation-dialog__button:focus-visible{outline:2px solid #A7F3D0;outline-offset:2px;}
-@media(max-width:380px){.impersonation-dialog{max-width:360px;padding:16px}.impersonation-dialog__button{min-width:90px;}}
-`;
-
 const impersonationBannerCss = `
 .impersonation-banner{position:fixed;z-index:2000;top:calc(66px + env(safe-area-inset-top, 0px));left:10px;right:10px;max-width:460px;margin:0 auto;padding:8px 10px;border:1px solid #2E2E2E;border-left:3px solid #5FCF9E;border-radius:10px;background:#141414;box-shadow:0 5px 20px rgba(0,0,0,.35);display:flex;align-items:center;gap:9px;color:#FFF;font-family:'Archivo',sans-serif;}
 .impersonation-banner--readonly{border-left-color:#6FA8DC;}
 .impersonation-banner--update{border-left-color:#F2C14E;}
 .impersonation-banner__copy{flex:1;min-width:0;font-size:11px;line-height:1.4;font-weight:700;color:#E0E0E0;}
-.impersonation-banner__exit{flex:0 0 auto;min-width:54px;justify-content:center;}
+ .impersonation-banner__exit{flex:0 0 auto;min-width:54px;justify-content:center;height:36px;padding:0 12px;border-radius:9px;background:#1C1C1C;color:#E0E0E0;border:1.5px solid #3A3A3A;font-family:'Archivo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
 @media(max-width:380px){.impersonation-banner{left:7px;right:7px;padding:7px 8px;gap:6px}.impersonation-banner__copy{font-size:10px}}
 `;
 
