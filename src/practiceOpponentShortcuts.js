@@ -89,6 +89,34 @@ export function allocateDnoProgressionShares(history = []) {
   return shares;
 }
 
+// Display the running DNO position after an individual match. This is
+// intentionally separate from allocateDnoProgressionShares(), which remains
+// the canonical final-settlement allocation for overall financial totals.
+export function dnoProgressionHistoryStatus(game) {
+  if (game?.bet_mode !== "double_or_nothing") return null;
+  if (game.dno_match_outcome === "interrupted" || game.dno_earned_after == null) {
+    return game.dno_match_outcome === "interrupted"
+      ? { label: "Interrupted", color: "#A3A3A3", settled: game.dno_progression_result != null }
+      : null;
+  }
+
+  const storedAmount = Number(game.dno_earned_after);
+  if (!Number.isFinite(storedAmount)) return null;
+  const amount = storedAmount * (game.viewer_perspective === "linked" ? -1 : 1);
+  const label = amount > 0
+    ? `Up ${Math.abs(amount).toFixed(2)}`
+    : amount < 0
+      ? `Down ${Math.abs(amount).toFixed(2)}`
+      : "Even";
+  const settled = game.dno_progression_result != null;
+  return {
+    label: settled ? label : `${label} · TBD`,
+    color: amount > 0 ? "#5FCF9E" : amount < 0 ? "#F87171" : "#A3A3A3",
+    settled,
+    amount,
+  };
+}
+
 export function practiceOpponentNet(history = [], opponent) {
   if (!opponent) return 0;
   const targetNum = opponent.type === "player" ? String(opponent.num ?? "") : "";
