@@ -1133,12 +1133,13 @@ describe("Section 111 manager impersonation OTP hook", () => {
     expect(sql).toContain("manager_impersonation_events");
   });
 
-  it("uses in-app confirmation and notice dialogs for manager impersonation", () => {
+  it("uses the shared in-app dialog service for manager impersonation", () => {
     const auth = read("src/AuthContext.jsx");
+    const dialog = read("src/AppDialog.jsx");
     expect(auth).toContain("showImpersonationConfirm");
-    expect(auth).toContain('role="dialog"');
-    expect(auth).not.toContain("window.alert(");
-    expect(auth).not.toContain("window.confirm(");
+    expect(auth).toContain("useAppDialog");
+    expect(dialog).toContain('role={dialog.type==="alert"?"alertdialog":"dialog"}');
+    expect(auth).not.toMatch(/(?:window\.)?(?:alert|confirm|prompt)\s*\(/);
   });
 });
 
@@ -1194,12 +1195,14 @@ describe("manager impersonation session handoff and presentation", () => {
     expect(auth).toContain(".impersonation-banner{position:fixed;z-index:2000;");
   });
 
-  it("loads confirmation dialog styles in the authenticated app render", () => {
-    const auth = read("src/AuthContext.jsx");
-    expect(auth).toContain("const impersonationDialogCss = `");
-    const dialogRender = auth.slice(auth.indexOf("{impersonationDialog && ("), auth.indexOf("{previewProfile && ("));
-    expect(dialogRender).toContain("<style>{impersonationDialogCss}</style>");
-    expect(auth).toContain(".impersonation-overlay{position:fixed;inset:0;z-index:3000;");
+  it("loads shared dialog styles and accessible modal markup from the app-wide provider", () => {
+    const dialog = read("src/AppDialog.jsx");
+    expect(dialog).toContain("const styles = `");
+    expect(dialog).toContain(".app-dialog-backdrop");
+    expect(dialog).toContain(".app-dialog{");
+    expect(dialog).toContain('aria-modal="true"');
+    expect(dialog).toContain('aria-labelledby="app-dialog-title"');
+    expect(dialog).toContain('aria-describedby="app-dialog-message"');
   });
 
   it("uses app-styled dialogs and an app-consistent impersonation banner", () => {
@@ -1775,7 +1778,7 @@ describe("app-wide in-app dialogs", () => {
     ];
     for (const path of sourceFiles) {
       const source = read(path);
-      expect(source).not.toMatch(/window\.(alert|confirm|prompt)\s*\(/);
+      expect(source).not.toMatch(/(?:window\.)?(?:alert|confirm|prompt)\s*\(/);
     }
   });
 });
