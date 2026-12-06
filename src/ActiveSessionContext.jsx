@@ -81,7 +81,8 @@ export function ActiveSessionProvider({ children }) {
 
   const isViewingSession = activeSession?.route?.split("?")[0] === location.pathname;
   const isHomePage = location.pathname === "/";
-  const hasLocalOpenPractice = activeSession && activeSession.ownerId === profileId && !isViewingSession;
+  const hasLocalOpenPractice = activeSession?.type === "practice"
+    && activeSession.ownerId === profileId && !isViewingSession;
   // Include DNO progressions and server-backed unfinished matches, even when
   // the current browser has no local resume snapshot for that match.
   const showOpenPracticeIndicator = isHomePage && (
