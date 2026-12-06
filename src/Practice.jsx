@@ -2096,6 +2096,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const [err, setErr] = useState("");
   const [showScoresheet, setShowScoresheet] = useState(false);
   const [expandedGameResultId, setExpandedGameResultId] = useState(null);
+  const gameHistoryRef = useRef(null);
   const [editingGameResultId, setEditingGameResultId] = useState(null);
   const [editingGameMyPoints, setEditingGameMyPoints] = useState("");
   const [editingGameOpponentPoints, setEditingGameOpponentPoints] = useState("");
@@ -2969,6 +2970,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                         if (!latestGame) return;
                         setExpandedGameResultId(latestGame.id);
                         requestGameEditor(latestGame);
+                        gameHistoryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                       }}>
                       Edit Last Game
                     </button>
@@ -2976,7 +2978,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                   <button className="btn-primary" style={{marginTop:10}} onClick={continueDno} disabled={recordStatus !== "ready" || savingResult}>
                     {savingResult ? "Saving…" : "Continue Double or Nothing"}
                   </button>
-                  <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
+                  <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={endDno} disabled={recordStatus !== "ready" || savingResult}>
                     {savingResult ? "Saving…" : "End Double or Nothing"}
                   </button>
                 </>
@@ -2992,12 +2994,12 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             <div className="card__title">Match ended in a draw</div>
             <div style={{fontSize:12,color:"#BDBDBD",marginTop:6}}>The progression amount is unchanged. Continue the same progression or end it and lock in the final amount.</div>
             <button className="btn-primary" style={{marginTop:12}} onClick={continueDno} disabled={savingResult}>Continue Double or Nothing</button>
-            <button className="btn-secondary" style={{marginTop:8}} onClick={endDno} disabled={savingResult}>End Double or Nothing</button>
+            <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={endDno} disabled={savingResult}>End Double or Nothing</button>
           </div>
         )}
 
         {gameLog.length > 0 && (
-          <div className="card practice-game-history">
+          <div className="card practice-game-history" ref={gameHistoryRef} style={{scrollMarginTop:16}}>
             <div className="card__title">Games Played</div>
             <div className="practice-game-history__list">
               {gameLog.map((game, index) => {
