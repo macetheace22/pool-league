@@ -62,7 +62,7 @@ describe("security migration contracts", () => {
     expect(admin).toContain('profile.role === "manager" && (');
     expect(admin).toContain('onClick={() => removeOwnTeam(m)}');
     expect(admin).toContain('db.removeOwnTeamMembership(membership.team_id)');
-    expect(admin).toContain('window.confirm');
+    expect(admin).toContain('showConfirm(`Remove ${teamName} from your profile?');
     expect(db).toContain('supabase.rpc("remove_own_team_membership", { p_team_id: teamId })');
   });
 });
@@ -505,7 +505,7 @@ describe("practice session rating retention and discard", () => {
     expect(db).toContain('supabase.rpc("discard_practice_game"');
     expect(practice).toContain('if (phase === "skillsplay")');
     expect(practice).toContain("Discard Practice");
-    expect(practice).toContain("window.confirm");
+    expect(practice).toContain("showConfirm(");
   });
 
 
@@ -954,7 +954,7 @@ describe("Section 104 manager-approved seasonal tournament reconciliation", () =
     expect(db).toContain('supabase.rpc("reconcile_seasonal_tournament"');
     expect(db).toContain("export async function reconcileSeasonalTournament");
     expect(admin).toContain("Approve & Reconcile Bracket");
-    expect(admin).toContain("window.confirm(");
+    expect(admin).toContain("showConfirm(");
     expect(admin).toContain("db.reconcileSeasonalTournament(saved.id, type, drafts[type])");
     expect(admin).toContain("Completed and in-progress matches and their results will be preserved");
     expect(admin).toContain("plan?.requiresReview");
@@ -1751,5 +1751,31 @@ describe("recovered completed Practice match winner state", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain('if (matchOutcome === "draw") return null');
     expect(practice).toContain("if (viewerStoredWinner) return viewerStoredWinner");
+  });
+});
+
+
+describe("app-wide in-app dialogs", () => {
+  it("provides alert, confirmation, and text-entry dialogs from the application root", () => {
+    const main = read("src/main.jsx");
+    const dialog = read("src/AppDialog.jsx");
+    expect(main).toContain("<AppDialogProvider>");
+    expect(dialog).toContain("showAlert");
+    expect(dialog).toContain("showConfirm");
+    expect(dialog).toContain("showPrompt");
+    expect(dialog).toContain('aria-modal="true"');
+  });
+
+  it("does not use native browser alert, confirm, or prompt APIs in application source", () => {
+    const sourceFiles = [
+      "src/AdminApp.jsx", "src/AuthContext.jsx", "src/DropoutResolutionReview.jsx",
+      "src/IbaScheduleReview.jsx", "src/LeagueNews.jsx", "src/LiveEntryApp.jsx",
+      "src/Practice.jsx", "src/ReplacementTeamResolution.jsx", "src/Shell.jsx",
+      "src/WeatherEmergency.jsx",
+    ];
+    for (const path of sourceFiles) {
+      const source = read(path);
+      expect(source).not.toMatch(/window\\.(alert|confirm|prompt)\\s*\\(/);
+    }
   });
 });
