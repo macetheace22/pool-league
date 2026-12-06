@@ -487,7 +487,7 @@ export default function Practice() {
       data: { phase: nextPhase, startedByUser: true, session: practiceSessionSnapshot(session) },
     });
   };
-  const cancelSession = () => {
+  const cancelSession = async () => {
     if (session?.gameId) {
       const confirmed = await showConfirm(
         "Leave Practice setup? Your unfinished session and all saved results will be kept. You can resume it from Practice > Practice Session in Progress. To permanently delete it, choose Discard Practice instead.",
