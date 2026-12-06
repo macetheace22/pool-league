@@ -833,7 +833,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                       {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
                       {g.practice_type !== "skills_drills" && <span style={{color: g.winner === "me" ? "#5FCF9E" : "#F87171", fontWeight:700, marginLeft:6}}>
                         {g.bet_mode === "double_or_nothing" && g.dno_match_outcome === "interrupted" ? "Interrupted" : g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
-                        {g.bet_mode === "double_or_nothing" ? (() => { const status = dnoProgressionHistoryStatus(g); return status ? <> — ({status.label})</> : null; })() : g.winner != null ? <> — ({g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)})</> : null}
+                        {g.bet_mode === "double_or_nothing" ? (() => { const status = dnoProgressionHistoryStatus(g); return status ? <> (DNO: {status.label})</> : null; })() : g.winner != null ? <> — ({g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)})</> : null}
                       </span>}
                     </span>
                     <span className="match-row__meta" style={{display:"block"}}>
@@ -880,7 +880,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
                         {g.practice_type !== "skills_drills" && <span style={{color:g.winner === "me" ? "#5FCF9E" : "#F87171",fontWeight:700,marginLeft:6}}>
                           {g.bet_mode === "double_or_nothing" && g.dno_match_outcome === "interrupted" ? "Interrupted" : g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
-                          {g.bet_mode === "double_or_nothing" ? (() => { const status = dnoProgressionHistoryStatus(g); return status ? <> — ({status.label})</> : null; })() : g.winner != null ? <> — ({g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)})</> : null}
+                          {g.bet_mode === "double_or_nothing" ? (() => { const status = dnoProgressionHistoryStatus(g); return status ? <> (DNO: {status.label})</> : null; })() : g.winner != null ? <> — ({g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)})</> : null}
                         </span>}
                       </span>
                       <span className="match-row__meta" style={{display:"block"}}>
