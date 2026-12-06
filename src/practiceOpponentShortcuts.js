@@ -94,11 +94,7 @@ export function allocateDnoProgressionShares(history = []) {
 // the canonical final-settlement allocation for overall financial totals.
 export function dnoProgressionHistoryStatus(game) {
   if (game?.bet_mode !== "double_or_nothing") return null;
-  if (game.dno_match_outcome === "interrupted" || game.dno_earned_after == null) {
-    return game.dno_match_outcome === "interrupted"
-      ? { label: "Interrupted", color: "#A3A3A3", settled: game.dno_progression_result != null }
-      : null;
-  }
+  if (game.dno_match_outcome === "interrupted" || game.dno_earned_after == null) return null;
 
   const storedAmount = Number(game.dno_earned_after);
   if (!Number.isFinite(storedAmount)) return null;
