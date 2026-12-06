@@ -124,3 +124,51 @@ describe("practiceOpponentNet linked profiles", () => {
     })).toBe(0);
   });
 });
+
+
+describe("dnoProgressionHistoryStatus", () => {
+  it("shows the running DNO position with TBD until the progression settles", async () => {
+    const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
+    expect(dnoProgressionHistoryStatus({
+      bet_mode: "double_or_nothing",
+      dno_earned_after: 40,
+      dno_progression_result: null,
+    })).toEqual({ label: "Up $40.00 · TBD", color: "#5FCF9E", settled: false, amount: 40 });
+    expect(dnoProgressionHistoryStatus({
+      bet_mode: "double_or_nothing",
+      dno_earned_after: -20,
+      dno_progression_result: null,
+    })).toEqual({ label: "Down $20.00 · TBD", color: "#F87171", settled: false, amount: -20 });
+    expect(dnoProgressionHistoryStatus({
+      bet_mode: "double_or_nothing",
+      dno_earned_after: 0,
+      dno_progression_result: null,
+    })).toEqual({ label: "Even · TBD", color: "#A3A3A3", settled: false, amount: 0 });
+  });
+
+  it("removes TBD after settlement and reverses the running position for linked viewers", async () => {
+    const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
+    expect(dnoProgressionHistoryStatus({
+      bet_mode: "double_or_nothing",
+      dno_earned_after: 40,
+      dno_progression_result: 0,
+    })).toEqual({ label: "Up $40.00", color: "#5FCF9E", settled: true, amount: 40 });
+    expect(dnoProgressionHistoryStatus({
+      bet_mode: "double_or_nothing",
+      dno_earned_after: 40,
+      dno_progression_result: 0,
+      viewer_perspective: "linked",
+    })).toEqual({ label: "Down $40.00", color: "#F87171", settled: true, amount: -40 });
+  });
+
+  it("does not invent an amount for an interrupted final match", async () => {
+    const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
+    expect(dnoProgressionHistoryStatus({
+      bet_mode: "double_or_nothing",
+      dno_earned_before: 40,
+      dno_earned_after: null,
+      dno_match_outcome: "interrupted",
+      dno_progression_result: 40,
+    })).toEqual({ label: "Interrupted", color: "#A3A3A3", settled: true });
+  });
+});
