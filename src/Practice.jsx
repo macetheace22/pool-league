@@ -2804,7 +2804,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
 
   return (
     <>
-      <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} onBack={onReturnToPracticeHome} />
+      <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} backFallback="/" />
       <div className="tab-content">
         {recordStatus === "checking" && <div className="card"><Loader /><div className="card__title">Preparing your practice game…</div></div>}
         {recordStatus === "error" && (
@@ -2954,7 +2954,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
               ) : (
                 <>
                   {gameLog.length > 0 && (
-                    <button className="btn-secondary" style={{marginTop:10,width:"100%"}} disabled={savingResult}
+                    <button className="btn-secondary" style={{marginTop:10,width:"100%",background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} disabled={savingResult}
                       onClick={() => {
                         const latestGame = gameLog[gameLog.length - 1];
                         if (!latestGame) return;
