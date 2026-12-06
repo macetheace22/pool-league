@@ -697,37 +697,68 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     }
   }, [requestedGameId, history]);
   const rawById = Object.fromEntries((rawOpponents ?? []).map(o => [o.id, o]));
+  const activeDnoDetails = (activeDnoResumes ?? []).map(item => {
+    const progression = item.progression;
+    const progressionGames = (history ?? [])
+      .filter(game => String(game.dno_progression_id) === String(progression?.id))
+      .sort((a, b) => new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime() - new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime());
+    const latestGame = (visibleUnfinishedGames ?? []).find(game => String(game.dno_progression_id) === String(progression?.id)) ?? progressionGames[0] ?? null;
+    return { ...item, latestGame };
+  });
+  const openSessionCount = visibleUnfinishedGames.length + activeDnoDetails.length;
+  const formatLastPlayed = (value) => value
+    ? new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : null;
+  const formatWager = (amount) => Number(amount) > 0 ? `Wager ${Number(amount).toFixed(2)}` : null;
 
   return (
     <>
       <PageHeader title="Practice" />
       <div className="tab-content">
-        {(visibleUnfinishedGames.length > 0 || (activeDnoResumes ?? []).length > 0) && (
+        {openSessionCount > 0 && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:14}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session in Progress</div>
+            <div className="card__title" style={{color:"#5FCF9E"}}>Practice Session{openSessionCount === 1 ? "" : "s"} in Progress</div>
             <div style={{fontSize:10.5,color:"#B7D2C6",marginTop:4}}>
               Your saved practice sessions are ready to resume.
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
-              {visibleUnfinishedGames.map(game => (
-                <div key={game.id} className="readonly-bar" style={{display:"flex",flexDirection:"column",gap:7,background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:10,padding:12}}>
-                  <div style={{fontSize:12,fontWeight:800}}>
-                    {game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name || "Opponent"}`}
+              {visibleUnfinishedGames.map(game => {
+                const wager = game.bet_mode === "double_or_nothing"
+                  ? null
+                  : formatWager(game.bet_amount);
+                const details = [
+                  gameTypeLabel(game.game_type),
+                  game.practice_type === "opponent" ? `${game.my_score ?? 0}–${game.opponent_score ?? 0}` : null,
+                  wager,
+                  formatLastPlayed(game.played_at ?? game.created_at),
+                ].filter(Boolean).join(" · ");
+                return (
+                  <div key={game.id} className="readonly-bar" style={{display:"flex",flexDirection:"column",gap:7,background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:10,padding:12}}>
+                    <div style={{fontSize:12,fontWeight:800}}>
+                      {game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name || "Opponent"}`}
+                    </div>
+                    <div style={{fontSize:10.5,color:"#9FC4B4",display:"flex",flexWrap:"wrap",columnGap:6,rowGap:2}}>
+                      {details}
+                    </div>
+                    <button type="button" className="btn-primary" onClick={() => onResume(game)}>Resume Practice</button>
                   </div>
-                  <div style={{fontSize:10.5,color:"#9FC4B4"}}>
-                    {[gameTypeLabel(game.game_type), game.practice_type === "opponent" ? `${game.my_score ?? 0}–${game.opponent_score ?? 0}` : null, game.created_at ? new Date(game.created_at).toLocaleDateString() : null].filter(Boolean).join(" · ")}
-                  </div>
-                  <button type="button" className="btn-primary" onClick={() => onResume(game)}>Resume Practice</button>
-                </div>
-              ))}
-              {(activeDnoResumes ?? []).map(item => {
+                );
+              })}
+              {activeDnoDetails.map(item => {
                 const progression = item.progression;
+                const latestGame = item.latestGame;
                 const earned = Number(progression?.current_earned ?? 0);
                 const currentWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
+                const details = [
+                  latestGame ? gameTypeLabel(latestGame.game_type) : null,
+                  latestGame ? `${latestGame.my_score ?? 0}–${latestGame.opponent_score ?? 0}` : null,
+                  currentWager > 0 ? `Double or Nothing ${currentWager.toFixed(2)}` : null,
+                  formatLastPlayed(latestGame?.played_at ?? latestGame?.completed_at ?? latestGame?.created_at ?? progression?.created_at),
+                ].filter(Boolean).join(" · ");
                 return (
                   <div key={progression.id} className="readonly-bar" style={{display:"flex",flexDirection:"column",gap:7,background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:10,padding:12}}>
                     <div style={{fontSize:12,fontWeight:800}}>vs {item.opponentName || progression?.opponent_name || "Opponent"}</div>
-                    <div style={{fontSize:10.5,color:"#9FC4B4"}}>Current wager: ${currentWager.toFixed(2)}</div>
+                    <div style={{fontSize:10.5,color:"#9FC4B4",display:"flex",flexWrap:"wrap",columnGap:6,rowGap:2}}>{details}</div>
                     <button type="button" className="btn-primary" onClick={() => onResumeDno(item)}>Resume Practice</button>
                   </div>
                 );
