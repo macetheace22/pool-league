@@ -1775,7 +1775,7 @@ describe("app-wide in-app dialogs", () => {
     ];
     for (const path of sourceFiles) {
       const source = read(path);
-      expect(source).not.toMatch(/window\\.(alert|confirm|prompt)\\s*\\(/);
+      expect(source).not.toMatch(/window\.(alert|confirm|prompt)\s*\(/);
     }
   });
 });
