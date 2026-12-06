@@ -20,6 +20,7 @@ function readStoredSession() {
 export function ActiveSessionProvider({ children }) {
   const [activeSession, setActiveSessionState] = useState(readStoredSession);
   const [activeDnoProgressions, setActiveDnoProgressions] = useState([]);
+  const [unfinishedPracticeGames, setUnfinishedPracticeGames] = useState([]);
   const auth = useAuth();
   const profileId = auth?.profile?.id ?? null;
   const navigate = useNavigate();
@@ -44,21 +45,23 @@ export function ActiveSessionProvider({ children }) {
     if (activeSession && profileId && activeSession.ownerId !== profileId) clearActiveSession();
   }, [activeSession?.ownerId, profileId, clearActiveSession]);
 
-  // Keep active DNO progressions in the same fixed bottom Resume surface as
-  // an unfinished practice match. This avoids adding new cards to page content.
+  // Home uses a generic indicator based on the authoritative unfinished
+  // Practice list. Practice itself owns the detailed, opponent-specific cards.
   useEffect(() => {
     if (!profileId) {
       setActiveDnoProgressions([]);
+      setUnfinishedPracticeGames([]);
       return undefined;
     }
     let cancelled = false;
     const refresh = async () => {
-      try {
-        const rows = await db.listMyActiveDnoProgressions(profileId);
-        if (!cancelled) setActiveDnoProgressions(rows ?? []);
-      } catch {
-        // A transient lookup failure should not break navigation or Practice.
-      }
+      const [progressions, unfinished] = await Promise.allSettled([
+        db.listMyActiveDnoProgressions(profileId),
+        db.listMyUnfinishedPracticeGames(profileId),
+      ]);
+      if (cancelled) return;
+      if (progressions.status === "fulfilled") setActiveDnoProgressions(progressions.value ?? []);
+      if (unfinished.status === "fulfilled") setUnfinishedPracticeGames(unfinished.value ?? []);
     };
     void refresh();
     const intervalId = window.setInterval(refresh, 30000);
@@ -77,19 +80,13 @@ export function ActiveSessionProvider({ children }) {
   }, [activeSession?.type, activeSession?.data?.phase, clearActiveSession]);
 
   const isViewingSession = activeSession?.route?.split("?")[0] === location.pathname;
-  const isOnPracticePage = location.pathname === "/practice";
   const isHomePage = location.pathname === "/";
-  const activeDnoIds = new Set(activeDnoProgressions.map(item => String(item.progression?.id)));
-  const activeSessionDnoId = activeSession?.type === "practice"
-    ? activeSession.data?.session?.dnoProgressionId
-    : null;
-  const activeSessionIsDno = activeSessionDnoId && activeDnoIds.has(String(activeSessionDnoId));
-  // The global Resume surface belongs on Home. Practice renders its own DNO
-  // resume card, and other pages should never have a fixed card covering page
-  // controls (especially League Office/admin screens).
-  const showPracticeResume = isHomePage && activeSession && activeSession.ownerId === profileId
-    && !isViewingSession && !activeSessionIsDno;
-  const showDnoResume = isHomePage && activeDnoProgressions.length > 0;
+  const hasLocalOpenPractice = activeSession && activeSession.ownerId === profileId && !isViewingSession;
+  // Include DNO progressions and server-backed unfinished matches, even when
+  // the current browser has no local resume snapshot for that match.
+  const showOpenPracticeIndicator = isHomePage && (
+    unfinishedPracticeGames.length > 0 || activeDnoProgressions.length > 0 || hasLocalOpenPractice
+  );
 
   // A shared Practice match can be completed by the other player on a
   // different device. The local Resume card is only a cached snapshot, so
@@ -136,32 +133,13 @@ export function ActiveSessionProvider({ children }) {
   return (
     <ActiveSessionContext.Provider value={value}>
       {children}
-      {profileId && (showPracticeResume || showDnoResume) && (
+      {profileId && showOpenPracticeIndicator && (
         <div className="next-match-card" style={{position:"fixed",zIndex:1000,left:12,right:12,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",maxWidth:620,margin:"0 auto"}}>
-          {showPracticeResume && (
-            <>
-              <div className="next-match-card__eyebrow">Practice Session in Progress</div>
-              <div className="next-match-card__opponent">{activeSession.subtitle ? "Resume - " + activeSession.subtitle.split(" · ").join(" - ") : "Resume your saved practice session"}</div>
-              <div style={{marginTop:10,display:"flex",alignItems:"center",gap:8}}>
-                <button type="button" className="btn-primary" onClick={() => navigate(activeSession.type === "practice" ? `/practice?resume=1&game=${encodeURIComponent(activeSession?.data?.session?.gameId || "")}` : activeSession.route)}>Resume Practice</button>
-
-              </div>
-            </>
-          )}
-          {(showDnoResume ? activeDnoProgressions : []).map((item, index) => {
-            const progression = item.progression;
-            const earned = Number(progression?.current_earned ?? 0);
-            const nextWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
-            return (
-              <div key={progression.id} style={{marginTop:showPracticeResume || index > 0 ? 12 : 0,paddingTop:showPracticeResume || index > 0 ? 10 : 0,borderTop:showPracticeResume || index > 0 ? "1px solid rgba(255,255,255,.16)" : 0}}>
-                <div className="card__title" style={{color:"#5FCF9E",fontFamily:"Archivo, sans-serif",fontSize:12,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em"}}>Practice Session in Progress</div>
-                <div className="next-match-card__opponent" style={{fontSize:14}}>{item.opponentName || progression?.opponent_name || "Opponent"} · Current wager: ${nextWager.toFixed(2)}</div>
-                <div style={{marginTop:8}}>
-                  <button type="button" className="btn-primary" onClick={() => navigate(`/practice?resume-dno=${encodeURIComponent(progression.id)}`)}>Resume Practice</button>
-                </div>
-              </div>
-            );
-          })}
+          <div className="next-match-card__eyebrow">Open Practice Matches</div>
+          <div className="next-match-card__opponent" style={{fontSize:15}}>You have one or more Practice matches in progress.</div>
+          <div style={{marginTop:10,display:"flex",alignItems:"center",gap:8}}>
+            <button type="button" className="btn-primary" onClick={() => navigate("/practice")}>Go to Practice</button>
+          </div>
         </div>
       )}
     </ActiveSessionContext.Provider>
