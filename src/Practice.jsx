@@ -702,7 +702,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     const progressionGames = (history ?? [])
       .filter(game => String(game.dno_progression_id) === String(progression?.id))
       .sort((a, b) => new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime() - new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime());
-    const latestGame = (visibleUnfinishedGames ?? []).find(game => String(game.dno_progression_id) === String(progression?.id)) ?? progressionGames[0] ?? null;
+    const latestGame = (unfinishedGames ?? []).find(game => String(game.dno_progression_id) === String(progression?.id)) ?? progressionGames[0] ?? null;
     return { ...item, latestGame };
   });
   const openSessionCount = visibleUnfinishedGames.length + activeDnoDetails.length;
