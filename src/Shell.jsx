@@ -6,6 +6,7 @@ import {
   Home, Dumbbell, Award, TrendingUp, Wrench, BarChart3, Newspaper, Scale, CloudRain,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { useAppDialog } from "./AppDialog";
 
 // ─── In-app navigation history ─────────────────────────────────────────────
 // Tracks how many real in-app navigations deep the current page is, purely
@@ -67,8 +68,8 @@ export function navItemsForRole(role) {
 // Shared confirmation for every Sign Out entry point (page header, drawer,
 // Hub footer) -- one place to keep the prompt wording consistent, and to
 // guard against an accidental tap signing someone out mid-match.
-export function confirmAndLogout(logout) {
-  return () => { if (window.confirm("Sign out of the IBA Pool App?")) logout(); };
+export function confirmAndLogout(logout, showConfirm) {
+  return async () => { if (await showConfirm("Sign out of the IBA Pool App?", { title: "Sign Out", confirmLabel: "Sign Out" })) logout(); };
 }
 
 // ─── Bottom tab bar ─────────────────────────────────────────────────────────
@@ -164,6 +165,7 @@ const TEAMS_PLAYERS_NAV_ITEMS = [
 ];
 
 export function NavDrawer({ open, onClose, profile, onLogout }) {
+  const { showConfirm } = useAppDialog();
   const location = useLocation();
   const movedNavKeys = ["schedules", "myteam", "matches", "teaminfo", "players", "teamlkp", "teamstandings", "mvpstandings", "leaderboard"];
   const officeItems = navItemsForRole(profile.role).filter(item => !movedNavKeys.includes(item.key));
@@ -252,7 +254,7 @@ export function NavDrawer({ open, onClose, profile, onLogout }) {
           <Link to="/me" onClick={onClose} className={`drawer__item ${location.pathname === "/me" ? "drawer__item--active" : ""}`}>
             <UserCircle size={16} /><span>My Profile</span>
           </Link>
-          <button className="drawer__item drawer__item--logout" onClick={confirmAndLogout(onLogout)}>
+          <button className="drawer__item drawer__item--logout" onClick={confirmAndLogout(onLogout, showConfirm)}>
             <LogOut size={16} /><span>Sign Out</span>
           </button>
         </div>
@@ -293,6 +295,7 @@ function PoolBallMark({ size = 28 }) {
 }
 
 export function PageHeader({ title, subtitle, hideBack, backFallback, onBack }) {
+  const { showConfirm } = useAppDialog();
   const { profile, logout } = useAuth();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -322,7 +325,7 @@ export function PageHeader({ title, subtitle, hideBack, backFallback, onBack }) 
           </div>
         </div>
         <div className="page-header__right">
-          <button className="btn-icon-sm" onClick={confirmAndLogout(logout)} aria-label="Sign out"><LogOut size={13} /></button>
+          <button className="btn-icon-sm" onClick={confirmAndLogout(logout, showConfirm)} aria-label="Sign out"><LogOut size={13} /></button>
         </div>
       </div>
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} profile={profile} onLogout={logout} />
