@@ -4,6 +4,7 @@ import { useAuth } from "./AuthContext";
 import { PageHeader, shellCss, AccessDenied } from "./Shell";
 import { css } from "./AdminApp";
 import * as db from "./db";
+import { useAppDialog } from "./AppDialog";
 
 function seasonLabel(season) {
   if (!season) return "";
@@ -12,6 +13,7 @@ function seasonLabel(season) {
 
 export default function WeatherEmergency() {
   const { profile } = useAuth();
+  const { showConfirm } = useAppDialog();
   const [seasons, setSeasons] = useState([]);
   const [seasonId, setSeasonId] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
@@ -66,9 +68,7 @@ export default function WeatherEmergency() {
       return;
     }
 
-    if (!window.confirm(
-      `Declare a league-wide weather emergency for ${usDate}? Every scheduled regular-season team match on that date will be marked for makeup.`
-    )) return;
+    if (!await showConfirm(`Declare a league-wide weather emergency for ${usDate}? Every scheduled regular-season team match on that date will be marked for makeup.`, { title: "Declare Weather Emergency", confirmLabel: "Declare Emergency" })) return;
 
     setSaving(true);
     try {
