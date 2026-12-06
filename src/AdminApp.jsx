@@ -2654,8 +2654,8 @@ function SeasonsTab({ seasons, subTab, onCreateSeason, onDeleteSeason, onToggleA
 }
 
 // ─── Tonight Tab ──────────────────────────────────────────────────────────────
-function TonightTab({
-  const { showAlert, showConfirm } = useAppDialog(); teams, schedule, resolveRoster, activeSeason, viewingDiv, isViewingActive, myProfile, isManager }) {
+function TonightTab({ teams, schedule, resolveRoster, activeSeason, viewingDiv, isViewingActive, myProfile, isManager }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [launching, setLaunching] = useState(null);
   const currentWeek = findCurrentWeek(schedule);
@@ -2932,8 +2932,8 @@ function ApplyForfeitPanel({ matchRow, onCancel, onDone }) {
   );
 }
 
-function HistoryTab({
-  const { showAlert, showConfirm } = useAppDialog(); divisionId, teams, isManager, playoffsStartDate, myProfile, seasonFormat, seasonLabelText, initialView = "standings", showTabs = true, initialMatchId = null }) {
+function HistoryTab({ divisionId, teams, isManager, playoffsStartDate, myProfile, seasonFormat, seasonLabelText, initialView = "standings", showTabs = true, initialMatchId = null }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [subTab, setSubTab] = useState(initialView);
@@ -4731,8 +4731,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
 }
 
 // ─── Manage My Team (captain) ──────────────────────────────────────────────────
-function ManageMyTeamPage({
-  const { showAlert, showConfirm } = useAppDialog(); teamId, profileId }) {
+function ManageMyTeamPage({ teamId, profileId }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const searchRequestRef = useRef(0);
   const [team, setTeam] = useState(null);
   const [roster, setRoster] = useState([]);
@@ -4999,8 +4999,8 @@ function opponentNameFor(pairing, teamId, teams) {
   return teams.find(t => t.id === oppId)?.name ?? "TBD";
 }
 
-function LineupPlannerPanel({
-  const { showAlert, showConfirm } = useAppDialog(); teamId, profileId }) {
+function LineupPlannerPanel({ teamId, profileId }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [overview, setOverview] = useState(undefined); // undefined = loading, null = no schedule
   const [roster, setRoster] = useState([]);
   const [plans, setPlans] = useState([]);
@@ -6284,8 +6284,8 @@ function formatAddress(loc) {
   return [loc.street, loc.city, loc.state, loc.zip].filter(part => part && part.trim()).join(", ");
 }
 
-function LocationsTab({
-  const { showAlert, showConfirm } = useAppDialog(); locations, onRefresh }) {
+function LocationsTab({ locations, onRefresh }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [newName, setNewName] = useState("");
   const [newStreet, setNewStreet] = useState("");
   const [newCity, setNewCity] = useState("");
@@ -6408,8 +6408,8 @@ function LocationsTab({
 
 
 // ─── Teams Tab ────────────────────────────────────────────────────────────────
-function TeamsTab({
-  const { showAlert, showConfirm } = useAppDialog(); teams, onSave, onDeleteTeam, readOnly, onNext, hideReadOnlyBanner, captainsByTeam, locations, onAssignCaptain, onRemoveCaptain, onGenerateCaptainInvite }) {
+function TeamsTab({ teams, onSave, onDeleteTeam, readOnly, onNext, hideReadOnlyBanner, captainsByTeam, locations, onAssignCaptain, onRemoveCaptain, onGenerateCaptainInvite }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [pasteMode, setPasteMode] = useState(!readOnly && teams.length===0);
   const [raw, setRaw]       = useState("");
   const [parsed, setParsed] = useState([]);
@@ -6629,8 +6629,8 @@ function SearchableTeamSelect({ teams, value, onChange, search = "", onSearch, p
   );
 }
 
-function CaptainField({
-  const { showAlert, showConfirm } = useAppDialog(); team, allProfiles, captainsByTeam, onAssign, onRemove, onGenerateInvite, onRefreshProfiles }) {
+function CaptainField({ team, allProfiles, captainsByTeam, onAssign, onRemove, onGenerateInvite, onRefreshProfiles }) {
+  const { showAlert, showConfirm } = useAppDialog();
   const [mode, setMode] = useState("existing"); // "existing" | "invite"
 
   const [pickedId, setPickedId] = useState("");
