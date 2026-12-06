@@ -7,6 +7,7 @@ import {
 import { supabase } from "./supabaseClient";
 import * as db from "./db";
 import { buildRule55TieBreakAudit } from "./rule55TieBreak";
+import { useAppDialog } from "./AppDialog";
 import { buildDivisionMvpTieBreakAudit } from "./divisionMvpTieBreak";
 import SearchableOptionSelect from "./SearchableOptionSelect";
 import { getActiveTeamIds, getCaptainTeamIds, getCaptainMatchSlot } from "./teamMembership";
@@ -2360,6 +2361,7 @@ function SeasonDivBanner({ seasons, activeSeasons, viewingSeason, viewingDiv, on
 
 // ─── Seasons Tab ──────────────────────────────────────────────────────────────
 function SeasonsTab({ seasons, subTab, onCreateSeason, onDeleteSeason, onToggleActive, onAddDivision, onRemoveDivision, onUpdateDivision, onSetPlayoffsDate, onSeasonCreated, onSeasonTabChange, onImportIbaSchedule, seasonIdsNeedingTeams = new Set(), onImportTeams }) {
+  const { showConfirm } = useAppDialog();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [type, setType]     = useState("Summer");
@@ -2407,7 +2409,7 @@ function SeasonsTab({ seasons, subTab, onCreateSeason, onDeleteSeason, onToggleA
   const deleteSeason = async (s) => {
     if (s.is_active) { setError("Deactivate this season before deleting it."); return; }
     const label = `${s.type} ${s.year}`;
-    if (!window.confirm(`Delete ${label} and its season-specific data? This cannot be undone.`)) return;
+    if (!await showConfirm(`Delete ${label} and its season-specific data? This cannot be undone.`, { title: "Delete Season", confirmLabel: "Delete Season", destructive: true })) return;
     setError("");
     const deleted = await onDeleteSeason(s.id);
     if (!deleted) {
@@ -4298,6 +4300,7 @@ function WeeklyImportPanel({ divisionId, teams, mode }) {
 
 // ─── Account Settings ─────────────────────────────────────────────────────────
 function AccountSettings({ profile, onProfileRefresh }) {
+  const { showConfirm } = useAppDialog();
   const [firstName, setFirstName] = useState(profile.first_name ?? "");
   const [lastName, setLastName] = useState(profile.last_name ?? "");
   const [username, setUsername] = useState(profile.username);
@@ -4448,7 +4451,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
 
   const removeOwnTeam = async (membership) => {
     const teamName = membership.teams?.name ?? "this team";
-    if (!window.confirm(`Remove ${teamName} from your profile? This ends the active membership but does not delete roster or match history.`)) return;
+    if (!await showConfirm(`Remove ${teamName} from your profile? This ends the active membership but does not delete roster or match history.`, { title: "Remove Team", confirmLabel: "Remove Team" })) return;
     setSavingMembershipId(membership.id);
     setError("");
     const result = await db.removeOwnTeamMembership(membership.team_id);
@@ -5411,6 +5414,7 @@ function formatLastSeen(iso) {
 
 // ─── Accounts Tab ─────────────────────────────────────────────────────────────
 function PlayerTransferRequestsTab() {
+  const { showConfirm } = useAppDialog();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -5427,7 +5431,7 @@ function PlayerTransferRequestsTab() {
 
   const decide = async (row, approve) => {
     const action = approve ? "approve" : "decline";
-    if (!window.confirm(`${approve ? "Approve" : "Decline"} transfer of ${row.player?.name || row.player_num} from ${row.fromTeam?.name || "the current team"} to ${row.toTeam?.name || "the receiving team"}?`)) return;
+    if (!await showConfirm(`${approve ? "Approve" : "Decline"} transfer of ${row.player?.name || row.player_num} from ${row.fromTeam?.name || "the current team"} to ${row.toTeam?.name || "the receiving team"}?`, { title: approve ? "Approve Player Transfer" : "Decline Player Transfer", confirmLabel: approve ? "Approve Transfer" : "Decline Transfer" })) return;
     setBusyId(row.id);
     const ok = await db.decidePlayerTransferRequest(row.id, approve);
     setBusyId(null);
@@ -5825,6 +5829,7 @@ function AnnualMvpInvitationReview({ seasonId }) {
 }
 
 function SeasonalTournamentReview({ seasonId }) {
+  const { showConfirm } = useAppDialog();
   const [snapshot, setSnapshot] = useState(null);
   const [existing, setExisting] = useState([]);
   const [drafts, setDrafts] = useState({ championship: [], consolation: [] });
@@ -5906,12 +5911,7 @@ function SeasonalTournamentReview({ seasonId }) {
   const reconcileTournament = async (type, saved) => {
     const teamCount = drafts[type]?.length ?? 0;
     const matchCount = saved.matches?.length ?? 0;
-    const confirmed = window.confirm(
-      `Approve reconciliation of the Seasonal ${type === "championship" ? "Championship" : "Consolation"} bracket?\\n\\n` +
-      `The current qualification snapshot proposes ${teamCount} teams and ${matchCount} bracket slots. ` +
-      "Unplayed slots may be updated. Completed and in-progress matches and their results will be preserved. " +
-      "If the proposed bracket conflicts with recorded results or changes the bracket layout, the operation will be rejected without changing the saved bracket."
-    );
+    const confirmed = await showConfirm(`Approve reconciliation of the Seasonal ${type === "championship" ? "Championship" : "Consolation"} bracket?\n\nThe current qualification snapshot proposes ${teamCount} teams and ${matchCount} bracket slots. Unplayed slots may be updated. Completed and in-progress matches and their results will be preserved. If the proposed bracket conflicts with recorded results or changes the bracket layout, the operation will be rejected without changing the saved bracket.`, { title: "Approve Bracket Reconciliation", confirmLabel: "Approve & Reconcile" });
     if (!confirmed) return;
     setSaving("reconcile-" + type);
     setError("");
