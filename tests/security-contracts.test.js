@@ -461,11 +461,15 @@ describe("Practice game result persistence", () => {
 
 
 describe("Practice active-session finalization", () => {
-  it("keeps the Home active-practice card resume-only", () => {
+  it("shows a generic Home notice for open Practice matches and keeps detailed resume cards in Practice", () => {
     const active = read("src/ActiveSessionContext.jsx");
-    expect(active).toContain("Resume Practice");
+    const practice = read("src/Practice.jsx");
+    expect(active).toContain("Open Practice Matches");
+    expect(active).toContain("You have one or more Practice matches in progress.");
+    expect(active).toContain('navigate("/practice")');
     expect(active).not.toContain('aria-label="End practice session"');
     expect(active).not.toContain('db.finishPracticeGame(gameId)');
+    expect(practice).toContain("Resume Practice");
   });
 
   it("guards result writes against same-render rapid repeats", () => {
