@@ -137,9 +137,27 @@ export default function Practice() {
       try {
         if (!gameId) throw new Error("The saved Practice session is missing its game ID.");
 
-        // Use the same viewer-aware unfinished-game query used by Practice.
+        // First try an open match. If every match in this DNO is complete,
+        // restore the latest completed match's result panel so the DNO controls
+        // (Edit Last Game / Continue / End) remain available.
         const unfinished = await db.listMyUnfinishedPracticeGames(profile.id);
-        const game = (unfinished ?? []).find(item => String(item.id) === String(gameId));
+        let game = (unfinished ?? []).find(item => String(item.id) === String(gameId));
+        let activeProgression = null;
+        if (!game) {
+          const [completedGames, activeProgressions] = await Promise.all([
+            db.listMyPracticeGames(profile.id),
+            db.listMyActiveDnoProgressions(profile.id),
+          ]);
+          game = (completedGames ?? []).find(item =>
+            String(item.id) === String(gameId) &&
+            item.completed_at &&
+            item.bet_mode === "double_or_nothing" &&
+            item.dno_progression_id
+          );
+          activeProgression = (activeProgressions ?? []).find(item =>
+            String(item.progression?.id) === String(game?.dno_progression_id)
+          )?.progression ?? null;
+        }
         if (!game) throw new Error("The saved Practice game could not be found or is no longer available to this account.");
 
         const linkedViewer = game.viewer_perspective === "linked";
@@ -164,10 +182,15 @@ export default function Practice() {
           betMode: game.bet_mode ?? stored.betMode ?? "single",
           betAmount: game.bet_amount ?? stored.betAmount ?? "",
           dnoProgressionId: game.dno_progression_id ?? stored.dnoProgressionId ?? null,
+          dnoStartingAmount: Number(activeProgression?.starting_amount ?? game.bet_amount ?? stored.dnoStartingAmount ?? 0),
+          dnoProgressionAmount: Number(activeProgression?.current_earned ?? stored.dnoProgressionAmount ?? 0),
           gameId: game.id,
           myScore: game.my_score ?? 0,
           opponentScore: game.opponent_score ?? 0,
           viewerPerspective: linkedViewer ? "shared" : "creator",
+          closedWinner: game.completed_at && game.bet_mode === "double_or_nothing" ? (game.winner ?? null) : null,
+          matchOutcome: game.completed_at && game.bet_mode === "double_or_nothing" ? (game.match_outcome ?? "current_score") : null,
+          dnoProgressionEnded: !activeProgression && game.completed_at && game.bet_mode === "double_or_nothing" && !!game.dno_progression_result,
           practiceCreatorProfileId: game.owner_profile_id ?? game.created_by,
           gameLog: results.map(result => ({
             id: result.id,
@@ -281,7 +304,16 @@ export default function Practice() {
           return;
         }
         const { progression, perspective, opponentName } = item;
-        const previousMatch = (historyRows ?? []).find(game => String(game.dno_progression_id) === String(progression.id));
+        const progressionMatches = (historyRows ?? [])
+          .filter(game => String(game.dno_progression_id) === String(progression.id))
+          .sort((a, b) => new Date(b.completed_at ?? b.played_at ?? 0).getTime() - new Date(a.completed_at ?? a.played_at ?? 0).getTime());
+        const previousMatch = progressionMatches[0] ?? null;
+        if (previousMatch?.completed_at) {
+          // A completed match does not complete its parent DNO progression.
+          // Reopen its result panel; this is where Edit/Continue/End are located.
+          navigate(`/practice?resume=1&game=${encodeURIComponent(previousMatch.id)}`, { replace: true });
+          return;
+        }
         const shared = perspective === "shared";
         const opponentPlayerNum = item.opponentPlayerNum ?? (shared ? null : progression.opponent_player_num);
         const nextSession = {
@@ -2182,11 +2214,6 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           // Ending Double or Nothing intentionally closes this match as part
           // of the progression RPC. Do not race that action into DoneStep.
           if (endingDnoRef.current) return;
-          const storedWinner = existing.winner;
-          const viewerWinner = resolveRecoveredPracticeWinner({
-            storedWinner, viewerIsSharedParticipant, myScore, opponentScore,
-            myTarget, opponentTarget, gameLog, matchOutcome: existing.match_outcome,
-          });
           const target = existing.scoring_method === "best_of_games"
             ? Math.floor(Number(existing.target_games) / 2) + 1
             : existing.scoring_method === "single_game" ? 1 : Number(existing.target_games);
@@ -2196,6 +2223,11 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           const opponentTarget = existing.scoring_method === "race_to_points"
             ? Number(viewerIsSharedParticipant ? existing.my_target : existing.opponent_target)
             : target;
+          const storedWinner = existing.winner;
+          const viewerWinner = resolveRecoveredPracticeWinner({
+            storedWinner, viewerIsSharedParticipant, myScore, opponentScore,
+            myTarget, opponentTarget, gameLog, matchOutcome: existing.match_outcome,
+          });
           const reachedByScore = existing.scoring_method === "race_to_points"
             ? myScore >= myTarget || opponentScore >= opponentTarget
             : myScore >= target || opponentScore >= target;
