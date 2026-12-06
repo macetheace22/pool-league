@@ -1594,7 +1594,8 @@ describe("resume-only Practice landing actions", () => {
     const landing = practice.slice(practice.indexOf("function LandingStep"), practice.indexOf("// ─── Step 1: practice type"));
     const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
     expect(landing).toContain("Resume Practice");
-    expect(landing).toContain("Current wager:");
+    expect(landing).toContain("Double or Nothing ");
+    expect(landing).toContain("Wager ");
     expect(landing).not.toContain("Discard unfinished match");
     expect(landing).not.toContain("Delete entire Double or Nothing history");
     expect(landing).not.toContain("onDiscardUnfinished");
