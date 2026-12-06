@@ -5,9 +5,11 @@ import { css } from "./AdminApp";
 import { supabase } from "./supabaseClient";
 import * as db from "./db";
 import { normalizeReplacementPreview, validateReplacementResolution } from "./replacementResolution";
+import { useAppDialog } from "./AppDialog";
 
 export default function ReplacementTeamResolution() {
   const { profile } = useAuth();
+  const { showConfirm } = useAppDialog();
   const [seasons, setSeasons] = useState([]);
   const [divisions, setDivisions] = useState([]);
   const [dropoutResolutions, setDropoutResolutions] = useState([]);
@@ -105,7 +107,7 @@ export default function ReplacementTeamResolution() {
     const key = resolution.id + ":" + slot.sourceByeWeekId;
     const scheduledDate = makeupDates[key];
     if (!scheduledDate) { setMessage("Choose a date for this replacement-team makeup."); return; }
-    if (!window.confirm(`Schedule the makeup against ${slot.opponentName} on ${scheduledDate}?`)) return;
+    if (!await showConfirm(`Schedule the makeup against ${slot.opponentName} on ${scheduledDate}?`, { title: "Schedule Makeup Match", confirmLabel: "Schedule Makeup" })) return;
     setSchedulingMakeupId(key);
     setMessage("");
     const { data, error } = await supabase.rpc("schedule_team_replacement_makeup", {
@@ -176,7 +178,7 @@ export default function ReplacementTeamResolution() {
       effectiveDate, preview, inheritedStandings,
     });
     if (errorText) { setMessage(errorText); return; }
-    if (!window.confirm("Record this replacement team resolution? Original dropout match history will remain unchanged.")) return;
+    if (!await showConfirm("Record this replacement team resolution? Original dropout match history will remain unchanged.", { title: "Record Replacement Resolution", confirmLabel: "Record Resolution" })) return;
     setBusy(true); setMessage("");
     const { data, error } = await supabase.rpc("record_team_replacement_resolution", {
       p_dropout_resolution_id: dropoutResolutionId,
@@ -224,7 +226,7 @@ export default function ReplacementTeamResolution() {
           <div className="field"><span className="form-label">Management note</span><textarea className="input" rows="4" value={note} onChange={e=>setNote(e.target.value)} /></div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
             <button className="btn-primary" onClick={recordResolution} disabled={busy||!preview}>Record replacement resolution</button>
-            {recordedResolutionId&&<button className="btn-next" disabled={applyingSchedule} onClick={async()=>{if(!window.confirm("Apply this replacement team to future scheduled matchups? Existing completed matches and BYE weeks will remain unchanged."))return;setApplyingSchedule(true);setMessage("");const {data,error}=await supabase.rpc("apply_team_replacement_schedule",{p_replacement_resolution_id: recordedResolutionId});setApplyingSchedule(false);if(error){setMessage(error.message);return;}setMessage(data?.status==="already_applied"?"Replacement schedule was already applied":`Replacement schedule applied: ${data?.changedMatchupCount??0} future matchup(s) updated.`);setRecordedResolutionId("");await loadHistory();}}>{applyingSchedule?"Applying…":"Apply replacement to future schedule"}</button>}
+            {recordedResolutionId&&<button className="btn-next" disabled={applyingSchedule} onClick={async()=>{if(!await showConfirm("Apply this replacement team to future scheduled matchups? Existing completed matches and BYE weeks will remain unchanged.", { title: "Apply Replacement Schedule", confirmLabel: "Apply Schedule" }))return;setApplyingSchedule(true);setMessage("");const {data,error}=await supabase.rpc("apply_team_replacement_schedule",{p_replacement_resolution_id: recordedResolutionId});setApplyingSchedule(false);if(error){setMessage(error.message);return;}setMessage(data?.status==="already_applied"?"Replacement schedule was already applied":`Replacement schedule applied: ${data?.changedMatchupCount??0} future matchup(s) updated.`);setRecordedResolutionId("");await loadHistory();}}>{applyingSchedule?"Applying…":"Apply replacement to future schedule"}</button>}
           </div>
           {message&&<div className={message.includes("applied")||message.includes("recorded")?"success-msg":"error-msg"}>{message}</div>}
         </div>
