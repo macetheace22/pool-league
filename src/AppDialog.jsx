@@ -24,15 +24,19 @@ const styles = `
 export function AppDialogProvider({ children }) {
   const [dialog,setDialog]=useState(null);
   const [value,setValue]=useState("");
+  const queue=useRef([]);
   const resolver=useRef(null);
   const primary=useRef(null);
   const previousFocus=useRef(null);
   const open=useCallback(config=>new Promise(resolve=>{
-    if(resolver.current) resolver.current(config.type==="alert"?undefined:false);
+    const request={config,resolve};
+    if(resolver.current){queue.current.push(request);return;}
     resolver.current=resolve; setValue(config.defaultValue??""); setDialog(config);
   }),[]);
   const close=useCallback(result=>{
     const resolve=resolver.current; resolver.current=null; setDialog(null); resolve?.(result);
+    const next=queue.current.shift();
+    if(next){resolver.current=next.resolve;setValue(next.config.defaultValue??"");setDialog(next.config);}
   },[]);
   const showAlert=useCallback((message,options={})=>open({type:"alert",title:options.title??"Notice",message:String(message??""),confirmLabel:options.confirmLabel??"OK"}),[open]);
   const showConfirm=useCallback((message,options={})=>open({type:"confirm",title:options.title??"Please Confirm",message:String(message??""),confirmLabel:options.confirmLabel??"Confirm",cancelLabel:options.cancelLabel??"Cancel",destructive:!!options.destructive}),[open]);
