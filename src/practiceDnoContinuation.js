@@ -2,7 +2,7 @@ export function prepareNextDnoMatchSession(session) {
   const {
     myScore, opponentScore, winner, gameLog, completedAt, alreadyCompleted,
     closedWinner, matchOutcome, dnoProgressionEnded, myPts, oppPts,
-    viewerPerspective, practiceCreatorProfileId, ...progressionAndSetup
+    ...progressionAndSetup
   } = session ?? {};
   return {
     ...progressionAndSetup,
