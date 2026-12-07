@@ -527,6 +527,9 @@ export default function Practice() {
       setUnfinishedGames(nextUnfinished);
       setActiveDnoResumes(nextDno);
       setPhase("landing");
+      // Discard may be invoked from a resumed match URL. Clear stale resume
+      // query parameters so the Practice landing page is the active route.
+      navigate("/practice", { replace: true });
     } catch (error) {
       showAlert(error?.message || "The practice session could not be discarded. Please try again.", { title: "Could Not Discard Session" });
     }
