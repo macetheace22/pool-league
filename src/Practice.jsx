@@ -1405,6 +1405,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
   const [oppRating, setOppRating] = useState(session.opponentRating ?? "");
   const [betMode, setBetMode] = useState(session.betMode ?? "single");
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
+  const startPracticeButtonRef = useRef(null);
   const [activeDnoProgression, setActiveDnoProgression] = useState(null);
   const [loadingDnoProgression, setLoadingDnoProgression] = useState(false);
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
@@ -1683,7 +1684,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
                 </div>
                 <div className="field" style={{marginTop:10}}>
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
-                  <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} placeholder="Enter wager amount" />
+                  <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={() => window.setTimeout(() => startPracticeButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 400)} placeholder="Enter wager amount" />
                 </div>
                 <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for the next completed match; a loss ends that progression at $0."}</div>
                 {scoringMethod !== "single_game" && betMode === "double_or_nothing" && (
@@ -1697,7 +1698,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
           )}
 
           {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
-          <button className="btn-primary" style={{marginTop:12}} onClick={start} disabled={loadingDnoProgression}>
+          <button ref={startPracticeButtonRef} className="btn-primary" style={{marginTop:12,scrollMarginBottom:24}} onClick={start} disabled={loadingDnoProgression}>
             {session.practiceType === "skills_drills"
               ? "Start Playing"
               : activeDnoProgression && betMode === "double_or_nothing"
