@@ -12,6 +12,7 @@ import { isResumablePracticeSession } from "./activeSessionUtils";
 import ShotTracker, { shotTrackerCss } from "./ShotTracker";
 import Scoresheet from "./Scoresheet";
 import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, practiceOpponentNet } from "./practiceOpponentShortcuts";
+import { prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
 
 const PRACTICE_TYPES = [
   { key: "skills_drills", label: "Practice Skills & Drills", desc: "Work on your own game with Track a Rack and focused practice drills — no opponent or match result." },
@@ -588,9 +589,10 @@ export default function Practice() {
         navigate("/practice?home=1", { replace: true });
       }}
       onContinueDno={(finalSession) => {
-        setSessionState(finalSession);
+        const nextMatchSession = prepareNextDnoMatchSession(finalSession);
+        setSessionState(nextMatchSession);
         setPhase("config");
-        setActiveSession({ type: "practice", ownerId: profile?.id, route: "/practice", title: finalSession.opponentName ? `vs ${finalSession.opponentName}` : "Practice session", subtitle: "Continue Double or Nothing", data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(finalSession) } });
+        setActiveSession({ type: "practice", ownerId: profile?.id, route: "/practice", title: nextMatchSession.opponentName ? `vs ${nextMatchSession.opponentName}` : "Practice session", subtitle: "Continue Double or Nothing", data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(nextMatchSession) } });
       }}
       onDeleteDnoProgression={deleteDnoProgression}
       onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
