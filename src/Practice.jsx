@@ -3071,67 +3071,9 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
-        {session.betMode === "double_or_nothing" && session.dnoProgressionId && (
-          <div className="card practice-game-history">
-            <div className="card__title">Matches Played</div>
-            {dnoMatchHistoryLoading ? (
-              <div className="practice-game-history__empty">Loading previous matches…</div>
-            ) : dnoMatchHistory.length === 0 ? (
-              <div className="practice-game-history__empty">Completed matches in this Double or Nothing progression will appear here.</div>
-            ) : (
-              <div className="practice-game-history__list">
-                {dnoMatchHistory.map((match, index) => {
-                  const matchId = String(match.id);
-                  const expanded = expandedDnoMatchId === matchId;
-                  const matchWinner = match.winner === "me" ? "Won" : match.winner === "opponent" ? "Lost" : "Draw";
-                  const before = Number(match.dno_earned_before ?? 0);
-                  const after = match.dno_earned_after == null
-                    ? (match.dno_match_outcome === "interrupted" ? Number(match.dno_progression_result ?? before) : null)
-                    : Number(match.dno_earned_after);
-                  const financial = after == null
-                    ? `${before.toFixed(2)} → in progress`
-                    : `${before.toFixed(2)} → ${after.toFixed(2)}`;
-                  const delta = after == null ? null : after - before;
-                  return (
-                    <div className="practice-game-history__item" key={matchId}>
-                      <button type="button" className="practice-game-history__trigger practice-match-history__trigger"
-                        aria-expanded={expanded}
-                        onClick={() => setExpandedDnoMatchId(current => current === matchId ? null : matchId)}>
-                        <span className="practice-game-history__game">Match {index + 1}</span>
-                        <span className="practice-game-history__score">{match.my_score ?? 0} – {match.opponent_score ?? 0}</span>
-                        <span className={`practice-game-history__outcome${matchWinner === "Won" ? " is-won" : matchWinner === "Lost" ? " is-lost" : ""}`}>{matchWinner}</span>
-                        <span className="practice-game-history__chevron">{expanded ? "Hide games −" : "View games +"}</span>
-                        <span className="practice-match-history__financial">
-                          {financial}{delta == null ? "" : ` · ${formatNetWinnings(delta)}`}
-                        </span>
-                      </button>
-                      {expanded && (
-                        <div className="practice-game-history__details">
-                          <div className="practice-match-history__games-title">Games in this match</div>
-                          {match.results?.length ? match.results.map((game, gameIndex) => {
-                            const scored = game.my_points != null || game.opponent_points != null;
-                            const outcome = game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "—";
-                            return (
-                              <div className="practice-match-history__game-row" key={game.id ?? game.game_number ?? gameIndex}>
-                                <span>Game {game.game_number ?? gameIndex + 1}</span>
-                                <strong>{scored ? `${game.my_points ?? 0} – ${game.opponent_points ?? 0}` : "Rack win"}</strong>
-                                <span className={outcome === "Won" ? "is-won" : outcome === "Lost" ? "is-lost" : ""}>{outcome}</span>
-                              </div>
-                            );
-                          }) : <div className="practice-game-history__empty">No individual game scores were saved for this match.</div>}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
         {gameLog.length > 0 && (
           <div className="card practice-game-history" ref={gameHistoryRef} style={{scrollMarginTop:16}}>
-            <div className="card__title">Games Played</div>
+            <div className="card__title">Games Played - Current Match</div>
             <div className="practice-game-history__list">
               {gameLog.map((game, index) => {
                 const gameKey = game.id ?? `game-${game.gameNumber ?? index + 1}`;
@@ -3149,7 +3091,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                         {game.resultStatus === "unscored" ? "No score recorded" : hasScore ? `${game.myPoints ?? 0} – ${game.oppPoints ?? 0}` : "Rack win"}
                       </span>
                       <span className={`practice-game-history__outcome${resultLabel === "Won" ? " is-won" : resultLabel === "Lost" ? " is-lost" : ""}`}>{resultLabel}</span>
-                      <span className="practice-game-history__chevron">{expanded ? "Hide details −" : "View details +"}</span>
+                      <span className={`practice-game-history__chevron${resultLabel === "Won" ? " is-won" : resultLabel === "Lost" ? " is-lost" : ""}`}>{expanded ? "Hide details −" : "View details +"}</span>
                     </button>
                     {expanded && (
                       <div className="practice-game-history__details">
@@ -3217,6 +3159,64 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
             </div>
           </div>
         )}
+
+        {session.betMode === "double_or_nothing" && session.dnoProgressionId && (
+          <div className="card practice-game-history">
+            <div className="card__title">Matches Played</div>
+            {dnoMatchHistoryLoading ? (
+              <div className="practice-game-history__empty">Loading previous matches…</div>
+            ) : dnoMatchHistory.length === 0 ? (
+              <div className="practice-game-history__empty">Completed matches in this Double or Nothing progression will appear here.</div>
+            ) : (
+              <div className="practice-game-history__list">
+                {dnoMatchHistory.map((match, index) => {
+                  const matchId = String(match.id);
+                  const expanded = expandedDnoMatchId === matchId;
+                  const matchWinner = match.winner === "me" ? "Won" : match.winner === "opponent" ? "Lost" : "Draw";
+                  const before = Number(match.dno_earned_before ?? 0);
+                  const after = match.dno_earned_after == null
+                    ? (match.dno_match_outcome === "interrupted" ? Number(match.dno_progression_result ?? before) : null)
+                    : Number(match.dno_earned_after);
+                  const financial = after == null
+                    ? `${before.toFixed(2)} → in progress`
+                    : `${before.toFixed(2)} → ${after.toFixed(2)}`;
+                  return (
+                    <div className="practice-game-history__item" key={matchId}>
+                      <button type="button" className="practice-game-history__trigger practice-match-history__trigger"
+                        aria-expanded={expanded}
+                        onClick={() => setExpandedDnoMatchId(current => current === matchId ? null : matchId)}>
+                        <span className="practice-game-history__game">Match {index + 1}</span>
+                        <span className="practice-game-history__score">{match.my_score ?? 0} – {match.opponent_score ?? 0}</span>
+                        <span className={`practice-game-history__outcome${matchWinner === "Won" ? " is-won" : matchWinner === "Lost" ? " is-lost" : ""}`}>{matchWinner}</span>
+                        <span className={`practice-game-history__chevron${matchWinner === "Won" ? " is-won" : matchWinner === "Lost" ? " is-lost" : ""}`}>{expanded ? "Hide games −" : "View games +"}</span>
+                        <span className="practice-match-history__financial">
+                          {financial}
+                        </span>
+                      </button>
+                      {expanded && (
+                        <div className="practice-game-history__details">
+                          <div className="practice-match-history__games-title">Games in this match</div>
+                          {match.results?.length ? match.results.map((game, gameIndex) => {
+                            const scored = game.my_points != null || game.opponent_points != null;
+                            const outcome = game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "—";
+                            return (
+                              <div className="practice-match-history__game-row" key={game.id ?? game.game_number ?? gameIndex}>
+                                <span>Game {game.game_number ?? gameIndex + 1}</span>
+                                <strong>{scored ? `${game.my_points ?? 0} – ${game.opponent_points ?? 0}` : "Rack win"}</strong>
+                                <span className={outcome === "Won" ? "is-won" : outcome === "Lost" ? "is-lost" : ""}>{outcome}</span>
+                              </div>
+                            );
+                          }) : <div className="practice-game-history__empty">No individual game scores were saved for this match.</div>}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
 
         {showReturnToSetupConfirm && (
           <div style={{position:"fixed",inset:0,zIndex:1200,background:"rgba(0,0,0,.78)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
