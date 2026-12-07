@@ -2132,7 +2132,43 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
   const [err, setErr] = useState("");
   const [showScoresheet, setShowScoresheet] = useState(false);
   const [expandedGameResultId, setExpandedGameResultId] = useState(null);
+  const [dnoMatchHistory, setDnoMatchHistory] = useState([]);
+  const [dnoMatchHistoryLoading, setDnoMatchHistoryLoading] = useState(false);
+  const [expandedDnoMatchId, setExpandedDnoMatchId] = useState(null);
   const gameHistoryRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadDnoMatchHistory = async () => {
+      if (session.betMode !== "double_or_nothing" || !session.dnoProgressionId || !profile?.id) {
+        setDnoMatchHistory([]);
+        setExpandedDnoMatchId(null);
+        return;
+      }
+      setDnoMatchHistoryLoading(true);
+      try {
+        const completedGames = await db.listMyPracticeGames(profile.id);
+        const priorMatches = (completedGames ?? [])
+          .filter(game =>
+            String(game.dno_progression_id) === String(session.dnoProgressionId) &&
+            String(game.id) !== String(session.gameId) &&
+            !!game.completed_at
+          )
+          .sort((a, b) => new Date(a.played_at ?? a.completed_at ?? 0).getTime() - new Date(b.played_at ?? b.completed_at ?? 0).getTime());
+        const matchesWithResults = await Promise.all(priorMatches.map(async game => ({
+          ...game,
+          results: await db.listPracticeGameResults(game.id, game.viewer_perspective === "linked"),
+        })));
+        if (!cancelled) setDnoMatchHistory(matchesWithResults);
+      } catch {
+        if (!cancelled) setDnoMatchHistory([]);
+      } finally {
+        if (!cancelled) setDnoMatchHistoryLoading(false);
+      }
+    };
+    void loadDnoMatchHistory();
+    return () => { cancelled = true; };
+  }, [profile?.id, session.betMode, session.dnoProgressionId, session.gameId]);
   const [editingGameResultId, setEditingGameResultId] = useState(null);
   const [editingGameMyPoints, setEditingGameMyPoints] = useState("");
   const [editingGameOpponentPoints, setEditingGameOpponentPoints] = useState("");
@@ -3034,6 +3070,64 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
 
+        {session.betMode === "double_or_nothing" && session.dnoProgressionId && (
+          <div className="card practice-game-history">
+            <div className="card__title">Matches Played</div>
+            {dnoMatchHistoryLoading ? (
+              <div className="practice-game-history__empty">Loading previous matches…</div>
+            ) : dnoMatchHistory.length === 0 ? (
+              <div className="practice-game-history__empty">Completed matches in this Double or Nothing progression will appear here.</div>
+            ) : (
+              <div className="practice-game-history__list">
+                {dnoMatchHistory.map((match, index) => {
+                  const matchId = String(match.id);
+                  const expanded = expandedDnoMatchId === matchId;
+                  const matchWinner = match.winner === "me" ? "Won" : match.winner === "opponent" ? "Lost" : "Draw";
+                  const before = Number(match.dno_earned_before ?? 0);
+                  const after = match.dno_earned_after == null
+                    ? (match.dno_match_outcome === "interrupted" ? Number(match.dno_progression_result ?? before) : null)
+                    : Number(match.dno_earned_after);
+                  const financial = after == null
+                    ? `$ ${before.toFixed(2)} → in progress`
+                    : `${before.toFixed(2)} → ${after.toFixed(2)}`;
+                  const delta = after == null ? null : after - before;
+                  return (
+                    <div className="practice-game-history__item" key={matchId}>
+                      <button type="button" className="practice-game-history__trigger practice-match-history__trigger"
+                        aria-expanded={expanded}
+                        onClick={() => setExpandedDnoMatchId(current => current === matchId ? null : matchId)}>
+                        <span className="practice-game-history__game">Match {index + 1}</span>
+                        <span className="practice-game-history__score">{match.my_score ?? 0} – {match.opponent_score ?? 0}</span>
+                        <span className={`practice-game-history__outcome${matchWinner === "Won" ? " is-won" : matchWinner === "Lost" ? " is-lost" : ""}`}>{matchWinner}</span>
+                        <span className="practice-game-history__chevron">{expanded ? "Hide games −" : "View games +"}</span>
+                        <span className="practice-match-history__financial">
+                          {financial}{delta == null ? "" : ` · ${formatNetWinnings(delta)}`}
+                        </span>
+                      </button>
+                      {expanded && (
+                        <div className="practice-game-history__details">
+                          <div className="practice-match-history__games-title">Games in this match</div>
+                          {match.results?.length ? match.results.map((game, gameIndex) => {
+                            const scored = game.my_points != null || game.opponent_points != null;
+                            const outcome = game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "—";
+                            return (
+                              <div className="practice-match-history__game-row" key={game.id ?? game.game_number ?? gameIndex}>
+                                <span>Game {game.game_number ?? gameIndex + 1}</span>
+                                <strong>{scored ? `${game.my_points ?? 0} – ${game.opponent_points ?? 0}` : "Rack win"}</strong>
+                                <span className={outcome === "Won" ? "is-won" : outcome === "Lost" ? "is-lost" : ""}>{outcome}</span>
+                              </div>
+                            );
+                          }) : <div className="practice-game-history__empty">No individual game scores were saved for this match.</div>}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {gameLog.length > 0 && (
           <div className="card practice-game-history" ref={gameHistoryRef} style={{scrollMarginTop:16}}>
             <div className="card__title">Games Played</div>
@@ -3348,7 +3442,7 @@ export const practiceCss = `
 .practice-scoresheet__event time{grid-column:1/-1;font-size:9px;color:#777;}
 
 .chip{background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:20px;padding:8px 14px;color:#E0E0E0;font-size:12px;font-weight:600;cursor:pointer;}
-.practice-session-actions{display:flex;flex-direction:column;gap:8px;}.practice-session-actions .card__title{margin-bottom:2px;}.practice-session-actions__detail{margin-top:4px;padding:12px;background:#191919;border:1px solid #303030;border-radius:10px;}.practice-session-actions__hint{font-size:11px;line-height:1.45;color:#858585;}.practice-session-actions--navigation{border-color:#303030;}.practice-session-actions--destructive{border-color:#5A3030;}.practice-game-history__item{border:1px solid #303030;border-radius:10px;overflow:hidden;margin-top:7px;}.practice-game-history__trigger{width:100%;min-height:54px;display:grid;grid-template-columns:68px minmax(0,1fr) 42px auto;align-items:center;gap:8px;padding:10px 12px;text-align:left;cursor:pointer;background:transparent;border:0;color:#E0E0E0;}.practice-game-history__game{font-size:13px;font-weight:700;white-space:nowrap;}.practice-game-history__score{text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}.practice-game-history__outcome{font-size:11px;font-weight:700;text-align:center;color:#929292;}.practice-game-history__outcome.is-won{color:#9FC4B4;}.practice-game-history__outcome.is-lost{color:#D59A9A;}.practice-game-history__chevron{color:#9FC4B4;font-size:11px;font-weight:700;white-space:nowrap;text-align:right;}.practice-game-history__details{padding:12px;border-top:1px solid #303030;background:#191919;}.practice-game-history__details .card__title{margin-bottom:8px;}.practice-game-history__editor{margin-bottom:18px;}.practice-game-history__editor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;margin-bottom:18px;}.practice-game-history__editor-actions button{width:100%;min-width:0;box-sizing:border-box;}@media(max-width:380px){.practice-game-history__trigger{grid-template-columns:56px minmax(0,1fr) 36px auto;gap:5px;padding:10px 8px;}.practice-game-history__game{font-size:12px;}.practice-game-history__score{font-size:14px;}.practice-game-history__chevron{font-size:10px;}}
+.practice-session-actions{display:flex;flex-direction:column;gap:8px;}.practice-session-actions .card__title{margin-bottom:2px;}.practice-session-actions__detail{margin-top:4px;padding:12px;background:#191919;border:1px solid #303030;border-radius:10px;}.practice-session-actions__hint{font-size:11px;line-height:1.45;color:#858585;}.practice-session-actions--navigation{border-color:#303030;}.practice-session-actions--destructive{border-color:#5A3030;}.practice-game-history__item{border:1px solid #303030;border-radius:10px;overflow:hidden;margin-top:7px;}.practice-game-history__trigger{width:100%;min-height:54px;display:grid;grid-template-columns:68px minmax(0,1fr) 42px auto;align-items:center;gap:8px;padding:10px 12px;text-align:left;cursor:pointer;background:transparent;border:0;color:#E0E0E0;}.practice-game-history__game{font-size:13px;font-weight:700;white-space:nowrap;}.practice-game-history__score{text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}.practice-game-history__outcome{font-size:11px;font-weight:700;text-align:center;color:#929292;}.practice-game-history__outcome.is-won{color:#9FC4B4;}.practice-game-history__outcome.is-lost{color:#D59A9A;}.practice-game-history__chevron{color:#9FC4B4;font-size:11px;font-weight:700;white-space:nowrap;text-align:right;}.practice-game-history__details{padding:12px;border-top:1px solid #303030;background:#191919;}.practice-match-history__trigger{grid-template-columns:68px minmax(0,1fr) 42px auto;}.practice-match-history__financial{grid-column:1/-1;text-align:right;font-size:11px;font-weight:600;color:#B7D2C6;font-variant-numeric:tabular-nums;}.practice-match-history__games-title{font-size:11px;font-weight:700;color:#9FC4B4;margin-bottom:8px;}.practice-match-history__game-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #303030;font-size:12px;color:#BDBDBD;}.practice-match-history__game-row strong{color:#F2F2F2;font-variant-numeric:tabular-nums;}.practice-match-history__game-row .is-won{color:#9FC4B4;}.practice-match-history__game-row .is-lost{color:#D59A9A;}.practice-game-history__empty{font-size:11px;color:#888;padding:10px 0;}.practice-game-history__details .card__title{margin-bottom:8px;}.practice-game-history__editor{margin-bottom:18px;}.practice-game-history__editor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;margin-bottom:18px;}.practice-game-history__editor-actions button{width:100%;min-width:0;box-sizing:border-box;}@media(max-width:380px){.practice-game-history__trigger{grid-template-columns:56px minmax(0,1fr) 36px auto;gap:5px;padding:10px 8px;}.practice-game-history__game{font-size:12px;}.practice-game-history__score{font-size:14px;}.practice-game-history__chevron{font-size:10px;}}
 .play-tally{display:flex;align-items:center;gap:10px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:16px;padding:20px 10px;flex-wrap:wrap;}.play-tally__wager{flex:0 0 100%;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 8px 0;border-top:1px solid #303030;font-size:12px;color:#929292;text-align:center;}.play-tally__wager-heading{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:5px 12px;}.play-tally__wager-heading>span{color:#A7A7A7;font-size:12px;}.play-tally__wager-heading strong{color:#F2F2F2;font-size:14px;}.play-tally__wager .error-msg{margin:0;text-align:center;}.practice-game-history__row span:last-child{text-align:right;color:#9FC4B4;}
 .play-tally__side{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
 .play-tally__vs{font-size:11px;color:#6A6A6A;font-weight:700;}
