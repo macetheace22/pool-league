@@ -3088,7 +3088,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                     ? (match.dno_match_outcome === "interrupted" ? Number(match.dno_progression_result ?? before) : null)
                     : Number(match.dno_earned_after);
                   const financial = after == null
-                    ? `$ ${before.toFixed(2)} → in progress`
+                    ? `${before.toFixed(2)} → in progress`
                     : `${before.toFixed(2)} → ${after.toFixed(2)}`;
                   const delta = after == null ? null : after - before;
                   return (
