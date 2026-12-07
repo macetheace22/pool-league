@@ -1411,7 +1411,8 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
       const button = startPracticeButtonRef.current;
       if (!button) return;
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const visibleBottom = viewportHeight - 20;
+      // Leave room for the fixed bottom tab bar and a little breathing space above it.
+      const visibleBottom = viewportHeight - 115;
       const buttonBottom = button.getBoundingClientRect().bottom;
       if (buttonBottom > visibleBottom) {
         window.scrollBy({ top: buttonBottom - visibleBottom, behavior: "smooth" });
