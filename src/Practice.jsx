@@ -1406,6 +1406,23 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
   const [betMode, setBetMode] = useState(session.betMode ?? "single");
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
   const startPracticeButtonRef = useRef(null);
+  const scrollStartPracticeIntoView = () => {
+    const scrollButtonAboveKeyboard = () => {
+      const button = startPracticeButtonRef.current;
+      if (!button) return;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const visibleBottom = viewportHeight - 20;
+      const buttonBottom = button.getBoundingClientRect().bottom;
+      if (buttonBottom > visibleBottom) {
+        window.scrollBy({ top: buttonBottom - visibleBottom, behavior: "smooth" });
+      }
+    };
+
+    // iOS Safari finishes resizing its visual viewport after the input receives focus.
+    // Recheck after the keyboard animation so the button is moved above the keyboard,
+    // even when it is technically still inside the larger layout viewport.
+    [350, 650, 950].forEach(delay => window.setTimeout(scrollButtonAboveKeyboard, delay));
+  };
   const [activeDnoProgression, setActiveDnoProgression] = useState(null);
   const [loadingDnoProgression, setLoadingDnoProgression] = useState(false);
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
@@ -1684,7 +1701,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
                 </div>
                 <div className="field" style={{marginTop:10}}>
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
-                  <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={() => window.setTimeout(() => startPracticeButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 400)} placeholder="Enter wager amount" />
+                  <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
                 </div>
                 <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for the next completed match; a loss ends that progression at $0."}</div>
                 {scoringMethod !== "single_game" && betMode === "double_or_nothing" && (
