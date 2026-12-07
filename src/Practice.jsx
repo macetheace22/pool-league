@@ -3188,9 +3188,9 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                       ? -matchAmount
                       : 0;
                   const financial = viewerNetChange > 0
-                    ? `+${viewerNetChange.toFixed(2)}`
+                    ? `+$${viewerNetChange.toFixed(2)}`
                     : viewerNetChange < 0
-                      ? `-${Math.abs(viewerNetChange).toFixed(2)}`
+                      ? `-$${Math.abs(viewerNetChange).toFixed(2)}`
                       : "$0.00";
                   return (
                     <div className="practice-game-history__item" key={matchId}>
