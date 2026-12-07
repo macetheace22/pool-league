@@ -3176,11 +3176,14 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                   const matchWinner = match.winner === "me" ? "Won" : match.winner === "opponent" ? "Lost" : "Draw";
                   const before = Number(match.dno_earned_before ?? 0);
                   const after = match.dno_earned_after == null
-                    ? (match.dno_match_outcome === "interrupted" ? Number(match.dno_progression_result ?? before) : null)
+                    ? (match.dno_match_outcome === "interrupted" ? Number(match.dno_progression_result ?? before) : before)
                     : Number(match.dno_earned_after);
-                  const financial = after == null
-                    ? "$" + before.toFixed(2) + " → in progress"
-                    : "$" + before.toFixed(2) + " → $" + after.toFixed(2);
+                  const netChange = after - before;
+                  const financial = netChange > 0
+                    ? `+${netChange.toFixed(2)}`
+                    : netChange < 0
+                      ? `-${Math.abs(netChange).toFixed(2)}`
+                      : "$0.00";
                   return (
                     <div className="practice-game-history__item" key={matchId}>
                       <button type="button" className="practice-game-history__trigger practice-match-history__trigger"
@@ -3190,7 +3193,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
                         <span className="practice-game-history__score">{match.my_score ?? 0} – {match.opponent_score ?? 0}</span>
                         <span className={`practice-game-history__outcome${matchWinner === "Won" ? " is-won" : matchWinner === "Lost" ? " is-lost" : ""}`}>{matchWinner}</span>
                         <span className={`practice-game-history__chevron${matchWinner === "Won" ? " is-won" : matchWinner === "Lost" ? " is-lost" : ""}`}>{expanded ? "Hide games −" : "View games +"}</span>
-                        <span className={`practice-match-history__financial${matchWinner === "Won" ? " is-won" : matchWinner === "Lost" ? " is-lost" : ""}`}>
+                        <span className={`practice-match-history__financial${netChange < 0 ? " is-lost" : " is-won"}`}>
                           {financial}
                         </span>
                       </button>
