@@ -110,7 +110,7 @@ export function buildRecentActivity(teamOverviews, practiceGames, playerNum = nu
     const timestamp = game.played_at || game.completed_at || game.created_at || null;
     const dnoStatus = dnoProgressionHistoryStatus(game);
     const net = Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
-    const wagerAmount = game.bet_mode === "double_or_nothing" ? dnoStatus?.amount : net;
+    const wagerAmount = game.bet_mode === "double_or_nothing" ? dnoStatus?.amount : game.winner != null ? net : null;
     const wagerColor = game.bet_mode === "double_or_nothing" ? dnoStatus?.color : (net >= 0 ? "#5FCF9E" : "#F87171");
     return {
       key: `practice:${game.id}`, type: "practice", timestamp, typeLabel: "Practice",
@@ -120,7 +120,7 @@ export function buildRecentActivity(teamOverviews, practiceGames, playerNum = nu
       gamesLabel: game.practice_type !== "skills_drills" ? `${game.game_wins ?? 0}–${game.game_losses ?? 0}` : null,
       wagerLabel: game.practice_type === "opponent" && wagerAmount != null ? `${wagerAmount > 0 ? "+" : wagerAmount < 0 ? "−" : ""}$${Math.abs(wagerAmount).toFixed(2)}` : null,
       wagerColor,
-      outcomeLabel: game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
+      outcomeLabel: game.bet_mode === "double_or_nothing" && game.dno_match_outcome === "interrupted" ? "Interrupted" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
       resultLabel: game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
     };
   });
