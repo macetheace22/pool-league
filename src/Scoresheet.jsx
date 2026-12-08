@@ -735,7 +735,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
         <div className="practice-scoresheet__section">
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
             <div className="practice-scoresheet__section-title">Game-by-game results</div>
-            {game.bet_mode === "double_or_nothing" && <div className="practice-wager-editor__hint">Editing DNO game results is temporarily unavailable because it must recalculate the entire progression, including later matches. Your existing results remain unchanged.</div>}
+            
             {canEditWagers && results.length > 0 && !editingWagers && <button type="button" className="scoresheet-detail-options__toggle" onClick={beginWagerEdit}>Edit Wagers</button>}
           </div>
           {results.length === 0 ? <div className="practice-scoresheet__empty">No individual game results were saved.</div> : (
