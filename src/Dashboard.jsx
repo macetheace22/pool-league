@@ -260,7 +260,7 @@ export function Home() {
               <>
                 <div className="recent-activity-groups">
                   {recentActivityGroups.map(group => {
-                    const expanded = expandedRecentActivityType === group.type;
+                    const expanded = expandedRecentActivityType === "all" || expandedRecentActivityType === group.type;
                     return (
                       <section key={group.type} className="recent-activity-group">
                         <button
@@ -314,7 +314,12 @@ export function Home() {
                   })}
                 </div>
                 {recentActivity.length > 4 && (
-                  <button type="button" className="link-btn" style={{marginTop:8}} onClick={() => setShowAllRecentActivity(value => !value)}>
+                  <button type="button" className="link-btn" style={{marginTop:8}} onClick={() => {
+                    const nextShowAll = !showAllRecentActivity;
+                    setShowAllRecentActivity(nextShowAll);
+                    setExpandedRecentActivityType(nextShowAll ? "all" : null);
+                    setExpandedRecentActivityKey(null);
+                  }}>
                     {showAllRecentActivity ? "Show less" : `View all activity (${Math.min(recentActivity.length, 10)})`}
                   </button>
                 )}
