@@ -124,8 +124,7 @@ export function Home() {
   const [teamOverviews, setTeamOverviews] = useState(undefined);
   const [snapshotStats, setSnapshotStats] = useState(undefined); // undefined = loading/n-a, null = no player_num linked
   const [recentPracticeGames, setRecentPracticeGames] = useState(undefined); // undefined = loading, [] = none
-  const [showAllRecentActivity, setShowAllRecentActivity] = useState(false);
-  const [expandedRecentActivityType, setExpandedRecentActivityType] = useState(null);
+  const [recentActivityView, setRecentActivityView] = useState("hidden");
   const [expandedRecentActivityKey, setExpandedRecentActivityKey] = useState(null);
 
   useEffect(() => {
@@ -174,7 +173,7 @@ export function Home() {
   const showTeamLabels = (teamOverviews ?? []).length > 1;
 
   const recentActivity = buildRecentActivity(teamOverviews ?? [], recentPracticeGames ?? []);
-  const recentActivityGroups = groupRecentActivity(recentActivity, showAllRecentActivity ? 10 : 4);
+  const recentActivityGroups = groupRecentActivity(recentActivity, recentActivityView === "all" ? 10 : 4);
   const captainMakeups = listCaptainPendingMakeups(teamOverviews ?? [], getCaptainTeamIds(profile));
   const homeLoading = !!profile && (teamOverviews === undefined || snapshotStats === undefined || recentPracticeGames === undefined);
 
@@ -258,25 +257,17 @@ export function Home() {
               <div className="dash-empty">No recent league or practice activity yet.</div>
             ) : (
               <>
-                <div className="recent-activity-groups">
-                  {recentActivityGroups.map(group => {
-                    const expanded = expandedRecentActivityType === "all" || expandedRecentActivityType === group.type;
-                    return (
+                {recentActivityView !== "hidden" && (
+                  <div className="recent-activity-groups">
+                    {recentActivityGroups.map(group => (
                       <section key={group.type} className="recent-activity-group">
-                        <button
-                          type="button"
-                          className="recent-activity-group__header"
-                          aria-expanded={expanded}
-                          onClick={() => setExpandedRecentActivityType(current => current === group.type ? null : group.type)}
-                        >
+                        <div className="recent-activity-group__header" aria-label={group.typeLabel}>
                           <span>{group.typeLabel}</span>
                           <span className="recent-activity-group__count">{group.items.length}</span>
-                          <ChevronRight size={14} color="#6A6A6A" style={{marginLeft:"auto",transform:expanded ? "rotate(90deg)" : "none"}} />
-                        </button>
-                        {expanded && (
-                          <div className="recent-activity-group__items">
-                            {group.items.map(item => (
-                              <div key={item.key} className="recent-activity-item">
+                        </div>
+                        <div className="recent-activity-group__items">
+                          {group.items.map(item => (
+                            <div key={item.key} className="recent-activity-item">
                               <button
                                 type="button"
                                 className="match-row recent-activity-row"
@@ -305,24 +296,40 @@ export function Home() {
                                   />
                                 </div>
                               )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                            </div>
+                          ))}
+                        </div>
                       </section>
-                    );
-                  })}
-                </div>
-                {recentActivity.length > 4 && (
-                  <button type="button" className="link-btn" style={{marginTop:8}} onClick={() => {
-                    const nextShowAll = !showAllRecentActivity;
-                    setShowAllRecentActivity(nextShowAll);
-                    setExpandedRecentActivityType("all");
-                    setExpandedRecentActivityKey(null);
-                  }}>
-                    {showAllRecentActivity ? "Show less" : `View all activity (${Math.min(recentActivity.length, 10)})`}
-                  </button>
+                    ))}
+                  </div>
                 )}
+                <div style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:8}}>
+                  {recentActivityView === "hidden" ? (
+                    <button type="button" className="link-btn" onClick={() => {
+                      setRecentActivityView("recent");
+                      setExpandedRecentActivityKey(null);
+                    }}>Expand</button>
+                  ) : (
+                    <>
+                      {recentActivityView === "recent" && recentActivity.length > 4 && (
+                        <button type="button" className="link-btn" onClick={() => {
+                          setRecentActivityView("all");
+                          setExpandedRecentActivityKey(null);
+                        }}>View all activity ({Math.min(recentActivity.length, 10)})</button>
+                      )}
+                      {recentActivityView === "all" && (
+                        <button type="button" className="link-btn" onClick={() => {
+                          setRecentActivityView("recent");
+                          setExpandedRecentActivityKey(null);
+                        }}>Show less</button>
+                      )}
+                      <button type="button" className="link-btn" onClick={() => {
+                        setRecentActivityView("hidden");
+                        setExpandedRecentActivityKey(null);
+                      }}>Hide all</button>
+                    </>
+                  )}
+                </div>
               </>
             )}
           </DashCard>
