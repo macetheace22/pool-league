@@ -448,9 +448,9 @@ function TeamColumn({ teamName, rollups, team, isMasters, format, ratingTotal, b
   );
 }
 
-export default function Scoresheet({ match, practiceGame = null, profile = null, onClose, closeLabel = "Back to History", canEditWagers = false, canEditGameResults = false, onWagersUpdated }) {
+export default function Scoresheet({ match, practiceGame = null, profile = null, onClose, closeLabel = "Back to History", canEditWagers = false, canEditGameResults = false, dnoEditBlocked = false, onWagersUpdated }) {
   return practiceGame
-    ? <PracticeScoresheetView game={practiceGame} profile={profile} onClose={onClose} closeLabel={closeLabel} canEditWagers={canEditWagers} canEditGameResults={canEditGameResults} onWagersUpdated={onWagersUpdated} />
+    ? <PracticeScoresheetView game={practiceGame} profile={profile} onClose={onClose} closeLabel={closeLabel} canEditWagers={canEditWagers} canEditGameResults={canEditGameResults} dnoEditBlocked={dnoEditBlocked} onWagersUpdated={onWagersUpdated} />
     : <LeagueScoresheet match={match} onClose={onClose} closeLabel={closeLabel} />;
 }
 
@@ -587,7 +587,7 @@ function practiceScoringMethodLabel(key) {
   return ({ race_to_points: "Race to Points", race_to_games: "Race to Games", best_of_games: "Best of X Games" })[key] ?? "Practice";
 }
 
-function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWagers = false, canEditGameResults = false, onWagersUpdated }) {
+function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWagers = false, canEditGameResults = false, dnoEditBlocked = false, onWagersUpdated }) {
   const [results, setResults] = useState(undefined);
   const [events, setEvents] = useState(undefined);
   const [error, setError] = useState("");
@@ -735,9 +735,9 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
         <div className="practice-scoresheet__section">
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
             <div className="practice-scoresheet__section-title">Game-by-game results</div>
-            {game.bet_mode === "double_or_nothing" && <div className="practice-wager-editor__hint">Editing DNO game results is temporarily unavailable because it must recalculate the entire progression, including later matches. Your existing results remain unchanged.</div>}
             {canEditWagers && results.length > 0 && !editingWagers && <button type="button" className="scoresheet-detail-options__toggle" onClick={beginWagerEdit}>Edit Wagers</button>}
           </div>
+          {dnoEditBlocked && <div className="practice-wager-editor__hint">Editing this DNO match is unavailable because later matches already exist in this progression. Correcting it would require recalculating those later matches, which is not yet supported. Your existing results remain unchanged.</div>}
           {results.length === 0 ? <div className="practice-scoresheet__empty">No individual game results were saved.</div> : (
             <div className="practice-scoresheet__table-wrap">
               <table className="practice-scoresheet__table">

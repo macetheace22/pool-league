@@ -623,8 +623,29 @@ export default function Practice() {
 }
 
 // ─── Landing ────────────────────────────────────────────────────────────────
+// Match the ordering used by recalculate_dno_progression. Any later match,
+// including an unfinished one, makes a historical correction unsafe because
+// the current recalculation routine only rebuilds completed matches.
+function hasLaterDnoMatch(game, allGames) {
+  if (game.bet_mode !== "double_or_nothing") return false;
+  if (!game.dno_progression_id) return true;
+  const currentCompleted = game.completed_at ? Date.parse(game.completed_at) : Number.POSITIVE_INFINITY;
+  const currentPlayed = Date.parse(game.played_at ?? 0) || 0;
+  return allGames.some(candidate => {
+    if (String(candidate.id) === String(game.id)
+      || String(candidate.dno_progression_id) !== String(game.dno_progression_id)) return false;
+    if (!candidate.completed_at) return true;
+    const candidateCompleted = Date.parse(candidate.completed_at);
+    if (candidateCompleted !== currentCompleted) return candidateCompleted > currentCompleted;
+    const candidatePlayed = Date.parse(candidate.played_at ?? 0) || 0;
+    if (candidatePlayed !== currentPlayed) return candidatePlayed > currentPlayed;
+    return String(candidate.id) > String(game.id);
+  });
+}
+
 function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, activeDnoResumes, onStart, onResume, onResumeDno, onLinked, onWagersUpdated }) {
   const dnoShares = allocateDnoProgressionShares(history ?? []);
+  const allPracticeGames = [...(history ?? []), ...(unfinishedGames ?? [])];
   // DNO unfinished matches are resumed from the single progression entry,
   // which opens the saved match automatically when one exists. Do not show
   // the same match again in the generic unfinished-practice card.
@@ -853,7 +874,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                   <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
                 </button>
               </div>
-              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
+              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} canEditGameResults={g.wager_model === "match" && !hasLaterDnoMatch(g, allPracticeGames)} dnoEditBlocked={hasLaterDnoMatch(g, allPracticeGames)} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
             </div>
           ))}
           {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
