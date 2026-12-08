@@ -130,7 +130,7 @@ export function ActiveSessionProvider({ children }) {
     };
   }, [activeSession?.type, activeSession?.data?.session?.gameId, profileId, isViewingSession]);
 
-  const value = useMemo(() => ({ activeSession, setActiveSession, clearActiveSession }), [activeSession, setActiveSession, clearActiveSession]);
+  const value = useMemo(() => ({ activeSession, setActiveSession, clearActiveSession, showOpenPracticeIndicator }), [activeSession, setActiveSession, clearActiveSession, showOpenPracticeIndicator]);
   return (
     <ActiveSessionContext.Provider value={value}>
       {children}
