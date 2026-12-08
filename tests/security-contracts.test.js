@@ -1799,12 +1799,16 @@ describe("practice-only signup approval", () => {
 });
 
 describe("historical DNO scoresheet game editing", () => {
-  it("allows corrections from Practice history and removes the obsolete DNO editing warning", () => {
+  it("allows DNO corrections only when no later match exists in the progression", () => {
     const practice = read("src/Practice.jsx");
     const scoresheet = read("src/Scoresheet.jsx");
-    expect(practice).toContain('canEditGameResults={g.wager_model === "match"}');
-    expect(practice).not.toContain('canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"}');
-    expect(scoresheet).not.toContain("Editing DNO game results is temporarily unavailable");
+    const migration = read("supabase/migrations/20261208173000_guard_dno_history_edits_with_later_matches.sql");
+    expect(practice).toContain("function hasLaterDnoMatch(game, allGames)");
+    expect(practice).toContain("canEditGameResults={g.wager_model === \"match\" && !hasLaterDnoMatch(g, allPracticeGames)}");
+    expect(scoresheet).toContain("Editing this DNO match is unavailable because later matches already exist in this progression.");
     expect(scoresheet).toContain("Save Game Changes");
+    expect(migration).toContain("later_game.dno_progression_id = v_parent.dno_progression_id");
+    expect(migration).toContain("later_game.completed_at is null");
+    expect(migration).toContain("No changes were made.");
   });
 });
