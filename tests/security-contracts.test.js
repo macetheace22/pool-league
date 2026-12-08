@@ -1797,3 +1797,14 @@ describe("practice-only signup approval", () => {
     expect(migration).not.toContain("v_profile_role := 'captain'");
   });
 });
+
+describe("historical DNO scoresheet game editing", () => {
+  it("allows corrections from Practice history and removes the obsolete DNO editing warning", () => {
+    const practice = read("src/Practice.jsx");
+    const scoresheet = read("src/Scoresheet.jsx");
+    expect(practice).toContain('canEditGameResults={g.wager_model === "match"}');
+    expect(practice).not.toContain('canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"}');
+    expect(scoresheet).not.toContain("Editing DNO game results is temporarily unavailable");
+    expect(scoresheet).toContain("Save Game Changes");
+  });
+});
