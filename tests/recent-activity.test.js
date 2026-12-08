@@ -5,14 +5,14 @@ describe("Recent Activity feed", () => {
   it("combines league matches and Practice sessions in newest-first order", () => {
     const items = buildRecentActivity([
       { team: { id: "team-a", name: "Team A" }, myCompleted: [
-        { id: "match-1", division_id: "division-a", team_home_id: "team-a", team_home_points: 8, team_away_points: 4, team_away_name: "Team B", confirmed_at: "2026-10-02T20:00:00Z", week_date: "10/2/2026" },
+        { id: "match-1", division_id: "division-a", team_home_id: "team-a", team_home_points: 8, team_away_points: 4, team_away_name: "Team B", confirmed_at: "2026-10-02T20:00:00Z", week_date: "10/2/2026", state: { sets: [{ playerHome: { num: "12" }, playerAway: { num: "34" }, racks: [{ home: 1, away: 0 }, { home: 0, away: 1 }, { home: 1, away: 0 }] }] } },
       ] },
     ], [
-      { id: "practice-1", opponent_name: "Jordan", played_at: "2026-10-03T20:00:00Z", winner: "me" },
-    ]);
+      { id: "practice-1", opponent_name: "Jordan", played_at: "2026-10-03T20:00:00Z", winner: "me", practice_type: "opponent", my_score: 9, opponent_score: 6, game_wins: 3, game_losses: 2, my_winnings: 20, opponent_winnings: 0 },
+    ], "12");
     expect(items.map(item => item.key)).toEqual(["practice:practice-1", "league:match-1:team-a"]);
-    expect(items[0]).toMatchObject({ title: "Practice vs Jordan", resultLabel: "Won" });
-    expect(items[1]).toMatchObject({ title: "vs Team B", typeLabel: "League", divisionId: "division-a", resultLabel: "8 – 4" });
+    expect(items[0]).toMatchObject({ title: "Practice vs Jordan", resultLabel: "Won", dateLabel: "10/3/2026", scoreLabel: "9 – 6", gamesLabel: "3–2", wagerLabel: "+$20.00", wagerColor: "#5FCF9E", outcomeLabel: "Won" });
+    expect(items[1]).toMatchObject({ title: "vs Team B", typeLabel: "League", divisionId: "division-a", resultLabel: "8 – 4", scoreLabel: "8 – 4", gamesLabel: "2–1", outcomeLabel: "Won" });
   });
 
   it("uses the signed-in player's team perspective for away matches", () => {
@@ -26,9 +26,9 @@ describe("Recent Activity feed", () => {
 
   it("marks Practice activity with its play type", () => {
     const [item] = buildRecentActivity([], [
-      { id: "practice-3", opponent_name: "Alex", played_at: "2026-10-04T20:00:00Z", winner: "opponent" },
+      { id: "practice-3", opponent_name: "Alex", played_at: "2026-10-04T20:00:00Z", winner: "opponent", practice_type: "opponent", my_winnings: 0, opponent_winnings: 15 },
     ]);
-    expect(item).toMatchObject({ type: "practice", typeLabel: "Practice", title: "Practice vs Alex" });
+    expect(item).toMatchObject({ type: "practice", typeLabel: "Practice", title: "Practice vs Alex", outcomeLabel: "Lost", wagerLabel: "−$15.00", wagerColor: "#F87171" });
   });
 
   it("includes completed Skills & Drills sessions without an opponent name", () => {

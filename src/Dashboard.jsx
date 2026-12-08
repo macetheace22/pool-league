@@ -13,6 +13,7 @@ import { getActiveTeamIds, getCaptainTeamIds, isCaptainOfTeam } from "./teamMemb
 import { listCaptainPendingMakeups } from "./captainMakeups";
 import TeamContextSelector from "./TeamContextSelector";
 import Scoresheet from "./Scoresheet";
+import { dnoProgressionHistoryStatus } from "./practiceOpponentShortcuts";
 
 // Free-text schedule dates are typically M/D/YYYY (same format used
 // throughout the rest of the app) -- an unparseable value is treated as
@@ -74,43 +75,56 @@ export function groupRecentActivity(items, limit = 4) {
     );
 }
 
-export function buildRecentActivity(teamOverviews, practiceGames) {
+export function buildRecentActivity(teamOverviews, practiceGames, playerNum = null) {
   const leagueItems = (teamOverviews ?? []).flatMap(overview =>
     (overview.myCompleted ?? []).map(match => {
       const isHome = match.team_home_id === overview.team.id;
       const myPoints = isHome ? match.team_home_points : match.team_away_points;
       const opponentPoints = isHome ? match.team_away_points : match.team_home_points;
       const opponent = isHome ? match.team_away_name : match.team_home_name;
+      const sets = (match.state?.sets ?? []).filter(set => set?.playerHome && set?.playerAway && (String(set.playerHome.num) === String(playerNum) || String(set.playerAway.num) === String(playerNum)));
+      const rackTotals = sets.reduce((totals, set) => {
+        const playerIsHome = String(set.playerHome.num) === String(playerNum);
+        for (const rack of set.racks ?? []) {
+          const mine = Number(playerIsHome ? rack.home : rack.away);
+          const theirs = Number(playerIsHome ? rack.away : rack.home);
+          if (!Number.isFinite(mine) || !Number.isFinite(theirs) || mine === theirs) continue;
+          if (mine > theirs) totals.wins++; else totals.losses++;
+        }
+        return totals;
+      }, { wins: 0, losses: 0 });
       const timestamp = match.confirmed_at || match.created_at || null;
       return {
-        key: `league:${match.id}:${overview.team.id}`,
-        type: "league",
-        timestamp,
+        key: `league:${match.id}:${overview.team.id}`, type: "league", timestamp,
         title: `${(teamOverviews ?? []).length > 1 ? `${overview.team.name} — ` : ""}vs ${opponent || "Opponent"}`,
         dateLabel: match.week_date || (timestamp ? new Date(timestamp).toLocaleDateString() : "Date unavailable"),
-        divisionId: match.division_id ?? null,
-        typeLabel: "League",
-        resultLabel: match.is_makeup_pending ? "Makeup Pending"
-          : myPoints != null && opponentPoints != null ? `${myPoints} – ${opponentPoints}` : "Result unavailable",
+        divisionId: match.division_id ?? null, typeLabel: "League",
+        scoreLabel: myPoints != null && opponentPoints != null ? `${myPoints} – ${opponentPoints}` : "—",
+        gamesLabel: sets.length ? `${rackTotals.wins}–${rackTotals.losses}` : "—",
+        outcomeLabel: match.is_makeup_pending ? "Makeup Pending" : myPoints != null && opponentPoints != null ? (myPoints > opponentPoints ? "Won" : myPoints < opponentPoints ? "Lost" : "Tied") : "Completed",
+        resultLabel: match.is_makeup_pending ? "Makeup Pending" : myPoints != null && opponentPoints != null ? `${myPoints} – ${opponentPoints}` : "Result unavailable",
       };
     })
   );
   const practiceItems = (practiceGames ?? []).map(game => {
     const timestamp = game.played_at || game.completed_at || game.created_at || null;
+    const dnoStatus = dnoProgressionHistoryStatus(game);
+    const net = Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
+    const wagerAmount = game.bet_mode === "double_or_nothing" ? dnoStatus?.amount : game.winner != null ? net : null;
+    const wagerColor = game.bet_mode === "double_or_nothing" ? dnoStatus?.color : (net >= 0 ? "#5FCF9E" : "#F87171");
     return {
-      key: `practice:${game.id}`,
-      type: "practice",
-      timestamp,
-      typeLabel: "Practice",
+      key: `practice:${game.id}`, type: "practice", timestamp, typeLabel: "Practice",
       title: game.practice_type === "skills_drills" ? "Skills & Drills" : `Practice vs ${game.opponent_name || "Opponent"}`,
       dateLabel: timestamp ? new Date(timestamp).toLocaleDateString() : "Date unavailable",
+      scoreLabel: game.practice_type !== "skills_drills" ? `${game.my_score ?? 0} – ${game.opponent_score ?? 0}` : null,
+      gamesLabel: game.practice_type !== "skills_drills" ? `${game.game_wins ?? 0}–${game.game_losses ?? 0}` : null,
+      wagerLabel: game.practice_type === "opponent" && wagerAmount != null ? `${wagerAmount > 0 ? "+" : wagerAmount < 0 ? "−" : ""}$${Math.abs(wagerAmount).toFixed(2)}` : null,
+      wagerColor,
+      outcomeLabel: game.bet_mode === "double_or_nothing" && game.dno_match_outcome === "interrupted" ? "Interrupted" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
       resultLabel: game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
     };
   });
-  return [...leagueItems, ...practiceItems].sort((a, b) =>
-    (b.timestamp ? new Date(b.timestamp).getTime() : 0) -
-    (a.timestamp ? new Date(a.timestamp).getTime() : 0)
-  );
+  return [...leagueItems, ...practiceItems].sort((a, b) => (b.timestamp ? new Date(b.timestamp).getTime() : 0) - (a.timestamp ? new Date(a.timestamp).getTime() : 0));
 }
 
 // ─── Home ───────────────────────────────────────────────────────────────────
@@ -172,7 +186,7 @@ export function Home() {
   }).filter(Boolean).sort((a, b) => a._date - b._date);
   const showTeamLabels = (teamOverviews ?? []).length > 1;
 
-  const recentActivity = buildRecentActivity(teamOverviews ?? [], recentPracticeGames ?? []);
+  const recentActivity = buildRecentActivity(teamOverviews ?? [], recentPracticeGames ?? [], profile?.player_num ?? null);
   const recentActivityGroups = groupRecentActivity(recentActivity, recentActivityView === "all" ? 10 : recentActivityView === "recent" ? 4 : 2);
   const captainMakeups = listCaptainPendingMakeups(teamOverviews ?? [], getCaptainTeamIds(profile));
   const homeLoading = !!profile && (teamOverviews === undefined || snapshotStats === undefined || recentPracticeGames === undefined);
@@ -277,7 +291,14 @@ export function Home() {
                               >
                                 <span style={{minWidth:0,flex:1,textAlign:"left"}}>
                                   <span className="match-row__opponent" style={{display:"block"}}>{item.title}</span>
-                                  <span className="match-row__meta"><Calendar size={10} /> {item.dateLabel} · {item.resultLabel}</span>
+                                  <span className="match-row__meta"><Calendar size={10} /> {item.dateLabel} · <span style={{color:item.outcomeLabel === "Won" ? "#5FCF9E" : item.outcomeLabel === "Lost" ? "#F87171" : "#A3A3A3",fontWeight:700}}>{item.outcomeLabel}</span></span>
+{(item.scoreLabel || item.gamesLabel || item.wagerLabel) && (
+  <span className="match-row__meta" style={{display:"block",marginTop:3}}>
+    {item.scoreLabel ? `Score ${item.scoreLabel}` : ""}
+    {item.gamesLabel ? `${item.scoreLabel ? " · " : ""}Games ${item.gamesLabel}` : ""}
+    {item.wagerLabel ? <><span> · Wager </span><span style={{color:item.wagerColor ?? "#A3A3A3",fontWeight:700}}>{item.wagerLabel}</span></> : ""}
+  </span>
+)}
                                 </span>
                                 <ChevronRight size={14} color="#6A6A6A" style={{transform: expandedRecentActivityKey === item.key ? "rotate(90deg)" : "none"}} />
                               </button>
