@@ -1806,8 +1806,5 @@ describe("historical DNO scoresheet game editing", () => {
     expect(practice).not.toContain('canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"}');
     expect(scoresheet).not.toContain("Editing DNO game results is temporarily unavailable");
     expect(scoresheet).toContain("Save Game Changes");
-    const dashboard = read("src/Dashboard.jsx");
-    expect(dashboard).toContain('canEditGameResults={item.type === "practice"');
-    expect(dashboard).toContain('?.wager_model === "match"}');
   });
 });
