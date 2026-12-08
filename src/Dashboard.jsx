@@ -312,6 +312,7 @@ export function Home() {
                                       ? (recentPracticeGames ?? []).find(game => String(game.id) === String(item.key.split(":")[1]))
                                       : null}
                                     profile={profile}
+                                    canEditGameResults={item.type === "practice" && (recentPracticeGames ?? []).find(game => String(game.id) === String(item.key.split(":")[1]))?.wager_model === "match"}
                                     onClose={() => setExpandedRecentActivityKey(null)}
                                     closeLabel="Collapse details"
                                   />
