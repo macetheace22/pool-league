@@ -124,7 +124,7 @@ export function Home() {
   const [teamOverviews, setTeamOverviews] = useState(undefined);
   const [snapshotStats, setSnapshotStats] = useState(undefined); // undefined = loading/n-a, null = no player_num linked
   const [recentPracticeGames, setRecentPracticeGames] = useState(undefined); // undefined = loading, [] = none
-  const [recentActivityView, setRecentActivityView] = useState("hidden");
+  const [recentActivityView, setRecentActivityView] = useState("preview");
   const [expandedRecentActivityKey, setExpandedRecentActivityKey] = useState(null);
 
   useEffect(() => {
@@ -173,7 +173,7 @@ export function Home() {
   const showTeamLabels = (teamOverviews ?? []).length > 1;
 
   const recentActivity = buildRecentActivity(teamOverviews ?? [], recentPracticeGames ?? []);
-  const recentActivityGroups = groupRecentActivity(recentActivity, recentActivityView === "all" ? 10 : 4);
+  const recentActivityGroups = groupRecentActivity(recentActivity, recentActivityView === "all" ? 10 : recentActivityView === "recent" ? 4 : 2);
   const captainMakeups = listCaptainPendingMakeups(teamOverviews ?? [], getCaptainTeamIds(profile));
   const homeLoading = !!profile && (teamOverviews === undefined || snapshotStats === undefined || recentPracticeGames === undefined);
 
@@ -257,7 +257,7 @@ export function Home() {
               <div className="dash-empty">No recent league or practice activity yet.</div>
             ) : (
               <>
-                {recentActivityView !== "hidden" && (
+                {(
                   <div className="recent-activity-groups">
                     {recentActivityGroups.map(group => (
                       <section key={group.type} className="recent-activity-group">
@@ -304,7 +304,7 @@ export function Home() {
                   </div>
                 )}
                 <div style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:8}}>
-                  {recentActivityView === "hidden" ? (
+                  {recentActivityView === "preview" ? (
                     <button type="button" className="link-btn" onClick={() => {
                       setRecentActivityView("recent");
                       setExpandedRecentActivityKey(null);
@@ -324,7 +324,7 @@ export function Home() {
                         }}>Show less</button>
                       )}
                       <button type="button" className="link-btn" onClick={() => {
-                        setRecentActivityView("hidden");
+                        setRecentActivityView("preview");
                         setExpandedRecentActivityKey(null);
                       }}>Hide all</button>
                     </>
