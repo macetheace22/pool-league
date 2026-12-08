@@ -317,7 +317,7 @@ export function Home() {
                   <button type="button" className="link-btn" style={{marginTop:8}} onClick={() => {
                     const nextShowAll = !showAllRecentActivity;
                     setShowAllRecentActivity(nextShowAll);
-                    setExpandedRecentActivityType(nextShowAll ? "all" : null);
+                    setExpandedRecentActivityType("all");
                     setExpandedRecentActivityKey(null);
                   }}>
                     {showAllRecentActivity ? "Show less" : `View all activity (${Math.min(recentActivity.length, 10)})`}
