@@ -5,6 +5,7 @@ import {
   Newspaper, Wrench, AlertCircle, Users, Check, TrendingUp, Settings2, Upload,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { useActiveSession } from "./ActiveSessionContext";
 import { PageHeader, TabBar, navItemsForRole, LEAGUE_NAV_ITEMS, shellCss, AccessDenied } from "./Shell";
 import { css, Loader } from "./AdminApp";
 import * as db from "./db";
@@ -115,6 +116,7 @@ export function buildRecentActivity(teamOverviews, practiceGames) {
 // ─── Home ───────────────────────────────────────────────────────────────────
 export function Home() {
   const { profile } = useAuth();
+  const { showOpenPracticeIndicator } = useActiveSession();
   const navigate = useNavigate();
   // undefined = loading, [] = not linked to any current team. One entry per
   // Teams the user currently plays on or captains. Captain assignments are
@@ -193,7 +195,7 @@ export function Home() {
       <style>{shellCss}</style>
       <style>{dashboardCss}</style>
       <PageHeader title="Home" subtitle={profile ? `Welcome, ${[profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username}` : undefined} hideBack />
-      <div className="tab-content">
+      <div className="tab-content" style={showOpenPracticeIndicator ? { paddingBottom: "calc(210px + env(safe-area-inset-bottom, 0px))" } : undefined}>
         {homeLoading ? <Loader /> : <>
         {captainMakeups.length > 0 && (
           <DashCard icon={AlertCircle} title="Pending Makeups">
