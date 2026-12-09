@@ -717,7 +717,9 @@ export async function createPracticePlayerInviteCode(playerNum) {
   });
   if (error) {
     const message = error.message ?? "";
-    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { error: "This player number is already linked to an account." };
+    // The invite RPC checks the authoritative profiles.player_num link.
+    // An existing account means no invite is needed.
+    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };
     if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
     if (message.includes("NOT_AUTHORIZED")) return { error: "You are not authorized to issue this IBA player invite." };
     return { error: "The invite code could not be created. Please try again." };
