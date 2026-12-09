@@ -266,8 +266,7 @@ export function Home() {
           </DashCard>
         )}
 
-        {(getActiveTeamIds(profile).length > 0 || profile?.player_num) && (
-          <DashCard icon={Calendar} title="Recent Activity">
+        <DashCard icon={Calendar} title="Recent Activity">
             {recentActivity.length === 0 ? (
               <div className="dash-empty">No recent league or practice activity yet.</div>
             ) : (
@@ -354,7 +353,6 @@ export function Home() {
               </>
             )}
           </DashCard>
-        )}
         </>}
       </div>
       <TabBar />
