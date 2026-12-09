@@ -590,6 +590,11 @@ export default function Practice() {
   }
   if (phase === "play") {
     return wrap(<PlayStep profile={profile} session={session} setSession={setSession}
+      availablePracticeMatches={unfinishedGames ?? []}
+      onSwitchMatch={(gameId) => {
+        setPhase("resume");
+        navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true });
+      }}
       onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }}
       onDnoEnded={async () => {
         // end_dno_progression already closes every match in the progression
@@ -2125,7 +2130,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
 }
 
 // ─── Step 5: play (running tally) ───────────────────────────────────────────
-function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinueDno, onDeleteDnoProgression, onBack, onReturnToPracticeHome, onDiscard }) {
+function PlayStep({ profile, session, setSession, availablePracticeMatches = [], onSwitchMatch, onDone, onDnoEnded, onContinueDno, onDeleteDnoProgression, onBack, onReturnToPracticeHome, onDiscard }) {
   const [recordStatus, setRecordStatus] = useState("checking");
   const [recordError, setRecordError] = useState("");
   const [recordAttempt, setRecordAttempt] = useState(0);
@@ -2952,6 +2957,33 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
     <>
       <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} />
       <div className="tab-content">
+        {availablePracticeMatches.some(game => String(game.id) !== String(session.gameId) && game.practice_type === "opponent") && (
+          <div className="card" style={{marginBottom:10}}>
+            <div className="form-label" style={{marginBottom:6}}>Switch Active Practice Match</div>
+            <select
+              className="input"
+              value={String(session.gameId ?? "")}
+              onChange={event => {
+                const nextGameId = event.target.value;
+                if (nextGameId && nextGameId !== String(session.gameId ?? "")) onSwitchMatch?.(nextGameId);
+              }}
+              disabled={recordStatus !== "ready" || savingResult}
+              aria-label="Switch active practice match"
+            >
+              <option value={String(session.gameId ?? "")}>Current · vs {session.opponentName || "Opponent"}</option>
+              {availablePracticeMatches
+                .filter(game => game.practice_type === "opponent" && String(game.id) !== String(session.gameId))
+                .map(game => (
+                  <option key={game.id} value={String(game.id)}>
+                    vs {game.opponent_name || "Opponent"} · {game.bet_mode === "double_or_nothing" ? "Double or Nothing" : gameTypeLabel(game.game_type)}
+                  </option>
+                ))}
+            </select>
+            <div style={{fontSize:10.5,color:"#888",marginTop:5}}>
+              Switching loads the selected match's saved score and shot history. It does not end or change either match.
+            </div>
+          </div>
+        )}
         {recordStatus === "checking" && <div className="card"><Loader /><div className="card__title">Preparing your practice game…</div></div>}
         {recordStatus === "error" && (
           <div className="card">
