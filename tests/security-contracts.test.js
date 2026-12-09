@@ -683,6 +683,15 @@ describe("Section 103 linked practice history read access", () => {
 });
 
 
+  it("hides the IBA invite when the selected player number is already claimed", () => {
+    const practice = read("src/Practice.jsx");
+    const db = read("src/db.js");
+    expect(db).toContain('if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };');
+    expect(practice).toContain("result?.alreadyLinked");
+    expect(practice).toContain("opponentPlayerAccountLinked");
+    expect(practice).toContain("!playerInviteChecking");
+  });
+
 describe("Section 105 account full names and identity validation", () => {
   it("requires first and last name at signup and validates player invite names before account creation", () => {
     const auth = read("src/AuthContext.jsx");
