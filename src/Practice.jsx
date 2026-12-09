@@ -147,6 +147,10 @@ export default function Practice() {
         // restore the latest completed match's result panel so the DNO controls
         // (Edit Last Game / Continue / End) remain available.
         const unfinished = await db.listMyUnfinishedPracticeGames(profile.id);
+        // Keep the switcher in sync with the same authoritative list used to
+        // hydrate this match. This preserves every other unfinished match when
+        // switching between saved sessions (for example, Jason and Chuck).
+        if (!cancelled) setUnfinishedGames(unfinished ?? []);
         let game = (unfinished ?? []).find(item => String(item.id) === String(gameId));
         let activeProgression = null;
         if (!game) {
