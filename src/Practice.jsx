@@ -1137,6 +1137,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
         // If this league player already has a linked Practice identity, carry
         // that link into setup so we don't offer a redundant IBA invite.
         opponentLinkedProfileId: person.practiceOpponent?.linked_profile_id ?? null,
+        opponentPlayerAccountLinked: false,
         opponentClaimCode: "",
         opponentPlayerInviteCode: "",
       }));
@@ -1433,34 +1434,49 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
   const [playerInviteCode, setPlayerInviteCode] = useState(session.opponentPlayerInviteCode ?? "");
   const [playerInviteLoading, setPlayerInviteLoading] = useState(false);
   const [playerInviteError, setPlayerInviteError] = useState("");
+  const [playerInviteChecking, setPlayerInviteChecking] = useState(
+    session.practiceType === "opponent" && session.opponentType === "player" &&
+    !!session.opponentPlayerNum && !session.opponentLinkedProfileId &&
+    !session.opponentPlayerAccountLinked && !session.opponentPlayerInviteCode
+  );
 
-  // Practice routes opponent setup through PracticeSetupStep (phase "config").
-  // Generate the IBA invite here, not in the obsolete GameTypeStep component.
+  // The invite RPC checks profiles.player_num, which is the authoritative IBA
+  // account link. A claimed player number needs no invite even when the older
+  // practice_opponents row has no linked_profile_id.
   useEffect(() => {
     if (session.practiceType !== "opponent" || session.opponentType !== "player" ||
         !session.opponentPlayerNum || session.opponentLinkedProfileId ||
-        session.opponentPlayerInviteCode) return undefined;
+        session.opponentPlayerAccountLinked || session.opponentPlayerInviteCode) {
+      setPlayerInviteChecking(false);
+      return undefined;
+    }
     let cancelled = false;
+    setPlayerInviteChecking(true);
     setPlayerInviteLoading(true);
     setPlayerInviteError("");
     db.createPracticePlayerInviteCode(session.opponentPlayerNum).then(result => {
       if (cancelled) return;
-      if (result?.code) {
+      if (result?.alreadyLinked) {
+        setSession(current => ({ ...current, opponentPlayerAccountLinked: true }));
+      } else if (result?.code) {
         setPlayerInviteCode(result.code);
         setSession(current => ({ ...current, opponentPlayerInviteCode: result.code }));
       } else {
         setPlayerInviteError(result?.error || "A linking code could not be generated for this IBA player.");
       }
       setPlayerInviteLoading(false);
+      setPlayerInviteChecking(false);
     }).catch(error => {
       if (!cancelled) {
         setPlayerInviteError(error?.message || "A linking code could not be generated for this IBA player.");
         setPlayerInviteLoading(false);
+        setPlayerInviteChecking(false);
       }
     });
     return () => { cancelled = true; };
   }, [session.practiceType, session.opponentType, session.opponentPlayerNum,
-      session.opponentLinkedProfileId, session.opponentPlayerInviteCode, setSession]);
+      session.opponentLinkedProfileId, session.opponentPlayerAccountLinked,
+      session.opponentPlayerInviteCode, setSession]);
 
   useEffect(() => {
     if (session.practiceType !== "opponent" || betMode !== "double_or_nothing"
@@ -1620,7 +1636,8 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
     <>
       <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
       <div className="tab-content">
-        {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && !session.opponentLinkedProfileId && (
+        {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && !session.opponentLinkedProfileId &&
+        !session.opponentPlayerAccountLinked && !playerInviteChecking && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
             <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
