@@ -347,7 +347,7 @@ export function Home() {
                       <button type="button" className="link-btn" onClick={() => {
                         setRecentActivityView("preview");
                         setExpandedRecentActivityKey(null);
-                      }}>Hide all</button>
+                      }}>Collapse</button>
                     </>
                   )}
                 </div>
