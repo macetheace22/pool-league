@@ -1834,3 +1834,16 @@ describe("DNO game-result editing scope", () => {
     expect(migration).toContain("No changes were made.");
   });
 });
+
+
+describe("Home Recent Activity visibility", () => {
+  it("shows the activity card for accounts without a team membership or IBA player number", () => {
+    const dashboard = read("src/Dashboard.jsx");
+    const home = dashboard.slice(dashboard.indexOf("export function Home()"), dashboard.indexOf("// ─── Leagues dashboard"));
+    const activityCard = home.indexOf('<DashCard icon={Calendar} title="Recent Activity">');
+    expect(activityCard).toBeGreaterThan(-1);
+    const activityGuard = home.slice(Math.max(0, activityCard - 120), activityCard);
+    expect(activityGuard).not.toContain('getActiveTeamIds(profile)');
+    expect(activityGuard).not.toContain('profile?.player_num');
+  });
+});
