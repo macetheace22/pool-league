@@ -557,7 +557,7 @@ export default function Practice() {
       onNext={(type) => changePhase(type === "skills_drills" ? "config" : "opponent")} onCancel={cancelSession} />);
   }
   if (phase === "opponent") {
-    return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []} unfinishedGames={unfinishedGames ?? []}
+    return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []} unfinishedGames={unfinishedGames ?? []} activeDnoResumes={activeDnoResumes ?? []}
       onNext={() => changePhase("config")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
   }
   if (phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
@@ -1033,7 +1033,7 @@ function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
   );
 }
 
-function OpponentStep({ profile, session, setSession, history, unfinishedGames, onNext, onBack, onCancel }) {
+function OpponentStep({ profile, session, setSession, history, unfinishedGames, activeDnoResumes, onNext, onBack, onCancel }) {
   const [query, setQuery] = useState("");
   const [sortField, setSortField] = useState("first");
   const [results, setResults] = useState([]);
@@ -1119,7 +1119,15 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
       if (person.practiceOpponent && String(game.opponent_id ?? "") === String(person.practiceOpponent.id ?? "")) return true;
       return false;
     });
-    if (openMatch) {
+    // An active DNO progression can outlive its latest individual match row.
+    // Block a second session against that opponent until the progression ends.
+    const activeDno = (activeDnoResumes ?? []).find(item => {
+      const progression = item.progression ?? item;
+      if (person.leaguePlayer && String(item.opponentPlayerNum ?? progression.opponent_player_num ?? "") === String(person.leaguePlayer.num ?? "")) return true;
+      if (person.practiceOpponent && String(progression.opponent_id ?? "") === String(person.practiceOpponent.id ?? "")) return true;
+      return false;
+    });
+    if (openMatch || activeDno) {
       setCreateMessage(`You already have an open Practice match against ${person.name}. Resume that match before starting another one against this opponent.`);
       return;
     }
