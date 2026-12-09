@@ -125,7 +125,10 @@ export default function Practice() {
   // snapshot intentionally omits mutable game state, so Resume first rehydrates
   // the parent practice_game row and its saved game results. This also keeps a
   // stale/incomplete browser snapshot from crashing the Practice screen.
-  const [phase, setPhase] = useState(needsResumeHydration ? "resume" : (restoredPractice?.phase ?? "landing")); // landing | type | opponent | gametype | scoring | config | play | skillsplay | done | resume
+  const requestedStep = new URLSearchParams(location.search).get("step");
+  const validSetupSteps = ["landing", "type", "opponent", "config"];
+  const initialStep = validSetupSteps.includes(requestedStep) ? requestedStep : (restoredPractice?.phase ?? "landing");
+  const [phase, setPhase] = useState(needsResumeHydration ? "resume" : initialStep); // landing | type | opponent | gametype | scoring | config | play | skillsplay | done | resume
   const [session, setSessionState] = useState(needsResumeHydration ? null : (restoredPractice?.session ?? null));
   const [resumeError, setResumeError] = useState("");
   const setSession = (next) => setSessionState((current) =>
@@ -232,7 +235,21 @@ export default function Practice() {
     return () => { cancelled = true; };
   }, [phase, profile?.id, resumeRequested, resumeGameId, restoredPractice?.session?.gameId]);
 
-  const changePhase = (nextPhase) => setPhase(nextPhase);
+  const changePhase = (nextPhase) => {
+    setPhase(nextPhase);
+    // Keep setup navigation in browser history so Back returns through Practice
+    // setup steps instead of leaving the Practice route for the previous page.
+    if (["landing", "type", "opponent", "config"].includes(nextPhase)) {
+      navigate(nextPhase === "landing" ? "/practice?step=landing" : `/practice?step=${nextPhase}`);
+    }
+  };
+
+  useEffect(() => {
+    const step = new URLSearchParams(location.search).get("step");
+    if (["landing", "type", "opponent", "config"].includes(step) && step !== phase) {
+      setPhase(step);
+    }
+  }, [location.search]);
 
   useEffect(() => {
     if (session && activeSession?.type === "practice" && phase !== "landing" && phase !== "done") {
