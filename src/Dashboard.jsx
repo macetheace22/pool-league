@@ -111,16 +111,17 @@ export function buildRecentActivity(teamOverviews, practiceGames, playerNum = nu
     const dnoStatus = dnoProgressionHistoryStatus(game);
     const net = Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
     const wagerAmount = game.bet_mode === "double_or_nothing" ? dnoStatus?.amount : game.winner != null ? net : null;
-    const wagerColor = game.winner === "me" ? "#5FCF9E" : game.winner === "opponent" ? "#F87171" : dnoStatus?.color;
+    const outcomeLabel = game.bet_mode === "double_or_nothing" && game.dno_match_outcome === "interrupted" ? "Interrupted" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed";
+    const wagerColor = outcomeLabel === "Won" ? "#5FCF9E" : outcomeLabel === "Lost" ? "#F87171" : dnoStatus?.color;
     return {
       key: `practice:${game.id}`, type: "practice", timestamp, typeLabel: "Practice",
       title: game.practice_type === "skills_drills" ? "Skills & Drills" : `Practice vs ${game.opponent_name || "Opponent"}`,
       dateLabel: timestamp ? new Date(timestamp).toLocaleDateString() : "Date unavailable",
       scoreLabel: game.practice_type !== "skills_drills" ? `${game.my_score ?? 0} – ${game.opponent_score ?? 0}` : null,
       gamesLabel: game.practice_type !== "skills_drills" ? `${game.game_wins ?? 0}–${game.game_losses ?? 0}` : null,
-      wagerLabel: game.practice_type === "opponent" && wagerAmount != null ? `${wagerAmount > 0 ? "+" : wagerAmount < 0 ? "−" : ""}$${Math.abs(wagerAmount).toFixed(2)}` : null,
+      wagerLabel: game.practice_type === "opponent" && wagerAmount != null ? `${wagerAmount > 0 ? "+" : wagerAmount < 0 ? "−" : ""}${Math.abs(wagerAmount).toFixed(2)}` : null,
       wagerColor,
-      outcomeLabel: game.bet_mode === "double_or_nothing" && game.dno_match_outcome === "interrupted" ? "Interrupted" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
+      outcomeLabel,
       resultLabel: game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
     };
   });
