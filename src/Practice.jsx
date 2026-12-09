@@ -3361,7 +3361,7 @@ function PlayStep({ profile, session, setSession, onDone, onDnoEnded, onContinue
           </div>
         )}
         <div className="card practice-session-actions practice-session-actions--destructive">
-          <div className="card__title">Destructive actions</div>
+          <div className="card__title">Delete Options</div>
           {session.betMode === "double_or_nothing" && session.dnoProgressionId && (
             <>
               <button className="btn-secondary" style={{background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={() => onDeleteDnoProgression?.({ id: session.dnoProgressionId })} disabled={savingResult}>
