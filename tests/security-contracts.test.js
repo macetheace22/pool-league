@@ -971,6 +971,18 @@ describe("Section 104 manager-approved seasonal tournament reconciliation", () =
 });
 
 
+describe("Practice opponent active-session guard", () => {
+  it("blocks selecting an opponent with either an unfinished match or an active DNO progression", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain("activeDnoResumes={activeDnoResumes ?? []}");
+    expect(practice).toContain("const activeDno = (activeDnoResumes ?? []).find(item => {");
+    expect(practice).toContain("item.opponentPlayerNum ?? progression.opponent_player_num");
+    expect(practice).toContain("String(progression.opponent_id ?? \"\")");
+    expect(practice).toContain("if (openMatch || activeDno)");
+    expect(practice).toContain("You already have an open Practice match against");
+  });
+});
+
 describe("Practice landing navigation intent", () => {
   it("does not reapply the home query when the active Practice phase changes", () => {
     const practice = read("src/Practice.jsx");
