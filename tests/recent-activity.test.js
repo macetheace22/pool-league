@@ -31,6 +31,19 @@ describe("Recent Activity feed", () => {
     expect(item).toMatchObject({ type: "practice", typeLabel: "Practice", title: "Practice vs Alex", outcomeLabel: "Lost", wagerLabel: "−$15.00", wagerColor: "#F87171" });
   });
 
+  it("colors a zero-dollar DNO result by match outcome rather than amount", () => {
+    const [won] = buildRecentActivity([], [
+      { id: "dno-won", opponent_name: "Alex", played_at: "2026-10-05T20:00:00Z", winner: "me", practice_type: "opponent", bet_mode: "double_or_nothing", my_winnings: 0, opponent_winnings: 0, dno_match_outcome: "won", dno_earned_before: 0, dno_earned_after: 0, dno_wager_amount: 10, dno_progression_result: "settled" },
+    ]);
+    const [lost] = buildRecentActivity([], [
+      { id: "dno-lost", opponent_name: "Alex", played_at: "2026-10-05T20:00:00Z", winner: "opponent", practice_type: "opponent", bet_mode: "double_or_nothing", my_winnings: 0, opponent_winnings: 0, dno_match_outcome: "lost", dno_earned_before: 20, dno_earned_after: 0, dno_wager_amount: 10, dno_progression_result: "settled" },
+    ]);
+    expect(won.wagerLabel).toBe("$0.00");
+    expect(won.wagerColor).toBe("#5FCF9E");
+    expect(lost.wagerLabel).toBe("$0.00");
+    expect(lost.wagerColor).toBe("#F87171");
+  });
+
   it("includes completed Skills & Drills sessions without an opponent name", () => {
     const [item] = buildRecentActivity([], [
       { id: "practice-2", practice_type: "skills_drills", played_at: "2026-10-01T20:00:00Z", winner: null },
