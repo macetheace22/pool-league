@@ -1134,7 +1134,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
         opponentId: null,
         opponentName: p.name,
         opponentRating: p.rating,
-        opponentLinkedProfileId: null,
+        // If this league player already has a linked Practice identity, carry
+        // that link into setup so we don't offer a redundant IBA invite.
+        opponentLinkedProfileId: person.practiceOpponent?.linked_profile_id ?? null,
         opponentClaimCode: "",
         opponentPlayerInviteCode: "",
       }));
@@ -1618,7 +1620,7 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
     <>
       <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
       <div className="tab-content">
-        {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && (
+        {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && !session.opponentLinkedProfileId && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
             <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
