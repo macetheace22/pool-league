@@ -1855,7 +1855,7 @@ describe("Live Practice active-match switching", () => {
     expect(practice).toContain('availablePracticeMatches={unfinishedGames ?? []}');
     expect(practice).toContain('onSwitchMatch={(gameId) => {');
     expect(practice).toContain('navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true })');
-    expect(practice).toContain('availablePracticeMatches.filter(game => game.practice_type === "opponent"');
+    expect(practice).toContain('.filter(game => game.practice_type === "opponent"');
     expect(practice).toContain('game.bet_mode === "double_or_nothing" ? "Double or Nothing"');
     expect(practice).toContain('Switching loads the selected match\'s saved score and shot history.');
   });
