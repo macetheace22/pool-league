@@ -111,7 +111,7 @@ export function buildRecentActivity(teamOverviews, practiceGames, playerNum = nu
     const dnoStatus = dnoProgressionHistoryStatus(game);
     const net = Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
     const wagerAmount = game.bet_mode === "double_or_nothing" ? dnoStatus?.amount : game.winner != null ? net : null;
-    const wagerColor = game.bet_mode === "double_or_nothing" ? dnoStatus?.color : (net >= 0 ? "#5FCF9E" : "#F87171");
+    const wagerColor = game.winner === "me" ? "#5FCF9E" : game.winner === "opponent" ? "#F87171" : dnoStatus?.color;
     return {
       key: `practice:${game.id}`, type: "practice", timestamp, typeLabel: "Practice",
       title: game.practice_type === "skills_drills" ? "Skills & Drills" : `Practice vs ${game.opponent_name || "Opponent"}`,
@@ -291,14 +291,13 @@ export function Home() {
                               >
                                 <span style={{minWidth:0,flex:1,textAlign:"left"}}>
                                   <span className="match-row__opponent" style={{display:"block"}}>{item.title}</span>
-                                  <span className="match-row__meta"><Calendar size={10} /> {item.dateLabel} · <span style={{color:item.outcomeLabel === "Won" ? "#5FCF9E" : item.outcomeLabel === "Lost" ? "#F87171" : "#A3A3A3",fontWeight:700}}>{item.outcomeLabel}</span></span>
-{(item.scoreLabel || item.gamesLabel || item.wagerLabel) && (
-  <span className="match-row__meta" style={{display:"block",marginTop:3}}>
-    {item.scoreLabel ? `Score ${item.scoreLabel}` : ""}
-    {item.gamesLabel ? `${item.scoreLabel ? " · " : ""}Games ${item.gamesLabel}` : ""}
-    {item.wagerLabel ? <><span> · Wager </span><span style={{color:item.wagerColor ?? "#A3A3A3",fontWeight:700}}>{item.wagerLabel}</span></> : ""}
-  </span>
-)}
+                                  <span className="match-row__meta" style={{display:"block",marginTop:3,whiteSpace:"normal"}}>
+  <Calendar size={10} /> {item.dateLabel}
+  {item.scoreLabel ? ` · Score ${item.scoreLabel}` : ""}
+  {item.gamesLabel ? ` · Games ${item.gamesLabel}` : ""}
+  {item.outcomeLabel ? <> · <span style={{color:item.outcomeLabel === "Won" ? "#5FCF9E" : item.outcomeLabel === "Lost" ? "#F87171" : "#A3A3A3",fontWeight:700}}>{item.outcomeLabel}</span></> : ""}
+  {item.wagerLabel ? <> · <span style={{color:item.wagerColor ?? "#A3A3A3",fontWeight:700}}>{item.wagerLabel}</span></> : ""}
+</span>
                                 </span>
                                 <ChevronRight size={14} color="#6A6A6A" style={{transform: expandedRecentActivityKey === item.key ? "rotate(90deg)" : "none"}} />
                               </button>
