@@ -1859,4 +1859,12 @@ describe("Live Practice active-match switching", () => {
     expect(practice).toContain('game.bet_mode === "double_or_nothing" ? "Double or Nothing"');
     expect(practice).toContain('Switching loads the selected match\'s saved score and shot history.');
   });
+
+  it("refreshes the available-match list from the authoritative list during every match hydration", () => {
+    const practice = read("src/Practice.jsx");
+    const hydration = practice.slice(practice.indexOf("const hydrateResume = async () =>"), practice.indexOf("const linkedViewer = game.viewer_perspective"));
+    expect(hydration).toContain("const unfinished = await db.listMyUnfinishedPracticeGames(profile.id)");
+    expect(hydration).toContain("setUnfinishedGames(unfinished ?? [])");
+    expect(hydration.indexOf("setUnfinishedGames(unfinished ?? [])")).toBeLessThan(hydration.indexOf("let game = (unfinished ?? []).find"));
+  });
 });
