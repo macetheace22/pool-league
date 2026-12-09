@@ -119,7 +119,7 @@ export function buildRecentActivity(teamOverviews, practiceGames, playerNum = nu
       dateLabel: timestamp ? new Date(timestamp).toLocaleDateString() : "Date unavailable",
       scoreLabel: game.practice_type !== "skills_drills" ? `${game.my_score ?? 0} – ${game.opponent_score ?? 0}` : null,
       gamesLabel: game.practice_type !== "skills_drills" ? `${game.game_wins ?? 0}–${game.game_losses ?? 0}` : null,
-      wagerLabel: game.practice_type === "opponent" && wagerAmount != null ? `${wagerAmount > 0 ? "+" : wagerAmount < 0 ? "−" : ""}${Math.abs(wagerAmount).toFixed(2)}` : null,
+      wagerLabel: game.practice_type === "opponent" && wagerAmount != null ? `${wagerAmount > 0 ? "+" : wagerAmount < 0 ? "−" : ""}$${Math.abs(wagerAmount).toFixed(2)}` : null,
       wagerColor,
       outcomeLabel,
       resultLabel: game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
