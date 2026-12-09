@@ -1847,3 +1847,16 @@ describe("Home Recent Activity visibility", () => {
     expect(activityGuard).not.toContain('profile?.player_num');
   });
 });
+
+
+describe("Live Practice active-match switching", () => {
+  it("offers other unfinished opponent matches and switches through saved-session hydration", () => {
+    const practice = read("src/Practice.jsx");
+    expect(practice).toContain('availablePracticeMatches={unfinishedGames ?? []}');
+    expect(practice).toContain('onSwitchMatch={(gameId) => {');
+    expect(practice).toContain('navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true })');
+    expect(practice).toContain('availablePracticeMatches.filter(game => game.practice_type === "opponent"');
+    expect(practice).toContain('game.bet_mode === "double_or_nothing" ? "Double or Nothing"');
+    expect(practice).toContain('Switching loads the selected match\'s saved score and shot history.');
+  });
+});
