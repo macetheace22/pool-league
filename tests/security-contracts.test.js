@@ -1798,16 +1798,17 @@ describe("practice-only signup approval", () => {
   });
 });
 
-describe("historical DNO scoresheet game editing", () => {
-  it("allows DNO corrections only when no later match exists in the progression", () => {
+describe("DNO game-result editing scope", () => {
+  it("keeps DNO corrections in the active result workflow, not completed Practice history", () => {
     const practice = read("src/Practice.jsx");
     const scoresheet = read("src/Scoresheet.jsx");
-    const migration = read("supabase/migrations/20261208173000_guard_dno_history_edits_with_later_matches.sql");
-    expect(practice).toContain("function hasLaterDnoMatch(game, allGames)");
-    expect(practice).toContain("canEditGameResults={g.wager_model === \"match\" && !hasLaterDnoMatch(g, allPracticeGames)}");
-    expect(scoresheet).toContain("Editing this DNO match is unavailable because later matches already exist in this progression.");
-    expect(scoresheet).toContain("Save Game Changes");
-    expect(migration).toContain("later_game.dno_progression_id = v_parent.dno_progression_id");
+    const migration = read("supabase/migrations/20261208190000_limit_dno_corrections_to_active_progression.sql");
+    expect(practice).toContain('canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"}');
+    expect(practice).toContain("Edit Last Game");
+    expect(practice).toContain("requestGameEditor(latestGame)");
+    expect(practice).not.toContain("hasLaterDnoMatch");
+    expect(scoresheet).not.toContain("dnoEditBlocked");
+    expect(migration).toContain("v_progression_status <> 'active'");
     expect(migration).toContain("later_game.completed_at is null");
     expect(migration).toContain("No changes were made.");
   });
