@@ -1867,4 +1867,15 @@ describe("Live Practice active-match switching", () => {
     expect(hydration).toContain("setUnfinishedGames(unfinished ?? [])");
     expect(hydration.indexOf("setUnfinishedGames(unfinished ?? [])")).toBeLessThan(hydration.indexOf("let game = (unfinished ?? []).find"));
   });
+
+  it("includes the latest completed match for every still-active DNO progression in the switcher", () => {
+    const practice = read("src/Practice.jsx");
+    const switcher = practice.slice(practice.indexOf("const switchablePracticeMatches"), practice.indexOf("const refreshHistory"));
+    expect(switcher).toContain("activeDnoResumes");
+    expect(switcher).toContain("history ?? []");
+    expect(switcher).toContain('game.bet_mode !== "double_or_nothing"');
+    expect(switcher).toContain("game.completed_at");
+    expect(switcher).toContain("unfinishedProgressionIds.has(progressionId)");
+    expect(practice).toContain("availablePracticeMatches={switchablePracticeMatches}");
+  });
 });
