@@ -494,9 +494,10 @@ export default function Practice() {
 
   const startSession = () => {
     const initial = {
-      practiceType: null, scoringMethod: null,
+      practiceType: null, scoringMethod: "race_to_points",
       opponentType: null, opponentPlayerNum: null, opponentId: null, opponentName: "", opponentRating: null,
-      gameType: null, format: null, tableSizeFeet: null, x: 5, myRating: null, betMode: "single", betAmount: "",
+      gameType: "8ball", format: "match", tableSizeFeet: 7, x: 5, myRating: null,
+      betMode: "double_or_nothing", betAmount: "20",
     };
     setSessionState(initial);
     setPhase("type");
