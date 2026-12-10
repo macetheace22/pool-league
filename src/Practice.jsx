@@ -1322,7 +1322,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     <>
       {!embedded && <PageHeader title="Practice" onBack={onBack} />}
       <div className={embedded ? "" : "tab-content"}>
-        <div className="card" style={embedded ? {marginTop:12} : undefined}>
+        <div className={embedded ? "practice-setup-subsection" : "card"} style={embedded ? {marginTop:12,paddingTop:12,borderTop:"1px solid #292929"} : undefined}>
           <div className="card__title">Who are you playing against?</div>
           <div style={{fontSize:11,color:"#929292",lineHeight:1.5,marginTop:4,marginBottom:10}}>
             Search your league players and previous Practice opponents together.
@@ -1734,12 +1734,12 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
               onNext={() => {}} onBack={() => {}} onCancel={onCancel} embedded />
           )}
 
-          <div className="form-label" style={{marginTop:14}}>Game Type</div>
+          <div className="form-label" style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {GAME_TYPES.map(g => selectButton(gameType === g.key, g.label, null, () => setGameType(g.key)))}
           </div>
 
-          <div className="form-label" style={{marginTop:14}}>Table Size</div>
+          <div className="form-label" style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>Table Size</div>
           <select className="input" value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
             <option value="">Select table size</option>
             <option value="7">7 feet</option>
@@ -1749,7 +1749,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 
           {session.practiceType === "opponent" && (
             <>
-              <div className="form-label" style={{marginTop:14}}>Scoring Method</div>
+              <div className="form-label" style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>Scoring Method</div>
               <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
                 {SCORING_METHODS.map(method => selectButton(scoringMethod === method.key, method.label, method.desc, () => {
                   setScoringMethod(method.key);
@@ -1791,7 +1791,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                 </div>
               )}
 
-              <div className="card" style={{marginTop:12}}>
+              <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>
                 <div className="card__title">Wager</div>
                 <div style={{fontSize:11,color:"#9A9A9A",marginBottom:8}}>Set one wager for the entire match.</div>
                 <div style={{display:"flex",gap:8}}>
