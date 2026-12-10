@@ -2962,10 +2962,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} />
       <div className="tab-content">
         {availablePracticeMatches.some(game => String(game.id) !== String(session.gameId) && game.practice_type === "opponent") && (
-          <div className="card" style={{marginBottom:10}}>
-            <div className="form-label" style={{marginBottom:6}}>Switch Active Practice Match</div>
+          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
+            <div className="form-label" style={{marginBottom:6,color:"#5FCF9E"}}>Switch Active Practice Match</div>
             <select
               className="input"
+              style={{background:"#1C1C1C",borderColor:"#2E2E2E"}}
               value={String(session.gameId ?? "")}
               onChange={event => {
                 const nextGameId = event.target.value;
