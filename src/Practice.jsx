@@ -1719,7 +1719,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           </div>
 
           <div className="form-label" style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>Table Size</div>
-          <select className="input" style={{marginTop:6,borderRadius:999}} value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
+          <select className="input practice-table-size-select" style={{marginTop:6,borderRadius:999}} value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
             <option value="">Select table size</option>
             <option value="7">7 feet</option>
             <option value="8">8 feet</option>
@@ -1777,7 +1777,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                 </div>
                 <div className="field practice-wager-input-field" style={{marginTop:22,marginBottom:28}}>
                   <div className="form-label practice-input-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
-                  <input className="input" style={{borderRadius:999}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
+                  <div className="practice-currency-input"><span className="practice-currency-input__symbol" aria-hidden="true">$</span><input className="input" style={{borderRadius:999}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" /></div>
                 </div>
                 {scoringMethod === "single_game" && <div style={{fontSize:10.5,color:"#888",marginTop:4}}>Single Game supports a Single Wager only.</div>}
               </div>
@@ -3592,5 +3592,9 @@ export const practiceCss = `
 .practice-rating-fields .field{margin:0;}
 .practice-rating-input-field .practice-input-label,.practice-wager-input-field .practice-input-label{display:block!important;margin:0 0 12px!important;padding:0!important;line-height:1.4!important;}
 .practice-rating-input-field .input,.practice-wager-input-field .input{margin-top:0!important;}
+.practice-table-size-select{font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
+.practice-currency-input{position:relative;width:100%;}
+.practice-currency-input__symbol{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:1;color:#9A9A9A;font-family:'Archivo',sans-serif;font-size:16px;font-weight:600;pointer-events:none;user-select:none;}
+.practice-currency-input .input{padding-left:30px!important;}
 
 `;
