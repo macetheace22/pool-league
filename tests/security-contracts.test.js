@@ -793,8 +793,8 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(practice).toContain("Search by first or last name");
     expect(practice).toContain('value={sortField}');
     expect(practice).toContain("const pickPerson = (person) =>");
-    expect(practice).not.toContain("League Player");
-    expect(practice).not.toContain("Practice Opponent");
+    expect(practice).not.toContain("sourceLabel: [");
+    expect(practice).not.toContain("{person.sourceLabel}");
     expect(practice).toContain("practiceOpponentNet(history,");
     expect(practice).toContain("{formatNetWinnings(person.net)}");
     expect(db).toContain('supabase.rpc("list_my_practice_opponents_with_names")');
