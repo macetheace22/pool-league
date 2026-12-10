@@ -1755,10 +1755,10 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                         <div className="form-label">Ratings</div>
                          {loadingMyRating ? <div style={{marginTop:6}}><Loader/></div> : (
                           <div className="practice-rating-fields" style={{marginTop:6,gap:18}}> 
-                            <div className="field" style={{marginBottom:12}}><div className="form-label">Your Rating</div>
+                            <div className="field practice-rating-input-field"><div className="form-label practice-input-label">Your Rating</div>
                               <input className="input" style={{borderRadius:999}} type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
                             </div>
-                            <div className="field" style={{marginBottom:12}}><div className="form-label">Opponent's Rating</div>
+                            <div className="field practice-rating-input-field"><div className="form-label practice-input-label">Opponent's Rating</div>
                               <input className="input" style={{borderRadius:999}} type="text" inputMode="numeric" value={oppRating} onChange={e=>setOppRating(e.target.value)} placeholder="Enter their rating" />
                             </div>
                           </div>
@@ -1775,8 +1775,8 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
                   {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
-                <div className="field" style={{marginTop:10,marginBottom:28}}>
-                  <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
+                <div className="field practice-wager-input-field" style={{marginTop:10,marginBottom:28}}>
+                  <div className="form-label practice-input-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
                   <input className="input" style={{borderRadius:999}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
                 </div>
                 {scoringMethod === "single_game" && <div style={{fontSize:10.5,color:"#888",marginTop:4}}>Single Game supports a Single Wager only.</div>}
@@ -3590,5 +3590,7 @@ export const practiceCss = `
 .practice-rating-section__hint{font-size:10.5px;color:#888;line-height:1.4;}
 .practice-rating-fields{display:flex;flex-direction:column;gap:10px;margin-top:2px;}
 .practice-rating-fields .field{margin:0;}
+.practice-rating-input-field .practice-input-label,.practice-wager-input-field .practice-input-label{display:block!important;margin:0 0 12px!important;padding:0!important;line-height:1.4!important;}
+.practice-rating-input-field .input,.practice-wager-input-field .input{margin-top:0!important;}
 
 `;
