@@ -1770,7 +1770,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
               )}
 
               <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>
-                <div className="card__title" style={{marginBottom:14}}>Wager</div>
+                <div className="form-label" style={{marginBottom:14}}>Wager</div>
                  <div style={{display:"flex",gap:8,marginTop:0}}> 
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
                   {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
