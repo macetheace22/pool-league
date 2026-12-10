@@ -1879,3 +1879,17 @@ describe("Live Practice active-match switching", () => {
     expect(practice).toContain("availablePracticeMatches={switchablePracticeMatches}");
   });
 });
+
+
+describe("New Practice Session defaults", () => {
+  it("preselects 8-Ball, 7-foot table, Race to Points, and $20 Double or Nothing", () => {
+    const practice = read("src/Practice.jsx");
+    const start = practice.slice(practice.indexOf("const startSession = () =>"), practice.indexOf("useEffect(() => {", practice.indexOf("const startSession = () =>")));
+    expect(start).toContain('scoringMethod: "race_to_points"');
+    expect(start).toContain('gameType: "8ball"');
+    expect(start).toContain('format: "match"');
+    expect(start).toContain("tableSizeFeet: 7");
+    expect(start).toContain('betMode: "double_or_nothing"');
+    expect(start).toContain('betAmount: "20"');
+  });
+});
