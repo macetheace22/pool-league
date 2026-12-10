@@ -1323,9 +1323,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
       {!embedded && <PageHeader title="Practice" onBack={onBack} />}
       <div className={embedded ? "" : "tab-content"}>
         <div className={embedded ? "practice-setup-subsection" : "card"} style={embedded ? {marginTop:12,paddingTop:12,borderTop:"1px solid #292929"} : undefined}>
-          <div className="card__title">Who are you playing against?</div>
+          <div className="form-label" style={{marginBottom:12}}>Who are you playing against?</div>
           
-          <div className="field" style={{marginTop:6,marginBottom:8}}>
+          <div className="field" style={{marginTop:0,marginBottom:8}}>
             <input
               className="input"
               value={query}
@@ -1711,7 +1711,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           <div className="card__title">Practice Setup</div>
 
           <div className="form-label" style={{marginTop:8}}>Practice Type</div>
-          <div style={{display:"flex",gap:8,marginTop:6}}>
+          <div style={{display:"flex",gap:8,marginTop:12}}>
             <button type="button" className={`seg-btn ${session.practiceType === "opponent" ? "seg-btn--active" : ""}`} style={{flex:1,textAlign:"center"}} onClick={() => {
               setErr("");
               setSession(current => ({ ...current, practiceType:"opponent", scoringMethod: current.scoringMethod || "race_to_points" }));
