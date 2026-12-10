@@ -1674,7 +1674,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 
   return (
     <>
-      <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
+      <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : session.opponentName} onBack={onBack} />
       <div className="tab-content">
         {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && !session.opponentLinkedProfileId &&
         !session.opponentPlayerAccountLinked && !playerInviteChecking && (
