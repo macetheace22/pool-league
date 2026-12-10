@@ -1596,8 +1596,8 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
         next.x = 1;
       } else if (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") {
         const games = Number(x);
-        if (!games || games < 1 || (scoringMethod === "best_of_games" && games % 2 === 0)) {
-          setErr(scoringMethod === "best_of_games" ? "Best of needs an odd number (e.g. 3, 5, 7)." : "Enter a valid number of games.");
+        if (!Number.isInteger(games) || games < 1 || games > (scoringMethod === "best_of_games" ? 49 : 50) || (scoringMethod === "best_of_games" && games % 2 === 0)) {
+          setErr(scoringMethod === "best_of_games" ? "Enter an odd number of games from 1 to 49." : "Enter a whole number of games from 1 to 50.");
           return;
         }
         next.x = games;
@@ -1744,7 +1744,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                   ) : (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") ? (
                     <>
                       <div className="form-label">{scoringMethod === "best_of_games" ? "Number of Games" : "Games Needed to Win"}</div>
-                      <input className="input" type="number" value={x} onChange={e=>setX(e.target.value)} />
+                      <input className="input" type="number" inputMode="numeric" min="1" max={scoringMethod === "best_of_games" ? "49" : "50"} step={scoringMethod === "best_of_games" ? "2" : "1"} style={{marginTop:12}} value={x} onChange={e=>setX(e.target.value)} />
                       <div style={{fontSize:10.5,color:"#888",marginTop:4}}>
                         {scoringMethod === "best_of_games" ? "Use an odd number such as 3, 5, or 7." : "Set the number of games needed to win the practice set."}
                       </div>
@@ -2035,8 +2035,11 @@ function ConfigStep({ profile, session, setSession, onNext, onBack, onCancel }) 
     setErr("");
     if (isRaceToGames || isBestOfGames) {
       const n = Number(x);
-      if (!n || n < 1) { setErr("Enter a valid number of games."); return; }
-      if (isBestOfGames && n % 2 === 0) { setErr("Best of needs an odd number (e.g. 3, 5, 7)."); return; }
+      if (!Number.isInteger(n) || n < 1 || n > (isBestOfGames ? 49 : 50)) {
+        setErr(isBestOfGames ? "Enter an odd number of games from 1 to 49." : "Enter a whole number of games from 1 to 50.");
+        return;
+      }
+      if (isBestOfGames && n % 2 === 0) { setErr("Enter an odd number of games from 1 to 49."); return; }
       setSession(s => ({ ...s, x: n }));
     } else if (isRaceToPoints) {
       const my = Number(myRating), opp = Number(oppRating);
@@ -2068,7 +2071,7 @@ function ConfigStep({ profile, session, setSession, onNext, onBack, onCancel }) 
                   ? "Pick an odd number — first to win more than half takes it."
                   : "Set the number of games needed to win the practice set."}
               </div>
-              <input className="input" type="number" value={x} onChange={e=>setX(e.target.value)} />
+              <input className="input" type="number" inputMode="numeric" min="1" max={isBestOfGames ? "49" : "50"} step={isBestOfGames ? "2" : "1"} style={{marginTop:12}} value={x} onChange={e=>setX(e.target.value)} />
             </>
           ) : (
             <>
