@@ -1324,15 +1324,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
       <div className={embedded ? "" : "tab-content"}>
         <div className={embedded ? "practice-setup-subsection" : "card"} style={embedded ? {marginTop:12,paddingTop:12,borderTop:"1px solid #292929"} : undefined}>
           <div className="card__title">Who are you playing against?</div>
-          <div style={{fontSize:11,color:"#929292",lineHeight:1.5,marginTop:4,marginBottom:10}}>
-            Search your league players and previous Practice opponents together.
-          </div>
-
+          
           <div className="field" style={{marginBottom:8}}>
-            <div className="form-label" style={{display:"flex",alignItems:"center",gap:5}}>
-              <Search size={11}/> Search by first or last name
-            </div>
-            <input
+                        <input
               className="input"
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
@@ -1774,13 +1768,12 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                     <>
                       <div className="practice-rating-section">
                         <div className="form-label">Ratings</div>
-                        <div className="practice-rating-section__hint">Each player races to their own rating.</div>
-                        {loadingMyRating ? <Loader/> : (
+                         {loadingMyRating ? <Loader/> : (
                           <div className="practice-rating-fields">
                             <div className="field"><div className="form-label">Your Rating</div>
                               <input className="input" type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
                             </div>
-                            <div className="field"><div className="form-label">{session.opponentName}'s Rating</div>
+                            <div className="field"><div className="form-label">Opponent's Rating</div>
                               <input className="input" type="text" inputMode="numeric" value={oppRating} onChange={e=>setOppRating(e.target.value)} placeholder="Enter their rating" />
                             </div>
                           </div>
@@ -1793,8 +1786,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 
               <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>
                 <div className="card__title">Wager</div>
-                <div style={{fontSize:11,color:"#9A9A9A",marginBottom:8}}>Set one wager for the entire match.</div>
-                <div style={{display:"flex",gap:8}}>
+                 <div style={{display:"flex",gap:8}}>
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
                   {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
@@ -1802,14 +1794,8 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
                   <input className="input" type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
                 </div>
-                <div style={{fontSize:10.5,color:"#888",marginTop:4}}>{scoringMethod === "single_game" ? "Single Game supports a Single Wager only." : "A DNO win doubles the wager for the next completed match; a loss ends that progression at $0."}</div>
-                {scoringMethod !== "single_game" && betMode === "double_or_nothing" && (
-                  <div style={{fontSize:11,color:"#9FC4B4",marginTop:6}}>
-                    {activeDnoProgression
-                      ? <>Active DNO with <strong>{session.opponentName}</strong> · next match: <strong>$${effectiveDnoAmount.toFixed(2)}</strong> · continue this progression.</>
-                      : <>Starting DNO: <strong>$${effectiveDnoAmount.toFixed(2)}</strong></>}
-                  </div>
-                )}              </div>
+                {scoringMethod === "single_game" && <div style={{fontSize:10.5,color:"#888",marginTop:4}}>Single Game supports a Single Wager only.</div>}
+              </div>
             </>
           )}
 

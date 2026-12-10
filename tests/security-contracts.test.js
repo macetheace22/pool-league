@@ -789,8 +789,8 @@ describe("full-name player lookup and empty stats cards", () => {
   it("uses the unified Practice opponent selector with shared history totals", () => {
     const practice = read("src/Practice.jsx");
     const db = read("src/db.js");
-    expect(practice).toContain("Search your league players and previous Practice opponents together.");
-    expect(practice).toContain("Search by first or last name");
+    expect(practice).not.toContain("Search your league players and previous Practice opponents together.");
+    expect(practice).not.toContain("Search by first or last name");
     expect(practice).toContain('value={sortField}');
     expect(practice).toContain("const pickPerson = (person) =>");
     expect(practice).not.toContain("sourceLabel: [");
@@ -1538,10 +1538,11 @@ describe("unified Profile linking codes and conditional DNO guidance", () => {
     expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
   });
 
-  it("shows DNO progression guidance only when Double or Nothing is selected", () => {
+  it("keeps DNO wager behavior without displaying explanatory copy", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain('selectedBetMode === "double_or_nothing"');
-    expect(practice).toContain("A win doubles the DNO value for the next game; a loss resets the DNO value to $0.");
+    expect(practice).not.toContain("A DNO win doubles the wager for the next completed match");
+    expect(practice).not.toContain("Starting DNO:");
   });
 });
 
@@ -1560,8 +1561,9 @@ describe("shared DNO continuation after opponent win", () => {
     expect(sql).toContain("grant execute on function public.get_active_dno_progression(text) to authenticated");
     expect(sql).toContain("or opponent_player_num = v_caller_player_num");
     expect(practice).toContain("profilePlayerNum: profile?.player_num ?? null");
-    expect(practice).toContain("Active DNO with");
-    expect(practice).toContain("continue this progression");
+    expect(practice).toContain("db.getActiveDnoProgression");
+    expect(practice).not.toContain("Active DNO with");
+    expect(practice).not.toContain("continue this progression");
   });
 
   it("keeps the existing shared unfinished match attached to the same DNO progression", () => {
