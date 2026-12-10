@@ -1093,7 +1093,6 @@ function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
 
 function OpponentStep({ profile, session, setSession, history, unfinishedGames, activeDnoResumes, onNext, onBack, onCancel, embedded = false }) {
   const [query, setQuery] = useState("");
-  const [sortField, setSortField] = useState("first");
   const [results, setResults] = useState([]);
   const [myOpponents, setMyOpponents] = useState([]);
   const [showAddPlayer, setShowAddPlayer] = useState(false);
@@ -1131,9 +1130,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const matchesQuery = (name) => !query.trim() || normalizeName(name).includes(normalizeName(query));
   const comparePeople = (a, b) => {
     const ap = nameParts(a.name), bp = nameParts(b.name);
-    const av = sortField === "last" ? ap.last : ap.first;
-    const bv = sortField === "last" ? bp.last : bp.first;
-    return av.localeCompare(bv, undefined, { sensitivity: "base" }) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    return ap.first.localeCompare(bp.first, undefined, { sensitivity: "base" }) ||
+      ap.last.localeCompare(bp.last, undefined, { sensitivity: "base" }) ||
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   };
 
   // Combine duplicate display names so a person who exists as both a league
@@ -1333,21 +1332,6 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
             />
-          </div>
-
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
-            <label className="form-label" style={{display:"flex",alignItems:"center",gap:6,margin:0,fontWeight:400,color:"#777777",fontSize:10,textTransform:"none"}}>
-              Sort by
-              <select
-                className="input"
-                value={sortField}
-                onChange={e => setSortField(e.target.value)}
-                style={{width:"auto",minWidth:130,padding:"6px 26px 6px 8px",fontWeight:400,fontSize:12}}
-              >
-                <option value="first">First Name</option>
-                <option value="last">Last Name</option>
-              </select>
-            </label>
           </div>
 
           {people.length > 0 && (
@@ -1770,7 +1754,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                       <div className="practice-rating-section">
                         <div className="form-label">Ratings</div>
                          {loadingMyRating ? <div style={{marginTop:6}}><Loader/></div> : (
-                          <div className="practice-rating-fields" style={{marginTop:6}}> 
+                          <div className="practice-rating-fields" style={{marginTop:6,gap:18}}> 
                             <div className="field" style={{marginBottom:12}}><div className="form-label">Your Rating</div>
                               <input className="input" style={{borderRadius:999}} type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
                             </div>
@@ -1791,7 +1775,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
                   {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
-                <div className="field" style={{marginTop:10,marginBottom:12}}>
+                <div className="field" style={{marginTop:10,marginBottom:28}}>
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
                   <input className="input" style={{borderRadius:999}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
                 </div>
