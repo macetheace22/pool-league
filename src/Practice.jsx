@@ -609,7 +609,8 @@ export default function Practice() {
 
   if (phase === "type") {
     return wrap(<PracticeTypeStep session={session} setSession={setSession}
-      onNext={(type) => changePhase(type === "skills_drills" ? "config" : "opponent")} onCancel={cancelSession} />);
+      onNext={(type) => changePhase(type === "skills_drills" ? "config" : "opponent")}
+      onBack={() => changePhase("landing")} onCancel={cancelSession} />);
   }
   if (phase === "opponent") {
     return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []} unfinishedGames={unfinishedGames ?? []} activeDnoResumes={activeDnoResumes ?? []}
@@ -970,7 +971,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
 }
 
 // ─── Step 1: practice type ─────────────────────────────────────────────────
-function PracticeTypeStep({ session, setSession, onNext, onCancel }) {
+function PracticeTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   return (
     <>
       <PageHeader title="Practice" hideBack />
@@ -980,17 +981,22 @@ function PracticeTypeStep({ session, setSession, onNext, onCancel }) {
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {PRACTICE_TYPES.map(type => (
               <button key={type.key} className="seg-btn practice-choice-btn"
+                style={{textAlign:"center",justifyContent:"center"}}
                 onClick={() => {
                   setSession(s => ({ ...s, practiceType: type.key, scoringMethod: type.key === "skills_drills" ? null : s.scoringMethod }));
                   onNext(type.key);
                 }}>
-                <div className="practice-choice-btn__label">{type.label}</div>
-                <div className="practice-choice-btn__desc">{type.desc}</div>
+                <div className="practice-choice-btn__label" style={{textAlign:"center"}}>
+                  {type.key === "skills_drills" ? "Practice Solo / Drills" : "Practice vs Opponent"}
+                </div>
               </button>
             ))}
           </div>
         </div>
-        <button className="btn-secondary" onClick={onCancel}>Cancel</button>
+        <div style={{display:"flex",gap:8}}>
+          <button className="btn-secondary" style={{flex:1}} onClick={onBack}>← Back</button>
+          <button className="btn-secondary" style={{flex:1}} onClick={onCancel}>Cancel</button>
+        </div>
       </div>
     </>
   );
