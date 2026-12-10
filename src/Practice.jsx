@@ -1158,10 +1158,6 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const people = [...grouped.values()]
     .map(person => ({
       ...person,
-      sourceLabel: [
-        person.leaguePlayer ? "League Player" : null,
-        person.practiceOpponent ? "Practice Opponent" : null,
-      ].filter(Boolean).join(" · "),
       // A person can exist in both sources (for example, a legacy manual
       // opponent was later linked to a league account). Prefer the league
       // identity's aggregate so the same practice history is never counted twice.
@@ -1365,9 +1361,8 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
                 <div key={person.key} className="list-row practice-opponent-row" style={{cursor:"pointer"}} onClick={() => pickPerson(person)}>
                   <div className="list-row__body">
                     <div className="list-row__name">{person.name}</div>
-                    <div className="list-row__sub">
-                      {person.sourceLabel}
-                      <span style={{marginLeft:6,color:Number(person.net) > 0 ? "#5FCF9E" : Number(person.net) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>
+<div className="list-row__sub">
+                      <span style={{color:Number(person.net) > 0 ? "#5FCF9E" : Number(person.net) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>
                         {formatNetWinnings(person.net)}
                       </span>
                     </div>
@@ -1741,7 +1736,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 
           <div className="form-label" style={{marginTop:14}}>Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
-            {GAME_TYPES.map(g => selectButton(gameType === g.key, g.label, g.desc, () => setGameType(g.key)))}
+            {GAME_TYPES.map(g => selectButton(gameType === g.key, g.label, null, () => setGameType(g.key)))}
           </div>
 
           <div className="form-label" style={{marginTop:14}}>Table Size</div>
