@@ -268,6 +268,39 @@ export default function Practice() {
   const [unfinishedGames, setUnfinishedGames] = useState(undefined);
   const [opponents, setOpponents] = useState(undefined);
 
+  // A completed game can still be the resumable match for an active DNO
+  // progression. Include the latest completed match for each active DNO in
+  // the switcher, while preferring an unfinished match from that progression.
+  const switchablePracticeMatches = (() => {
+    const matchesById = new Map((unfinishedGames ?? []).map(game => [String(game.id), game]));
+    const activeProgressionIds = new Set((activeDnoResumes ?? [])
+      .map(item => String(item.progression?.id ?? ""))
+      .filter(Boolean));
+    const unfinishedProgressionIds = new Set((unfinishedGames ?? [])
+      .map(game => String(game.dno_progression_id ?? ""))
+      .filter(Boolean));
+    const latestCompletedDnoByProgression = new Map();
+
+    for (const game of history ?? []) {
+      const progressionId = String(game.dno_progression_id ?? "");
+      if (!progressionId || !activeProgressionIds.has(progressionId) ||
+          game.practice_type !== "opponent" ||
+          game.bet_mode !== "double_or_nothing" || !game.completed_at ||
+          unfinishedProgressionIds.has(progressionId)) continue;
+      const current = latestCompletedDnoByProgression.get(progressionId);
+      const gameTime = new Date(game.completed_at ?? game.played_at ?? 0).getTime();
+      const currentTime = current
+        ? new Date(current.completed_at ?? current.played_at ?? 0).getTime()
+        : -Infinity;
+      if (!current || gameTime > currentTime) latestCompletedDnoByProgression.set(progressionId, game);
+    }
+
+    for (const game of latestCompletedDnoByProgression.values()) {
+      matchesById.set(String(game.id), game);
+    }
+    return [...matchesById.values()];
+  })();
+
   const refreshHistory = () => {
     if (!profile) { setHistory([]); return; }
     // Preserve the current list during background/realtime refreshes. The
@@ -594,7 +627,7 @@ export default function Practice() {
   }
   if (phase === "play") {
     return wrap(<PlayStep profile={profile} session={session} setSession={setSession}
-      availablePracticeMatches={unfinishedGames ?? []}
+      availablePracticeMatches={switchablePracticeMatches}
       onSwitchMatch={(gameId) => {
         setPhase("resume");
         navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true });
