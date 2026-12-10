@@ -1852,7 +1852,7 @@ describe("Home Recent Activity visibility", () => {
 describe("Live Practice active-match switching", () => {
   it("offers other unfinished opponent matches and switches through saved-session hydration", () => {
     const practice = read("src/Practice.jsx");
-    expect(practice).toContain('availablePracticeMatches={unfinishedGames ?? []}');
+    expect(practice).toContain('availablePracticeMatches={switchablePracticeMatches}');
     expect(practice).toContain('onSwitchMatch={(gameId) => {');
     expect(practice).toContain('navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true })');
     expect(practice).toContain('.filter(game => game.practice_type === "opponent"');
