@@ -791,7 +791,8 @@ describe("full-name player lookup and empty stats cards", () => {
     const db = read("src/db.js");
     expect(practice).not.toContain("Search your league players and previous Practice opponents together.");
     expect(practice).not.toContain("Search by first or last name");
-    expect(practice).toContain('value={sortField}');
+    expect(practice).not.toContain("sortField");
+    expect(practice).toContain("ap.first.localeCompare(bp.first");
     expect(practice).toContain("const pickPerson = (person) =>");
     expect(practice).not.toContain("sourceLabel: [");
     expect(practice).not.toContain("{person.sourceLabel}");
