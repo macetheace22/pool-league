@@ -972,7 +972,7 @@ function PracticeTypeStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card__title">Practice Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {PRACTICE_TYPES.map(type => (
-              <button key={type.key} className="seg-btn practice-choice-btn"
+              <button key={type.key} className="practice-control-button seg-btn practice-choice-btn"
                 style={{textAlign:"center",justifyContent:"center"}}
                 onClick={() => {
                   setSession(s => ({ ...s, practiceType: type.key, scoringMethod: type.key === "skills_drills" ? null : s.scoringMethod }));
@@ -1666,7 +1666,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
   };
 
   const selectButton = (active, label, desc, onClick) => (
-    <button type="button" className={`seg-btn practice-choice-btn ${active ? "seg-btn--active" : ""}`} onClick={onClick}>
+    <button type="button" className={`practice-control-button seg-btn practice-choice-btn ${active ? "seg-btn--active" : ""}`} onClick={onClick}>
       <div className="practice-choice-btn__label">{label}</div>
       {desc && <div className="practice-choice-btn__desc">{desc}</div>}
     </button>
@@ -1697,11 +1697,11 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 
           <div className="form-label" style={{marginTop:8}}>Practice Type</div>
           <div style={{display:"flex",gap:8,marginTop:12}}>
-            <button type="button" className={`seg-btn ${session.practiceType === "opponent" ? "seg-btn--active" : ""}`} style={{flex:1,textAlign:"center"}} onClick={() => {
+            <button type="button" className={`practice-control-button seg-btn ${session.practiceType === "opponent" ? "seg-btn--active" : ""}`} style={{flex:1,textAlign:"center"}} onClick={() => {
               setErr("");
               setSession(current => ({ ...current, practiceType:"opponent", scoringMethod: current.scoringMethod || "race_to_points" }));
             }}>Practice vs Opponent</button>
-            <button type="button" className={`seg-btn ${session.practiceType === "skills_drills" ? "seg-btn--active" : ""}`} style={{flex:1,textAlign:"center"}} onClick={() => {
+            <button type="button" className={`practice-control-button seg-btn ${session.practiceType === "skills_drills" ? "seg-btn--active" : ""}`} style={{flex:1,textAlign:"center"}} onClick={() => {
               setErr("");
               setSession(current => ({ ...current, practiceType:"skills_drills", opponentType:null, opponentPlayerNum:null, opponentId:null, opponentName:"", opponentRating:null, scoringMethod:null, betMode:"single" }));
             }}>Practice Solo / Drills</button>
@@ -1719,7 +1719,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           </div>
 
           <div className="form-label" style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>Table Size</div>
-          <select className="input" style={{marginTop:6,borderRadius:999}} value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
+          <select className="input practice-select-control practice-table-size-select" style={{marginTop:6,borderRadius:999}} value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
             <option value="">Select table size</option>
             <option value="7">7 feet</option>
             <option value="8">8 feet</option>
@@ -1772,12 +1772,12 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
               <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>
                 <div className="form-label" style={{marginBottom:14}}>Wager</div>
                  <div style={{display:"flex",gap:8,marginTop:0}}> 
-                  <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
-                  {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
+                  <button type="button" className={`practice-control-button seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
+                  {scoringMethod !== "single_game" && <button type="button" className={`practice-control-button seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
                 <div className="field practice-wager-input-field" style={{marginTop:22,marginBottom:28}}>
                   <div className="form-label practice-input-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
-                  <input className="input" style={{borderRadius:999}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
+                  <div className="practice-currency-input"><span className="practice-currency-input__symbol" aria-hidden="true">$</span><input className="input" style={{borderRadius:999}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" /></div>
                 </div>
                 {scoringMethod === "single_game" && <div style={{fontSize:10.5,color:"#888",marginTop:4}}>Single Game supports a Single Wager only.</div>}
               </div>
@@ -1896,7 +1896,7 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card__title">Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {GAME_TYPES.map(g => (
-              <button key={g.key} className={`seg-btn practice-choice-btn ${session.gameType===g.key?"seg-btn--active":""}`}
+              <button key={g.key} className={`practice-control-button seg-btn practice-choice-btn ${session.gameType===g.key?"seg-btn--active":""}`}
                 onClick={() => { setSession(s => ({ ...s, gameType: g.key })); onNext(); }}>
                 <div className="practice-choice-btn__label">{g.label}</div>
                 <div className="practice-choice-btn__desc">{g.desc}</div>
@@ -1938,7 +1938,7 @@ function TableSizeStep({ session, setSession, onNext, onBack, onCancel }) {
           </div>
           <div className="field">
             <div className="form-label">Size (feet)</div>
-            <select className="input" value={value} onChange={e => { setValue(e.target.value); setErr(""); }}>
+            <select className="input practice-select-control" value={value} onChange={e => { setValue(e.target.value); setErr(""); }}>
               <option value="">Select table size</option>
               <option value="7">7 feet</option>
               <option value="8">8 feet</option>
@@ -1949,8 +1949,8 @@ function TableSizeStep({ session, setSession, onNext, onBack, onCancel }) {
             <div className="card__title">Practice Betting</div>
             <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Choose how the wager works for this match. You can change the option and wager before any later game.</div>
             <div style={{display:"flex",gap:8}}>
-              <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => setBetMode("single")}>Single Wager</button>
-              <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => setBetMode("double_or_nothing")}>Double or Nothing</button>
+              <button type="button" className={`practice-control-button seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => setBetMode("single")}>Single Wager</button>
+              <button type="button" className={`practice-control-button seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={() => setBetMode("double_or_nothing")}>Double or Nothing</button>
             </div>
             <div className="field" style={{marginTop:10}}><div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
               <div style={{fontSize:11,color:"#888",marginBottom:5}}>{betMode === "double_or_nothing" ? "A win doubles the DNO value for the next game; a loss resets the DNO value to $0." : "The winner earns this amount for the game."}</div>
@@ -1976,7 +1976,7 @@ function ScoringMethodStep({ session, setSession, onNext, onBack, onCancel }) {
           <div className="card__title">Scoring Method</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {SCORING_METHODS.map(method => (
-              <button key={method.key} className={`seg-btn practice-choice-btn ${session.scoringMethod===method.key?"seg-btn--active":""}`}
+              <button key={method.key} className={`practice-control-button seg-btn practice-choice-btn ${session.scoringMethod===method.key?"seg-btn--active":""}`}
                 onClick={() => {
                   const format = method.key === "race_to_points" ? "match"
                     : method.key === "best_of_games" ? "bestof"
@@ -3100,13 +3100,13 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
             <div className="card__title">Record This Game's Score</div>
             <div className="practice-score-entry">
               <label className="field practice-score-entry__field"><span className="form-label">You</span>
-                <select className="input practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
+                <select className="input practice-select-control practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
                   {renderScoreOptions(oppPts)}
                 </select>
               </label>
               <div className="practice-score-entry__separator">–</div>
               <label className="field practice-score-entry__field"><span className="form-label">{session.opponentName}</span>
-                <select className="input practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
+                <select className="input practice-select-control practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
                   {renderScoreOptions(myPts)}
                 </select>
               </label>
@@ -3218,14 +3218,14 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                               <><div className="practice-score-entry">
                                 <label className="field practice-score-entry__field">
                                   <span className="form-label">You</span>
-                                  <select className="input practice-score-entry__input" value={editingGameMyPoints} onChange={event => updateEditedScore("me", event.target.value)} aria-label={`Your corrected score for game ${gameNumber}`}>
+                                  <select className="input practice-select-control practice-score-entry__input" value={editingGameMyPoints} onChange={event => updateEditedScore("me", event.target.value)} aria-label={`Your corrected score for game ${gameNumber}`}>
                                     {renderScoreOptions(editingGameOpponentPoints)}
                                   </select>
                                 </label>
                                 <div className="practice-score-entry__separator">–</div>
                                 <label className="field practice-score-entry__field">
                                   <span className="form-label">{session.opponentName}</span>
-                                  <select className="input practice-score-entry__input" value={editingGameOpponentPoints} onChange={event => updateEditedScore("opponent", event.target.value)} aria-label={`Opponent corrected score for game ${gameNumber}`}>
+                                  <select className="input practice-select-control practice-score-entry__input" value={editingGameOpponentPoints} onChange={event => updateEditedScore("opponent", event.target.value)} aria-label={`Opponent corrected score for game ${gameNumber}`}>
                                     {renderScoreOptions(editingGameMyPoints)}
                                   </select>
                                 </label>
@@ -3233,7 +3233,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
 </>                            ) : (
                               <label className="field">
                                 <span className="form-label">Game winner</span>
-                                <select className="input" value={editingGameWinner} onChange={event => setEditingGameWinner(event.target.value)}>
+                                <select className="input practice-select-control" value={editingGameWinner} onChange={event => setEditingGameWinner(event.target.value)}>
                                   <option value="me">You</option>
                                   <option value="opponent">{session.opponentName}</option>
                                 </select>
@@ -3413,13 +3413,13 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                   {isEightBall ? (
                     <div className="practice-score-entry">
                       <label className="field practice-score-entry__field"><span className="form-label">You</span>
-                        <select className="input practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
+                        <select className="input practice-select-control practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
                           {renderScoreOptions(oppPts)}
                         </select>
                       </label>
                       <div className="practice-score-entry__separator">–</div>
                       <label className="field practice-score-entry__field"><span className="form-label">{session.opponentName}</span>
-                        <select className="input practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
+                        <select className="input practice-select-control practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
                           {renderScoreOptions(myPts)}
                         </select>
                       </label>
@@ -3427,7 +3427,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                   ) : (
                     <label className="field" style={{marginTop:8}}>
                       <span className="form-label">Who won this game?</span>
-                      <select className="input" value={endGameWinner} onChange={event => setEndGameWinner(event.target.value)}>
+                      <select className="input practice-select-control" value={endGameWinner} onChange={event => setEndGameWinner(event.target.value)}>
                         <option value="me">You</option>
                         <option value="opponent">{session.opponentName}</option>
                       </select>
@@ -3592,5 +3592,13 @@ export const practiceCss = `
 .practice-rating-fields .field{margin:0;}
 .practice-rating-input-field .practice-input-label,.practice-wager-input-field .practice-input-label{display:block!important;margin:0 0 12px!important;padding:0!important;line-height:1.4!important;}
 .practice-rating-input-field .input,.practice-wager-input-field .input{margin-top:0!important;}
+.practice-table-size-select{font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
+/* Practice selection controls use one consistent compact type size; data-entry fields stay readable on mobile. */
+.practice-control-button{font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
+.practice-select-control:not(.practice-score-entry__input){font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
+.practice-rating-input-field .input,.practice-wager-input-field .input{font-size:16px!important;}
+.practice-currency-input{position:relative;width:100%;}
+.practice-currency-input__symbol{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:1;color:#9A9A9A;font-family:'Archivo',sans-serif;font-size:16px;font-weight:600;pointer-events:none;user-select:none;}
+.practice-currency-input .input{padding-left:30px!important;}
 
 `;
