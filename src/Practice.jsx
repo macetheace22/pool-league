@@ -1744,7 +1744,9 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                   ) : (scoringMethod === "race_to_games" || scoringMethod === "best_of_games") ? (
                     <>
                       <div className="form-label">{scoringMethod === "best_of_games" ? "Number of Games" : "Games Needed to Win"}</div>
-                      <input className="input" type="number" inputMode="numeric" min="1" max={scoringMethod === "best_of_games" ? "49" : "50"} step={scoringMethod === "best_of_games" ? "2" : "1"} style={{marginTop:12}} value={x} onChange={e=>setX(e.target.value)} />
+                      <select className="input practice-select-control practice-game-count-select" style={{marginTop:12,borderRadius:999}} value={x} onChange={e=>setX(e.target.value)}>
+                        {(scoringMethod === "best_of_games" ? Array.from({length:25},(_,i)=>(i*2)+1) : Array.from({length:50},(_,i)=>i+1)).map(n=><option key={n} value={n}>{n}</option>)}
+                      </select>
                       <div style={{fontSize:10.5,color:"#888",marginTop:4}}>
                         {scoringMethod === "best_of_games" ? "Use an odd number such as 3, 5, or 7." : "Set the number of games needed to win the practice set."}
                       </div>
@@ -2071,7 +2073,9 @@ function ConfigStep({ profile, session, setSession, onNext, onBack, onCancel }) 
                   ? "Pick an odd number — first to win more than half takes it."
                   : "Set the number of games needed to win the practice set."}
               </div>
-              <input className="input" type="number" inputMode="numeric" min="1" max={isBestOfGames ? "49" : "50"} step={isBestOfGames ? "2" : "1"} style={{marginTop:12}} value={x} onChange={e=>setX(e.target.value)} />
+              <select className="input practice-select-control practice-game-count-select" style={{marginTop:12,borderRadius:999}} value={x} onChange={e=>setX(e.target.value)}>
+                {(isBestOfGames ? Array.from({length:25},(_,i)=>(i*2)+1) : Array.from({length:50},(_,i)=>i+1)).map(n=><option key={n} value={n}>{n}</option>)}
+              </select>
             </>
           ) : (
             <>
@@ -3599,6 +3603,7 @@ export const practiceCss = `
 .practice-select-control.practice-table-size-select:not(.practice-score-entry__input){font-family:'Archivo',sans-serif!important;font-size:13px!important;font-weight:700!important;color:#E0E0E0!important;padding-left:14px!important;}
 .practice-control-button{font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;color:#E0E0E0!important;}
 .practice-select-control:not(.practice-score-entry__input){font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
+.practice-select-control.practice-game-count-select{font-family:'Archivo',sans-serif!important;font-size:13px!important;font-weight:700!important;color:#E0E0E0!important;padding-left:14px!important;}
 .practice-rating-input-field .input,.practice-wager-input-field .input{font-size:16px!important;}
 .practice-currency-input{position:relative;width:100%;}
 .practice-currency-input__symbol{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:1;color:#9A9A9A;font-family:'Archivo',sans-serif;font-size:16px;font-weight:600;pointer-events:none;user-select:none;}
