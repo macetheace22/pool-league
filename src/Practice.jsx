@@ -499,8 +499,8 @@ export default function Practice() {
       gameType: "8ball", format: "match", tableSizeFeet: 7, x: 5, myRating: null,
       betMode: "double_or_nothing", betAmount: "20",
     };
-    setSessionState(initial);
-    setPhase("type");
+    setSessionState({ ...initial, practiceType: "opponent" });
+    setPhase("config");
 
   };
   useEffect(() => {
@@ -607,20 +607,12 @@ export default function Practice() {
     return wrap(<><PageHeader title="Practice" /><div className="tab-content">{resumeError && <div className="error-msg" style={{marginBottom:10}}>{resumeError}</div>}<Loader /></div></>);
   }
 
-  if (phase === "type") {
-    return wrap(<PracticeTypeStep session={session} setSession={setSession}
-      onNext={(type) => changePhase(type === "skills_drills" ? "config" : "opponent")}
-      onBack={() => changePhase("landing")} onCancel={cancelSession} />);
-  }
-  if (phase === "opponent") {
-    return wrap(<OpponentStep profile={profile} session={session} setSession={setSession} history={history ?? []} unfinishedGames={unfinishedGames ?? []} activeDnoResumes={activeDnoResumes ?? []}
-      onNext={() => changePhase("config")} onBack={() => changePhase("type")} onCancel={cancelSession} />);
-  }
-  if (phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
-    return wrap(<PracticeSetupStep profile={profile} session={session} history={history} setSession={setSession}
+  if (phase === "type" || phase === "opponent" || phase === "gametype" || phase === "tablesize" || phase === "scoring" || phase === "config") {
+    return wrap(<PracticeSetupStep profile={profile} session={session} history={history ?? []}
+      unfinishedGames={unfinishedGames ?? []} activeDnoResumes={activeDnoResumes ?? []}
+      setSession={setSession}
       onStart={(nextPhase) => { activatePracticeSession(nextPhase); changePhase(nextPhase); }}
-      onBack={() => changePhase(session.practiceType === "skills_drills" ? "type" : "opponent")}
-      onCancel={cancelSession} />);
+      onBack={() => changePhase("landing")} onCancel={cancelSession} />);
   }
   if (phase === "skillsplay") {
     return wrap(<SkillsDrillsStep profile={profile} session={session} setSession={setSession}
@@ -1099,7 +1091,7 @@ function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
   );
 }
 
-function OpponentStep({ profile, session, setSession, history, unfinishedGames, activeDnoResumes, onNext, onBack, onCancel }) {
+function OpponentStep({ profile, session, setSession, history, unfinishedGames, activeDnoResumes, onNext, onBack, onCancel, embedded = false }) {
   const [query, setQuery] = useState("");
   const [sortField, setSortField] = useState("first");
   const [results, setResults] = useState([]);
@@ -1332,9 +1324,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
 
   return (
     <>
-      <PageHeader title="Practice" onBack={onBack} />
-      <div className="tab-content">
-        <div className="card">
+      {!embedded && <PageHeader title="Practice" onBack={onBack} />}
+      <div className={embedded ? "" : "tab-content"}>
+        <div className="card" style={embedded ? {marginTop:12} : undefined}>
           <div className="card__title">Who are you playing against?</div>
           <div style={{fontSize:11,color:"#929292",lineHeight:1.5,marginTop:4,marginBottom:10}}>
             Search your league players and previous Practice opponents together.
@@ -1466,21 +1458,21 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           </div>
         </div>
 
-        <button className="btn-secondary" onClick={onCancel}>Cancel</button>
+        {!embedded && <button className="btn-secondary" onClick={onCancel}>Cancel</button>}
       </div>
     </>
   );
 }
 
 // ─── Combined practice setup ────────────────────────────────────────────────
-function PracticeSetupStep({ profile, session, history, setSession, onStart, onBack, onCancel }) {
+function PracticeSetupStep({ profile, session, history, unfinishedGames, activeDnoResumes, setSession, onStart, onBack, onCancel }) {
   const [gameType, setGameType] = useState(session.gameType ?? "");
   const [tableSize, setTableSize] = useState(session.tableSizeFeet ?? "");
-  const [scoringMethod, setScoringMethod] = useState(session.scoringMethod ?? "");
+  const [scoringMethod, setScoringMethod] = useState(session.scoringMethod ?? "race_to_points");
   const [x, setX] = useState(session.x ?? 5);
   const [myRating, setMyRating] = useState(session.myRating ?? "");
   const [oppRating, setOppRating] = useState(session.opponentRating ?? "");
-  const [betMode, setBetMode] = useState(session.betMode ?? "single");
+  const [betMode, setBetMode] = useState(session.betMode ?? "double_or_nothing");
   const [betAmount, setBetAmount] = useState(session.betAmount ?? "");
   const startPracticeButtonRef = useRef(null);
   const scrollStartPracticeIntoView = () => {
@@ -1729,7 +1721,25 @@ function PracticeSetupStep({ profile, session, history, setSession, onStart, onB
         <div className="card">
           <div className="card__title">Practice Setup</div>
 
-          <div className="form-label" style={{marginTop:8}}>Game Type</div>
+          <div className="form-label" style={{marginTop:8}}>Practice Type</div>
+          <div style={{display:"flex",gap:8,marginTop:6}}>
+            <button type="button" className={`seg-btn ${session.practiceType === "opponent" ? "seg-btn--active" : ""}`} style={{flex:1,textAlign:"center"}} onClick={() => {
+              setErr("");
+              setSession(current => ({ ...current, practiceType:"opponent", scoringMethod: current.scoringMethod || "race_to_points" }));
+            }}>Practice vs Opponent</button>
+            <button type="button" className={`seg-btn ${session.practiceType === "skills_drills" ? "seg-btn--active" : ""}`} style={{flex:1,textAlign:"center"}} onClick={() => {
+              setErr("");
+              setSession(current => ({ ...current, practiceType:"skills_drills", opponentType:null, opponentPlayerNum:null, opponentId:null, opponentName:"", opponentRating:null, scoringMethod:null, betMode:"single" }));
+            }}>Practice Solo / Drills</button>
+          </div>
+
+          {session.practiceType === "opponent" && (
+            <OpponentStep profile={profile} session={session} setSession={setSession}
+              history={history} unfinishedGames={unfinishedGames} activeDnoResumes={activeDnoResumes}
+              onNext={() => {}} onBack={() => {}} onCancel={onCancel} embedded />
+          )}
+
+          <div className="form-label" style={{marginTop:14}}>Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
             {GAME_TYPES.map(g => selectButton(gameType === g.key, g.label, g.desc, () => setGameType(g.key)))}
           </div>
