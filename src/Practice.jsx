@@ -3592,9 +3592,9 @@ export const practiceCss = `
 .practice-rating-fields .field{margin:0;}
 .practice-rating-input-field .practice-input-label,.practice-wager-input-field .practice-input-label{display:block!important;margin:0 0 12px!important;padding:0!important;line-height:1.4!important;}
 .practice-rating-input-field .input,.practice-wager-input-field .input{margin-top:0!important;}
-.practice-table-size-select{font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
-/* Practice selection controls use one consistent compact type size; data-entry fields stay readable on mobile. */
-.practice-control-button{font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
+/* Match Table Size and plain-text selection buttons to the Game Type button labels. */
+.practice-select-control.practice-table-size-select{font-family:'Archivo',sans-serif!important;font-size:13px!important;font-weight:700!important;color:#E0E0E0!important;}
+.practice-control-button{font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;color:#E0E0E0!important;}
 .practice-select-control:not(.practice-score-entry__input){font-family:'Archivo',sans-serif!important;font-size:12px!important;font-weight:600!important;}
 .practice-rating-input-field .input,.practice-wager-input-field .input{font-size:16px!important;}
 .practice-currency-input{position:relative;width:100%;}
