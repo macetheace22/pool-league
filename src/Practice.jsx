@@ -1328,7 +1328,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           <div className="field" style={{marginTop:0,marginBottom:8}}>
             <input
               className="input"
-              style={{borderRadius:12}}
+              style={{borderRadius:999}}
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
@@ -1735,7 +1735,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           </div>
 
           <div className="form-label" style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>Table Size</div>
-          <select className="input" style={{marginTop:6,borderRadius:12}} value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
+          <select className="input" style={{marginTop:6,borderRadius:999}} value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
             <option value="">Select table size</option>
             <option value="7">7 feet</option>
             <option value="8">8 feet</option>
@@ -1771,11 +1771,11 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                         <div className="form-label">Ratings</div>
                          {loadingMyRating ? <div style={{marginTop:6}}><Loader/></div> : (
                           <div className="practice-rating-fields" style={{marginTop:6}}> 
-                            <div className="field"><div className="form-label">Your Rating</div>
-                              <input className="input" style={{borderRadius:12}} type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
+                            <div className="field" style={{marginBottom:12}}><div className="form-label">Your Rating</div>
+                              <input className="input" style={{borderRadius:999}} type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
                             </div>
-                            <div className="field"><div className="form-label">Opponent's Rating</div>
-                              <input className="input" style={{borderRadius:12}} type="text" inputMode="numeric" value={oppRating} onChange={e=>setOppRating(e.target.value)} placeholder="Enter their rating" />
+                            <div className="field" style={{marginBottom:12}}><div className="form-label">Opponent's Rating</div>
+                              <input className="input" style={{borderRadius:999}} type="text" inputMode="numeric" value={oppRating} onChange={e=>setOppRating(e.target.value)} placeholder="Enter their rating" />
                             </div>
                           </div>
                         )}
@@ -1791,9 +1791,9 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
                   {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
-                <div className="field" style={{marginTop:10}}>
+                <div className="field" style={{marginTop:10,marginBottom:12}}>
                   <div className="form-label">{betMode === "double_or_nothing" ? "Starting Wager" : "Wager"}</div>
-                  <input className="input" style={{borderRadius:12}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
+                  <input className="input" style={{borderRadius:999}} type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={betAmount} onChange={e=>setBetAmount(e.target.value)} onFocus={scrollStartPracticeIntoView} placeholder="Enter wager amount" />
                 </div>
                 {scoringMethod === "single_game" && <div style={{fontSize:10.5,color:"#888",marginTop:4}}>Single Game supports a Single Wager only.</div>}
               </div>
