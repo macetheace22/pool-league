@@ -1325,8 +1325,8 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
         <div className={embedded ? "practice-setup-subsection" : "card"} style={embedded ? {marginTop:12,paddingTop:12,borderTop:"1px solid #292929"} : undefined}>
           <div className="card__title">Who are you playing against?</div>
           
-          <div className="field" style={{marginBottom:8}}>
-                        <input
+          <div className="field" style={{marginTop:6,marginBottom:8}}>
+            <input
               className="input"
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
@@ -1734,7 +1734,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           </div>
 
           <div className="form-label" style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>Table Size</div>
-          <select className="input" value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
+          <select className="input" style={{marginTop:6}} value={tableSize} onChange={e=>{setTableSize(e.target.value);setErr("");}}>
             <option value="">Select table size</option>
             <option value="7">7 feet</option>
             <option value="8">8 feet</option>
@@ -1768,8 +1768,8 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
                     <>
                       <div className="practice-rating-section">
                         <div className="form-label">Ratings</div>
-                         {loadingMyRating ? <Loader/> : (
-                          <div className="practice-rating-fields">
+                         {loadingMyRating ? <div style={{marginTop:6}}><Loader/></div> : (
+                          <div className="practice-rating-fields" style={{marginTop:6}}> 
                             <div className="field"><div className="form-label">Your Rating</div>
                               <input className="input" type="text" inputMode="numeric" value={myRating} onChange={e=>setMyRating(e.target.value)} placeholder="Enter your rating" />
                             </div>
@@ -1786,7 +1786,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 
               <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>
                 <div className="card__title">Wager</div>
-                 <div style={{display:"flex",gap:8}}>
+                 <div style={{display:"flex",gap:8,marginTop:6}}> 
                   <button type="button" className={`seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
                   {scoringMethod !== "single_game" && <button type="button" className={`seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
