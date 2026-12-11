@@ -22,6 +22,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const [carom, setCarom] = useState(false);
   const [foul, setFoul] = useState(false);
   const [scratch, setScratch] = useState(false);
+  const [foulSubtype, setFoulSubtype] = useState("other");
   const [miscue, setMiscue] = useState(false);
   const [balls, setBalls] = useState("");
   const [identifiedBalls, setIdentifiedBalls] = useState([]);
@@ -82,7 +83,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       if (field === "ballIdentification") { setBallIdentificationEnabled(!!value); setIdentifiedBalls([]); }
     } catch (err) { setError(err?.message || "Could not save this rack's tracking options."); }
   };
-  const reset = () => { setOutcome(""); setShotIntent("offensive"); setExecutionType("standard"); setDistance(""); setCutDirection(""); setCarom(false); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); setIdentifiedBalls([]); setWinningBallPocketed(false); setRunBalls(""); };
+  const reset = () => { setOutcome(""); setShotIntent("offensive"); setExecutionType("standard"); setDistance(""); setCutDirection(""); setCarom(false); setFoul(false); setScratch(false); setFoulSubtype("other"); setMiscue(false); setBalls(""); setIdentifiedBalls([]); setWinningBallPocketed(false); setRunBalls(""); };
   const log = async () => {
     if (!rack || !active || rack.completed_at || saving) return;
     if (["shot", "safety", "break"].includes(category) && !outcome) return;
@@ -112,7 +113,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
         distance: (category === "shot" && rackSettings.distance) || (category === "safety" && rackSettings.safetyDetails) ? (distance || null) : null,
         cut_direction: category === "shot" && rackSettings.cutDirection ? (cutDirection || null) : null,
         carom: category === "shot" && rackSettings.carom ? carom : null,
-        foul_subtype: scratch ? "scratch" : (isFoul ? "other" : null),
+        foul_subtype: isFoul ? (scratch ? "scratch" : foulSubtype) : null,
         turn_result: turn.turnResult,
       });
       if (!saved) throw new Error("Unable to save this event.");
@@ -177,8 +178,9 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       {ballIdentificationEnabled ? <div className="shared-rack__ball-picker"><div className="shared-rack__label">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}</div><div className="shared-rack__ball-grid">{Array.from({length:gameType==="8ball"?15:gameType==="9ball"?9:10},(_,i)=>i+1).map(number=><button type="button" key={number} className={`ball-${number} ${gameType==="8ball"&&number>=9?"stripe":""} ${identifiedBalls.includes(number)?"active":""}`} aria-pressed={identifiedBalls.includes(number)} onClick={()=>{const next=toggleIdentifiedTrackARackBall(identifiedBalls,number,winningBallPocketed,gameType);setIdentifiedBalls(next.identifiedBalls);setWinningBallPocketed(next.winningBallPocketed);}}><span>{number}</span></button>)}</div><div className="shared-rack__ball-count">{identifiedBalls.length} ball{identifiedBalls.length===1?"":"s"} selected</div></div> : <label className="shared-rack__field">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}<input type="number" min="0" max={gameType==="8ball"?15:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
     </>}
     {["shot","safety","break"].includes(category) && <div className="shared-rack__flags">
-      <label><input type="checkbox" checked={scratch} onChange={e=>{setScratch(e.target.checked);if(e.target.checked)setFoul(true);}}/> Scratch</label>
-      <label><input type="checkbox" checked={foul} onChange={e=>setFoul(e.target.checked)}/> Foul</label>
+      <label><input type="checkbox" checked={scratch} onChange={e=>{const checked=e.target.checked;setScratch(checked);setFoul(checked);setFoulSubtype(checked?"scratch":"other");}}/> Scratch</label>
+      <label><input type="checkbox" checked={foul} onChange={e=>{const checked=e.target.checked;setFoul(checked);if(!checked){setScratch(false);setFoulSubtype("other");}else if(!scratch){setFoulSubtype("other");}}}/> Foul</label>
+      {foul && <label className="shared-rack__field">Foul classification<select value={scratch?"scratch":foulSubtype} onChange={e=>{const value=e.target.value;setFoulSubtype(value);setScratch(value==="scratch");setFoul(true);}}><option value="other">Other / not specified</option><option value="wrong_first_contact">Wrong first contact</option><option value="no_rail_after_contact">No rail after contact</option><option value="scratch">Cue ball scratch</option><option value="cue_ball_off_table">Cue ball off the table</option><option value="double_hit">Double hit</option><option value="push_shot">Push shot</option></select></label>}
       <label><input type="checkbox" checked={miscue} onChange={e=>setMiscue(e.target.checked)}/> Miscue</label>
     </div>}
     {(category==="runout"||category==="break_and_run")&&<><label className="shared-rack__field">Balls run, including winning ball<input type="number" min="1" max={gameType==="8ball"?8:gameType==="9ball"?9:10} inputMode="numeric" value={runBalls} onChange={e=>setRunBalls(e.target.value)}/></label><p>Manual rack result for {active?.name}; manual results take precedence over inferred results.</p></>}
