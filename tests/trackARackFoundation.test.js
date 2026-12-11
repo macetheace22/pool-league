@@ -31,7 +31,9 @@ describe("Track-a-Rack data foundation", () => {
   for (const t of ["track_a_rack_preferences","track_a_rack_racks","track_a_rack_pocketed_balls"]) {
    expect(sql).toContain("alter table public." + t + " enable row level security");
   }
-  expect(sql).toContain("grant select,insert,update,delete on table");
+  expect(sql).toContain("grant select,insert,update,delete on public.track_a_rack_preferences to authenticated");
+  expect(sql).toContain("grant select,insert,update,delete on public.track_a_rack_racks to authenticated");
+  expect(sql).toContain("grant select,insert,update,delete on public.track_a_rack_pocketed_balls to authenticated");
   expect(sql).toContain("to authenticated");
  });
 });
