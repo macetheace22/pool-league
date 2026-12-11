@@ -60,7 +60,13 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
             if (!secured) throw new Error("Could not disable opponent tracking for this League rack.");
             setRack(secured);
           }
-          setOpponentTracking(allowOpponentTracking && !!currentRack.opponent_tracking_enabled);
+          const shouldEnableSharedOpponentTracking = sharedPracticeMode && usablePlayers.length > 1;
+          if (shouldEnableSharedOpponentTracking && !currentRack.opponent_tracking_enabled) {
+            const enabledRack = await db.updateTrackRack(currentRack.id, { opponent_tracking_enabled: true });
+            if (!enabledRack) throw new Error("Could not enable shared Practice participant tracking.");
+            setRack(enabledRack);
+          }
+          setOpponentTracking(allowOpponentTracking && (shouldEnableSharedOpponentTracking || !!currentRack.opponent_tracking_enabled));
           setBallIdentificationEnabled(!!currentRack.ball_identification_enabled);
           setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id));
         }
@@ -68,7 +74,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId, allowOpponentTracking]);
+  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId, allowOpponentTracking, sharedPracticeMode, usablePlayers.length]);
 
   const saveRackSetting = async (field, value) => {
     if (!rack) return;
