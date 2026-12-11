@@ -15,6 +15,7 @@ import TeamContextSelector from "./TeamContextSelector";
 import Scoresheet from "./Scoresheet";
 import { toPlayerMatchPerspective } from "./leagueMatchPerspective";
 import { filterPracticeGamesByType, matchesPracticeGameType } from "./practiceStats";
+import { TRACK_A_RACK_PRESETS, TRACK_A_RACK_CUSTOM_FIELDS, normalizeTrackARackPreferences, getTrackARackPresetSettings } from "./trackARackPreferences";
 import { useAuth } from "./AuthContext";
 import { PageHeader, SubTabBar, SubTabBtn, AccessDenied, shellCss, TabBar } from "./Shell";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
@@ -4324,6 +4325,37 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [generatingLinkCode, setGeneratingLinkCode] = useState("");
   const [practiceLinkRequests, setPracticeLinkRequests] = useState([]);
   const [practiceLinkMessage, setPracticeLinkMessage] = useState("");
+  const [trackRackPreferences, setTrackRackPreferences] = useState({ trackingProfile: "standard", settings: getTrackARackPresetSettings("standard") });
+  const [trackRackPreferencesLoading, setTrackRackPreferencesLoading] = useState(true);
+  const [trackRackPreferencesSaving, setTrackRackPreferencesSaving] = useState(false);
+  const [trackRackPreferencesMessage, setTrackRackPreferencesMessage] = useState("");
+  const [trackRackPreferencesError, setTrackRackPreferencesError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    db.getTrackARackPreferences(profile.id).then(row => {
+      if (!cancelled && row) setTrackRackPreferences(normalizeTrackARackPreferences(row));
+    }).catch(error => {
+      if (!cancelled) setTrackRackPreferencesError(error?.message || "Could not load Track-a-Rack preferences.");
+    }).finally(() => { if (!cancelled) setTrackRackPreferencesLoading(false); });
+    return () => { cancelled = true; };
+  }, [profile.id]);
+  const chooseTrackRackPreset = preset => {
+    setTrackRackPreferences(current => ({ trackingProfile:preset, settings:preset === "custom" ? { ...current.settings } : getTrackARackPresetSettings(preset) }));
+    setTrackRackPreferencesMessage("");
+  };
+  const toggleTrackRackField = (field, checked) => {
+    setTrackRackPreferences(current => ({ trackingProfile:"custom", settings:{ ...current.settings, [field]:checked } }));
+    setTrackRackPreferencesMessage("");
+  };
+  const saveTrackRackProfilePreferences = async () => {
+    setTrackRackPreferencesSaving(true); setTrackRackPreferencesError(""); setTrackRackPreferencesMessage("");
+    try {
+      const saved = await db.saveTrackARackPreferences(profile.id, trackRackPreferences);
+      setTrackRackPreferences(normalizeTrackARackPreferences(saved));
+      setTrackRackPreferencesMessage("Track-a-Rack defaults saved to your profile.");
+    } catch (error) { setTrackRackPreferencesError(error?.message || "Could not save Track-a-Rack preferences."); }
+    finally { setTrackRackPreferencesSaving(false); }
+  };
 
   const refreshPracticeLinkRequests = async () => {
     try { setPracticeLinkRequests(await db.listPracticeOpponentLinkRequests()); }
@@ -4521,6 +4553,37 @@ function AccountSettings({ profile, onProfileRefresh }) {
   return (
     <>
       <div className="settings-who"><RolePill role={profile.role}/><span className="settings-username">{profile.username}</span></div>
+      <div className="card">
+        <div className="card__title">Track-a-Rack Defaults</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
+          Choose how much shot detail Track-a-Rack should capture by default in League and Practice. League tracking remains limited to your own stats. Practice opponent tracking is still a separate, explicit session opt-in.
+        </div>
+        {trackRackPreferencesLoading ? <div className="dash-empty">Loading your tracking preferences…</div> : <>
+          <div className="seg-control" role="group" aria-label="Track-a-Rack tracking profile">
+            {Object.entries(TRACK_A_RACK_PRESETS).map(([key,preset]) => (
+              <button type="button" key={key} className={`seg-btn ${trackRackPreferences.trackingProfile===key?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset(key)}>{preset.label}</button>
+            ))}
+            <button type="button" className={`seg-btn ${trackRackPreferences.trackingProfile==="custom"?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset("custom")}>Custom</button>
+          </div>
+          <div style={{fontSize:11,color:"#8A8A8A",lineHeight:1.45}}>
+            {TRACK_A_RACK_PRESETS[trackRackPreferences.trackingProfile]?.description ?? "Choose exactly which optional details you want to record."}
+          </div>
+          {trackRackPreferences.trackingProfile === "custom" && <div style={{display:"grid",gridTemplateColumns:"1fr",gap:9,marginTop:4}}>
+            {TRACK_A_RACK_CUSTOM_FIELDS.map(([field,label]) => (
+              <label key={field} style={{display:"flex",alignItems:"center",gap:9,fontSize:12,color:"#D0D0D0"}}>
+                <input type="checkbox" checked={!!trackRackPreferences.settings[field]} onChange={event => toggleTrackRackField(field,event.target.checked)} />
+                {label}
+              </label>
+            ))}
+          </div>}
+          <button type="button" className="btn-primary" onClick={saveTrackRackProfilePreferences} disabled={trackRackPreferencesSaving}>{trackRackPreferencesSaving?"Saving…":"Save Track-a-Rack Defaults"}</button>
+          {trackRackPreferencesMessage && <div className="success-msg" role="status">{trackRackPreferencesMessage}</div>}
+          {trackRackPreferencesError && <ErrorMsg>{trackRackPreferencesError}</ErrorMsg>}
+        </>}
+        <div style={{fontSize:10.5,color:"#777",lineHeight:1.45}}>
+          These are profile defaults. Applying them automatically to new racks and preserving each rack's effective settings snapshot is the next implementation step.
+        </div>
+      </div>
       <div className="card">
         <div className="card__title">Full Name</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
