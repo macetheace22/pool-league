@@ -7,6 +7,7 @@ import * as db from "./db";
 import { isTimeoutEligibleFormat, timeoutAllowance, timeoutCount } from "./timeoutRules";
 import { useAuth } from "./AuthContext";
 import ShotTracker, { shotTrackerCss } from "./ShotTracker";
+import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
 import { mergeLiveMatchState } from "./liveMatchSync";
 import { useActiveSession } from "./ActiveSessionContext";
@@ -1310,6 +1311,7 @@ function SetTabBar({ sets, activeSet, onSelect }) {
 
 export function SetEntry({ set, match, onUpdateSet, onShowScoresheet, contextType, contextId }) {
   const { showAlert, showConfirm } = useAppDialog();
+  const { profile } = useAuth();
   const TIMEOUTS_ENABLED = isTimeoutEligibleFormat(match.format);
   const [homeVal, setHomeVal] = useState("");
   const [awayVal, setAwayVal] = useState("");
@@ -1456,7 +1458,19 @@ export function SetEntry({ set, match, onUpdateSet, onShowScoresheet, contextTyp
         </div>
       )}
       {set.complete && set.racks.length > 0 && <button className="btn-undo" style={{ marginTop: 8 }} onClick={removeLastRack}>↩ Undo last rack</button>}
-      {contextId && (
+      {contextId && contextType === "live_match" && (() => {
+        const ownPlayerNum = profile?.player_num == null ? null : String(profile.player_num);
+        const homeIsSelf = ownPlayerNum && String(set.playerHome.num) === ownPlayerNum;
+        const awayIsSelf = ownPlayerNum && String(set.playerAway.num) === ownPlayerNum;
+        const self = homeIsSelf
+          ? { ...set.playerHome, teamId: match.teamHome?.id ?? null }
+          : awayIsSelf ? { ...set.playerAway, teamId: match.teamAway?.id ?? null } : null;
+        if (!self) return null;
+        return <SharedRackTracker contextType="live_match" contextId={contextId} setNum={set.setNum}
+          players={[{ num: self.num, name: self.name, teamId: self.teamId }]}
+          teamId={self.teamId} gameType="8ball" divisionId={match.divisionId ?? null} />;
+      })()}
+      {contextId && contextType !== "live_match" && (
         <>
           <ShotTracker contextType={contextType} contextId={contextId} setNum={set.setNum}
             player={{ num: set.playerHome.num, name: set.playerHome.name }} teamId={match.teamHome?.id ?? null}
@@ -1865,6 +1879,7 @@ export const css = `
 .draft-roster-row__ineligible-tag{font-size:10px;color:#F87171;font-weight:700;}
 
 ${shotTrackerCss}
+${sharedRackTrackerCss}
 @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html,body{width:100%;overflow-x:hidden;}
