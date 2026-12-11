@@ -4186,7 +4186,7 @@ export async function applyIllegalSubstitutionDecision(matchId, offendingSide, o
 export async function getOrCreateTrackRack({ contextType, contextId, setNum = null, rackNumber = 1, gameType = "8ball", ownerProfileId, teamId = null }) {
   let query = supabase.from("track_a_rack_racks").select("*")
     .eq("context_type", contextType).eq("context_id", contextId)
-    .eq("rack_number", rackNumber);
+    .eq("rack_number", rackNumber).eq("owner_profile_id", ownerProfileId);
   if (setNum == null) query = query.is("set_num", null);
   else query = query.eq("set_num", setNum);
   const { data: existing, error: readError } = await query.maybeSingle();
