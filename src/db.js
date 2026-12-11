@@ -4184,12 +4184,20 @@ export async function applyIllegalSubstitutionDecision(matchId, offendingSide, o
 }
 
 export async function getOrCreateTrackRack({ contextType, contextId, setNum = null, rackNumber = 1, gameType = "8ball", ownerProfileId, teamId = null, sharedPracticeMode = false }) {
+  if (sharedPracticeMode) {
+    const { data, error } = await supabase.rpc("get_or_create_shared_practice_track_rack", {
+      p_context_id: contextId,
+      p_set_num: setNum,
+      p_rack_number: rackNumber,
+      p_game_type: gameType,
+    });
+    if (error) throw error;
+    return data;
+  }
+
   let query = supabase.from("track_a_rack_racks").select("*")
     .eq("context_type", contextType).eq("context_id", contextId)
-    .eq("rack_number", rackNumber);
-  // A shared Practice match has one rack ledger visible to both participants.
-  // The first participant creates it; the other reuses that exact row.
-  if (!sharedPracticeMode) query = query.eq("owner_profile_id", ownerProfileId);
+    .eq("rack_number", rackNumber).eq("owner_profile_id", ownerProfileId);
   if (setNum == null) query = query.is("set_num", null);
   else query = query.eq("set_num", setNum);
   const { data: existing, error: readError } = await query.maybeSingle();
@@ -4207,17 +4215,7 @@ export async function getOrCreateTrackRack({ contextType, contextId, setNum = nu
     tracking_profile: preferences.trackingProfile,
     settings_snapshot: preferences.settings,
     ball_identification_enabled: !!preferences.settings.ballIdentification,
-    opponent_tracking_enabled: !!sharedPracticeMode,
   }).select("*").single();
-  if (error?.code === "23505" && sharedPracticeMode) {
-    let retry = supabase.from("track_a_rack_racks").select("*")
-      .eq("context_type", contextType).eq("context_id", contextId).eq("rack_number", rackNumber);
-    if (setNum == null) retry = retry.is("set_num", null);
-    else retry = retry.eq("set_num", setNum);
-    const { data: racedRack, error: retryError } = await retry.maybeSingle();
-    if (retryError) throw retryError;
-    if (racedRack) return racedRack;
-  }
   if (error) throw error;
   return data;
 }
