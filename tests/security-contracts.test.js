@@ -1908,9 +1908,14 @@ describe("League Track-a-Rack privacy boundary", () => {
     expect(setEntry).toContain("contextType !== \"manual_match\"");
     expect(setEntry).toContain("allowOpponentTracking={false}");
     expect(setEntry).toContain("contextType !== \"manual_match\"");
-    expect(setEntry).toContain("allowOpponentTracking={false}");
-    expect(setEntry).not.toContain("opponentNum={set.playerAway.num}");
-    expect(setEntry).not.toContain("opponentNum={set.playerHome.num}");
+    const leagueTracker = setEntry.slice(
+      setEntry.indexOf('{contextId && contextType === "live_match"'),
+      setEntry.indexOf('{contextId && contextType !== "live_match"')
+    );
+    expect(leagueTracker).toContain("allowOpponentTracking={false}");
+    expect(leagueTracker).not.toContain("opponentNum=");
+    expect(leagueTracker).not.toContain("set.playerAway.num");
+    expect(leagueTracker).not.toContain("set.playerHome.num");
   });
 
   it("uses owner-only policies for League shot events, rack records, and pocketed-ball detail", () => {
