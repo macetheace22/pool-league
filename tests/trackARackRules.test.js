@@ -24,6 +24,14 @@ describe("Track-a-Rack turn rules", () => {
     const turn = resolveTrackARackTurn({ category: "runout", opponentTrackingEnabled: true });
     expect(turn).toMatchObject({ rackWon: true, shouldAutoSwitch: false, turnResult: "rack_won" });
   });
+  it("completes a rack when the explicitly confirmed winning ball is made cleanly", () => {
+    expect(resolveTrackARackTurn({ category: "shot", outcome: "make", winningBallPocketed: true }))
+      .toMatchObject({ rackWon: true, turnResult: "rack_won", shouldAutoSwitch: false });
+  });
+  it("does not complete a rack when winning-ball confirmation conflicts with a miss or foul", () => {
+    expect(resolveTrackARackTurn({ category: "shot", outcome: "miss", winningBallPocketed: true }).rackWon).toBe(false);
+    expect(resolveTrackARackTurn({ category: "shot", outcome: "make", winningBallPocketed: true, isFoul: true }).rackWon).toBe(false);
+  });
   it("keeps manual player selection when auto-switch is disabled", () => {
     expect(resolveTrackARackActiveIndex(0, 2, { turnPassed: true }, false)).toBe(0);
     expect(resolveTrackARackActiveIndex(0, 2, { turnPassed: true }, true)).toBe(1);
