@@ -2197,6 +2197,9 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
             opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
             viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
             practiceCreatorProfileId: existing.created_by,
+            sharedWithProfileId: existing.shared_with_profile_id ?? null,
+            sharedPracticeMode: existing.practice_type === "opponent" && !!existing.shared_with_profile_id
+              && (existing.created_by === profile.id || existing.shared_with_profile_id === profile.id),
             opponentType: !viewerIsSharedParticipant && existing.shared_with_profile_id && existing.opponent_player_num ? "player" : current.opponentType,
             opponentPlayerNum: current.viewerPerspective === "shared" ? current.opponentPlayerNum : (existing.opponent_player_num ?? current.opponentPlayerNum),
             gameLog: results.map(result => ({
@@ -2314,6 +2317,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
   const myPlayer = profile?.id ? { num: profile.player_num ?? null, profileId: profile.id, name: myDisplayName } : null;
   const [linkedOpponentIdentity, setLinkedOpponentIdentity] = useState(null);
   const [creatorIdentity, setCreatorIdentity] = useState(null);
+  const [sharedOpponentIdentity, setSharedOpponentIdentity] = useState(null);
   useEffect(() => {
     let cancelled = false;
     if (session.opponentId) db.getPracticeOpponentIdentity(session.opponentId).then(value => { if (!cancelled) setLinkedOpponentIdentity(value); });
@@ -2327,13 +2331,22 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
     } else setCreatorIdentity(null);
     return () => { cancelled = true; };
   }, [session.viewerPerspective, session.practiceCreatorProfileId]);
+  useEffect(() => {
+    let cancelled = false;
+    if (session.sharedPracticeMode && session.viewerPerspective !== "shared" && session.sharedWithProfileId) {
+      db.getPracticeProfileIdentity(session.sharedWithProfileId).then(value => { if (!cancelled) setSharedOpponentIdentity(value); });
+    } else setSharedOpponentIdentity(null);
+    return () => { cancelled = true; };
+  }, [session.sharedPracticeMode, session.viewerPerspective, session.sharedWithProfileId]);
   const opponentPlayer = session.viewerPerspective === "shared"
     ? (creatorIdentity ? { num: creatorIdentity.playerNum, profileId: creatorIdentity.profileId, name: creatorIdentity.name || "Opponent" } : null)
-    : session.opponentType === "player" && session.opponentPlayerNum
-      ? { num: session.opponentPlayerNum, name: session.opponentName }
-      : linkedOpponentIdentity?.profileId
-        ? { num: linkedOpponentIdentity.playerNum, profileId: linkedOpponentIdentity.profileId, name: linkedOpponentIdentity.name || session.opponentName }
-        : null;
+    : session.sharedPracticeMode && sharedOpponentIdentity
+      ? { num: sharedOpponentIdentity.playerNum, profileId: sharedOpponentIdentity.profileId, name: sharedOpponentIdentity.name || session.opponentName }
+      : session.opponentType === "player" && session.opponentPlayerNum
+        ? { num: session.opponentPlayerNum, name: session.opponentName }
+        : linkedOpponentIdentity?.profileId
+          ? { num: linkedOpponentIdentity.playerNum, profileId: linkedOpponentIdentity.profileId, name: linkedOpponentIdentity.name || session.opponentName }
+          : null;
 
   const gameWinTarget = session.scoringMethod === "best_of_games" ? Math.floor(session.x / 2) + 1 : session.x;
   const oppTarget = session.scoringMethod === "race_to_points" ? session.opponentRating : gameWinTarget;
@@ -3087,7 +3100,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                   {myPlayer ? (
                     <SharedRackTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
                       players={[{ ...myPlayer, teamId: null }, ...(opponentPlayer ? [{ ...opponentPlayer, teamId: null }] : [])]}
-                      gameType={session.gameType} />
+                      gameType={session.gameType} sharedPracticeMode={session.sharedPracticeMode === true} />
                   ) : (
                     <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
                   )}
@@ -3124,7 +3137,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                 {myPlayer ? (
                   <SharedRackTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
                     players={[{ ...myPlayer, teamId: null }, ...(opponentPlayer ? [{ ...opponentPlayer, teamId: null }] : [])]}
-                    gameType={session.gameType} />
+                    gameType={session.gameType} sharedPracticeMode={session.sharedPracticeMode === true} />
                 ) : (
                   <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
                 )}
@@ -3255,7 +3268,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                         {myPlayer ? (
                           <SharedRackTracker contextType="practice_game" contextId={session.gameId} setNum={gameNumber}
                             players={[{ ...myPlayer, teamId: null }, ...(opponentPlayer ? [{ ...opponentPlayer, teamId: null }] : [])]}
-                            gameType={session.gameType} />
+                            gameType={session.gameType} sharedPracticeMode={session.sharedPracticeMode === true} />
                         ) : (
                           <div className="dash-empty">Shot tracking is unavailable until your player profile is linked.</div>
                         )}
