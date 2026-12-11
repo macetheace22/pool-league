@@ -13,6 +13,11 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const [opponentTracking, setOpponentTracking] = useState(false);
   const [category, setCategory] = useState("shot");
   const [outcome, setOutcome] = useState("");
+  const [shotIntent, setShotIntent] = useState("offensive");
+  const [executionType, setExecutionType] = useState("standard");
+  const [distance, setDistance] = useState("");
+  const [cutDirection, setCutDirection] = useState("");
+  const [carom, setCarom] = useState(false);
   const [foul, setFoul] = useState(false);
   const [scratch, setScratch] = useState(false);
   const [miscue, setMiscue] = useState(false);
@@ -42,7 +47,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
     return () => { cancelled = true; };
   }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId]);
 
-  const reset = () => { setOutcome(""); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); setRunBalls(""); };
+  const reset = () => { setOutcome(""); setShotIntent("offensive"); setExecutionType("standard"); setDistance(""); setCutDirection(""); setCarom(false); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); setRunBalls(""); };
   const log = async () => {
     if (!rack || !active || rack.completed_at || saving) return;
     if (["shot", "safety", "break"].includes(category) && !outcome) return;
@@ -62,8 +67,12 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
         category, outcome: ["shot", "safety", "break"].includes(category) ? outcome : null,
         is_scratch: scratch, is_foul: isFoul, is_miscue: miscue,
         is_eight_ball_break: category === "break" && gameType === "8ball",
-        balls_made_on_break: category === "break" ? Number(balls) : null,
-        shot_intent: category === "safety" ? "safety" : "offensive",
+        balls_made_on_break: ["break", "break_and_run"].includes(category) ? Number(balls) : null,
+        shot_intent: category === "safety" ? "safety" : category === "shot" ? shotIntent : null,
+        execution_type: category === "shot" ? executionType : null,
+        distance: ["shot", "safety"].includes(category) ? (distance || null) : null,
+        cut_direction: category === "shot" ? (cutDirection || null) : null,
+        carom: category === "shot" ? carom : null,
         foul_subtype: scratch ? "scratch" : (isFoul ? "other" : null),
         turn_result: turn.turnResult,
       });
@@ -99,6 +108,14 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
     <div className="shared-rack__label">Record for {active?.name ?? "active player"}</div>
     <div className="shared-rack__buttons">{[["shot","Shot"],["safety","Safety"],["break","Break"],["runout","Runout"],["break_and_run","Break & Run"]].map(([key,label])=><button type="button" key={key} className={category===key?"active":""} onClick={()=>{setCategory(key);reset();}}>{label}</button>)}</div>
     {["shot","safety","break"].includes(category) && <div className="shared-rack__buttons">{(category==="safety"?[["successful","Successful"],["unsuccessful","Unsuccessful"]]:[["make","Made"],["miss","Missed"]]).map(([key,label])=><button type="button" key={key} className={outcome===key?"active":""} onClick={()=>setOutcome(key)}>{label}</button>)}</div>}
+    {category === "shot" && <div className="shared-rack__details">
+      <label>Shot intent<select value={shotIntent} onChange={e=>setShotIntent(e.target.value)}><option value="offensive">Offensive</option><option value="two_way">Two-way</option></select></label>
+      <label>Execution<select value={executionType} onChange={e=>setExecutionType(e.target.value)}><option value="standard">Standard</option><option value="jump">Jump</option><option value="kick">Kick / Rail-first</option><option value="bank">Bank</option><option value="combo">Combination</option><option value="masse">Masse</option><option value="breakout">Breakout</option></select></label>
+      <label>Distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>
+      <label>Cut direction<select value={cutDirection} onChange={e=>setCutDirection(e.target.value)}><option value="">Not recorded</option><option value="left">Left</option><option value="straight">Straight</option><option value="right">Right</option></select></label>
+      <label className="shared-rack__toggle"><input type="checkbox" checked={carom} onChange={e=>setCarom(e.target.checked)}/> Carom involved</label>
+    </div>}
+    {category === "safety" && <label className="shared-rack__field">Safety distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>}
     {(category==="break" || category==="break_and_run") && <label className="shared-rack__field">Balls pocketed on break<input type="number" min="0" max={gameType==="8ball"?8:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
     {["shot","safety","break"].includes(category) && <div className="shared-rack__flags">
       <label><input type="checkbox" checked={scratch} onChange={e=>{setScratch(e.target.checked);if(e.target.checked)setFoul(true);}}/> Scratch</label>
@@ -123,7 +140,10 @@ export const sharedRackTrackerCss = `
 .shared-rack__toggle,.shared-rack__flags label{display:flex;align-items:center;gap:7px;font-size:11px;color:#aaa}
 .shared-rack input[type=checkbox]{accent-color:#5fcf9e}
 .shared-rack__field{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#aaa}
-.shared-rack__field input{min-height:38px;border:1.5px solid #3a3a3a;border-radius:9px;background:#101010;color:#fff;padding:8px}
+.shared-rack__field input,.shared-rack__field select,.shared-rack__details select{min-height:38px;border:1.5px solid #3a3a3a;border-radius:9px;background:#101010;color:#fff;padding:8px}
+.shared-rack__details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.shared-rack__details label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#aaa}
+.shared-rack__details select{width:100%;border:1.5px solid #3a3a3a;border-radius:9px;background:#101010;color:#fff;padding:8px}
 .shared-rack__flags{display:flex;gap:12px;flex-wrap:wrap}
 .shared-rack__save{width:100%;background:#5fcf9e!important;color:#0b1f16!important;border-color:#5fcf9e!important}
 .shared-rack__save:disabled{opacity:.4}
