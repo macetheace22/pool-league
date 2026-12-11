@@ -5,7 +5,7 @@ import { resolveTrackARackTurn, resolveTrackARackActiveIndex } from "./trackARac
 import { TRACK_A_RACK_CUSTOM_FIELDS, normalizeTrackARackPreferences } from "./trackARackPreferences";
 import { buildTrackARackPocketedBallRows, setWinningBallPocketedSelection, toggleIdentifiedTrackARackBall } from "./trackARackBallDetails";
 
-export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null, allowOpponentTracking = true }) {
+export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null, allowOpponentTracking = true, sharedPracticeMode = false }) {
   const { profile } = useAuth();
   const usablePlayers = useMemo(() => players.filter(player => player && (player.num || player.profileId)), [players]);
   const [rack, setRack] = useState(null);
@@ -45,7 +45,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
         if (!profile?.id || !contextId || !active) throw new Error("Player identity or game context is unavailable.");
         const currentRack = await db.getOrCreateTrackRack({
           contextType, contextId, setNum, rackNumber, gameType,
-          ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null,
+          ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null, sharedPracticeMode,
         });
         const rows = await db.listShotEvents(contextType, contextId, setNum);
         if (!cancelled) {
@@ -60,7 +60,13 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
             if (!secured) throw new Error("Could not disable opponent tracking for this League rack.");
             setRack(secured);
           }
-          setOpponentTracking(allowOpponentTracking && !!currentRack.opponent_tracking_enabled);
+          const shouldEnableSharedOpponentTracking = sharedPracticeMode && usablePlayers.length > 1;
+          if (shouldEnableSharedOpponentTracking && !currentRack.opponent_tracking_enabled) {
+            const enabledRack = await db.updateTrackRack(currentRack.id, { opponent_tracking_enabled: true });
+            if (!enabledRack) throw new Error("Could not enable shared Practice participant tracking.");
+            setRack(enabledRack);
+          }
+          setOpponentTracking(allowOpponentTracking && (shouldEnableSharedOpponentTracking || !!currentRack.opponent_tracking_enabled));
           setBallIdentificationEnabled(!!currentRack.ball_identification_enabled);
           setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id));
         }
@@ -68,7 +74,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId, allowOpponentTracking]);
+  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId, allowOpponentTracking, sharedPracticeMode, usablePlayers.length]);
 
   const saveRackSetting = async (field, value) => {
     if (!rack) return;

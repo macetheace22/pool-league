@@ -4183,7 +4183,18 @@ export async function applyIllegalSubstitutionDecision(matchId, offendingSide, o
   return error ? { ok: false, reason: "SAVE_FAILED" } : { ok: true };
 }
 
-export async function getOrCreateTrackRack({ contextType, contextId, setNum = null, rackNumber = 1, gameType = "8ball", ownerProfileId, teamId = null }) {
+export async function getOrCreateTrackRack({ contextType, contextId, setNum = null, rackNumber = 1, gameType = "8ball", ownerProfileId, teamId = null, sharedPracticeMode = false }) {
+  if (sharedPracticeMode) {
+    const { data, error } = await supabase.rpc("get_or_create_shared_practice_track_rack", {
+      p_context_id: contextId,
+      p_set_num: setNum,
+      p_rack_number: rackNumber,
+      p_game_type: gameType,
+    });
+    if (error) throw error;
+    return data;
+  }
+
   let query = supabase.from("track_a_rack_racks").select("*")
     .eq("context_type", contextType).eq("context_id", contextId)
     .eq("rack_number", rackNumber).eq("owner_profile_id", ownerProfileId);
