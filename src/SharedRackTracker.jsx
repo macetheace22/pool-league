@@ -53,9 +53,9 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const log = async () => {
     if (!rack || !active || rack.completed_at || saving) return;
     if (["shot", "safety", "break"].includes(category) && !outcome) return;
-    const ballCount = ballIdentificationEnabled ? identifiedBalls.length : Number(balls || 0);
+    const ballCount = ballIdentificationEnabled ? identifiedBalls.length : (balls === "" ? null : Number(balls));
     const tracksPocketedBalls = ["shot", "safety", "break", "break_and_run"].includes(category);
-    if ((category === "break" || category === "break_and_run") && (ballIdentificationEnabled ? identifiedBalls.length === 0 && balls === "" : balls === "")) return;
+    if ((category === "break" || category === "break_and_run") && !ballIdentificationEnabled && balls === "") return;
     if ((category === "runout" || category === "break_and_run") && runBalls === "") return;
     const isFoul = foul || scratch;
     const turn = resolveTrackARackTurn({ category, outcome, isFoul, isScratch: scratch, opponentTrackingEnabled: opponentTracking });
@@ -85,7 +85,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       if (ballIdentificationEnabled && identifiedBalls.length) {
         await db.logTrackRackPocketedBalls(rack.id, saved.id, identifiedBalls.map(number => ({
           ball_number: number,
-          ball_group: gameType === "8ball" ? (number === 8 ? "eight" : number <= 7 ? "solid" : "stripe") : gameType === "9ball" ? "nine" : "ten",
+          ball_group: gameType === "8ball" ? (number === 8 ? "eight" : number <= 7 ? "solid" : "stripe") : gameType === "9ball" ? (number === 9 ? "nine" : "unknown") : (number === 10 ? "ten" : "unknown"),
           is_winning_ball: gameType === "8ball" ? number === 8 : gameType === "9ball" ? number === 9 : number === 10,
         })));
       }
@@ -130,7 +130,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
     {category === "safety" && <label className="shared-rack__field">Safety distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>}
     {["shot","safety","break","break_and_run"].includes(category) && <>
       <label className="shared-rack__toggle"><input type="checkbox" checked={ballIdentificationEnabled} onChange={async e=>{const enabled=e.target.checked;setBallIdentificationEnabled(enabled);setIdentifiedBalls([]);try{const updated=await db.updateTrackRack(rack.id,{ball_identification_enabled:enabled});if(updated)setRack(updated);else throw new Error("Could not save ball-identification preference.");}catch(err){setBallIdentificationEnabled(!enabled);setError(err?.message||"Could not save ball-identification preference.");}}}/> Identify pocketed balls individually</label>
-      {ballIdentificationEnabled ? <div className="shared-rack__ball-picker"><div className="shared-rack__label">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}</div><div className="shared-rack__ball-grid">{Array.from({length:gameType==="8ball"?15:gameType==="9ball"?9:10},(_,i)=>i+1).map(number=><button type="button" key={number} className={identifiedBalls.includes(number)?"active":""} aria-pressed={identifiedBalls.includes(number)} onClick={()=>setIdentifiedBalls(current=>current.includes(number)?current.filter(n=>n!==number):[...current,number])}>{number}</button>)}</div><div className="shared-rack__ball-count">{identifiedBalls.length} ball{identifiedBalls.length===1?"":"s"} selected</div></div> : <label className="shared-rack__field">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}<input type="number" min="0" max={gameType==="8ball"?15:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
+      {ballIdentificationEnabled ? <div className="shared-rack__ball-picker"><div className="shared-rack__label">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}</div><div className="shared-rack__ball-grid">{Array.from({length:gameType==="8ball"?15:gameType==="9ball"?9:10},(_,i)=>i+1).map(number=><button type="button" key={number} className={`ball-${number} ${gameType==="8ball"&&number>=9?"stripe":""} ${identifiedBalls.includes(number)?"active":""}`} aria-pressed={identifiedBalls.includes(number)} onClick={()=>setIdentifiedBalls(current=>current.includes(number)?current.filter(n=>n!==number):[...current,number])}><span>{number}</span></button>)}</div><div className="shared-rack__ball-count">{identifiedBalls.length} ball{identifiedBalls.length===1?"":"s"} selected</div></div> : <label className="shared-rack__field">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}<input type="number" min="0" max={gameType==="8ball"?15:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
     </>}
     {["shot","safety","break"].includes(category) && <div className="shared-rack__flags">
       <label><input type="checkbox" checked={scratch} onChange={e=>{setScratch(e.target.checked);if(e.target.checked)setFoul(true);}}/> Scratch</label>
@@ -160,7 +160,19 @@ export const sharedRackTrackerCss = `
 .shared-rack__details label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#aaa}
 .shared-rack__details select{width:100%;border:1.5px solid #3a3a3a;border-radius:9px;background:#101010;color:#fff;padding:8px}
 .shared-rack__ball-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.shared-rack__ball-grid button{aspect-ratio:1;min-height:38px;border-radius:50%;font-size:13px}
+.shared-rack__ball-grid button{aspect-ratio:1;min-height:38px;width:38px;max-width:100%;border-radius:50%;font-size:13px;display:grid;place-items:center;padding:0;color:#111;border:2px solid #ddd;text-shadow:0 1px 2px #fff;background:#f5d328}
+.shared-rack__ball-grid button span{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#fff;color:#111;font-size:10px;font-weight:900;text-shadow:none}
+.shared-rack__ball-grid button.ball-1,.shared-rack__ball-grid button.ball-9{background:linear-gradient(#f5d328,#f5d328)}
+.shared-rack__ball-grid button.ball-2,.shared-rack__ball-grid button.ball-10{background:#2366c7}
+.shared-rack__ball-grid button.ball-3{background:#d82c2c}
+.shared-rack__ball-grid button.ball-4,.shared-rack__ball-grid button.ball-12{background:#8736ad}
+.shared-rack__ball-grid button.ball-5,.shared-rack__ball-grid button.ball-13{background:#ef8b20}
+.shared-rack__ball-grid button.ball-6,.shared-rack__ball-grid button.ball-14{background:#27944b}
+.shared-rack__ball-grid button.ball-7,.shared-rack__ball-grid button.ball-15{background:#7b2535}
+.shared-rack__ball-grid button.ball-8{background:#111}
+.shared-rack__ball-grid button.stripe{background-image:linear-gradient(to bottom,transparent 28%,#fff 28%,#fff 72%,transparent 72%)}
+.shared-rack__ball-grid button.active{border:3px solid #5fcf9e;box-shadow:0 0 0 2px #fff;background-color:inherit;color:#111}
+
 .shared-rack__ball-count{font-size:11px;color:#9fc4b4;margin-top:5px}
 .shared-rack__flags{display:flex;gap:12px;flex-wrap:wrap}
 .shared-rack__save{width:100%;background:#5fcf9e!important;color:#0b1f16!important;border-color:#5fcf9e!important}
