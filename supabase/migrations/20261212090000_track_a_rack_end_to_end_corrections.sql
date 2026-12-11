@@ -14,7 +14,7 @@ create unique index if not exists track_a_rack_practice_game_rack_unique
     context_id,
     set_num,
     rack_number
-  )
+  ) nulls not distinct
   where context_type = 'practice_game';
 
 create or replace function public.get_or_create_shared_practice_track_rack(
