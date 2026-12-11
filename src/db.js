@@ -4207,7 +4207,17 @@ export async function getOrCreateTrackRack({ contextType, contextId, setNum = nu
     tracking_profile: preferences.trackingProfile,
     settings_snapshot: preferences.settings,
     ball_identification_enabled: !!preferences.settings.ballIdentification,
+    opponent_tracking_enabled: !!sharedPracticeMode,
   }).select("*").single();
+  if (error?.code === "23505" && sharedPracticeMode) {
+    let retry = supabase.from("track_a_rack_racks").select("*")
+      .eq("context_type", contextType).eq("context_id", contextId).eq("rack_number", rackNumber);
+    if (setNum == null) retry = retry.is("set_num", null);
+    else retry = retry.eq("set_num", setNum);
+    const { data: racedRack, error: retryError } = await retry.maybeSingle();
+    if (retryError) throw retryError;
+    if (racedRack) return racedRack;
+  }
   if (error) throw error;
   return data;
 }
