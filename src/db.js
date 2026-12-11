@@ -3649,6 +3649,20 @@ export async function logShotEvent(event) {
   const { data, error } = await supabase.from("shot_events").insert(event).select().single();
   return error ? null : data;
 }
+export async function logTrackRackPocketedBalls(rackId, shotEventId, balls) {
+  if (!Array.isArray(balls) || balls.length === 0) return [];
+  const rows = balls.map(ball => ({
+    rack_id: rackId,
+    shot_event_id: shotEventId,
+    ball_number: Number(ball.ball_number),
+    ball_group: ball.ball_group ?? "unknown",
+    is_winning_ball: !!ball.is_winning_ball,
+  }));
+  const { data, error } = await supabase.from("track_a_rack_pocketed_balls").insert(rows).select("*");
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function listShotEvents(contextType, contextId, setNum) {
   let q = supabase.from("shot_events").select("*").eq("context_type", contextType).eq("context_id", contextId);
   if (setNum != null) q = q.eq("set_num", setNum);
