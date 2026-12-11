@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { normalizeTrackARackPreferences } from "./trackARackPreferences";
 import { loadRegionalQualificationInputs } from "./regionalData";
 import { buildRegionalDivisionRankingAwards, prepareRegionalRankingAwardPersistence } from "./regionalRanking";
 import { getActiveTeamIds, getCaptainTeamIds } from "./teamMembership";
@@ -4191,10 +4192,18 @@ export async function getOrCreateTrackRack({ contextType, contextId, setNum = nu
   const { data: existing, error: readError } = await query.maybeSingle();
   if (readError) throw readError;
   if (existing) return existing;
+  const { data: preferenceRow, error: preferenceError } = await supabase.from("track_a_rack_preferences")
+    .select("tracking_profile,settings,ball_identification_enabled")
+    .eq("profile_id", ownerProfileId).maybeSingle();
+  if (preferenceError) throw preferenceError;
+  const preferences = normalizeTrackARackPreferences(preferenceRow);
   const { data, error } = await supabase.from("track_a_rack_racks").insert({
     context_type: contextType, context_id: contextId, set_num: setNum,
     rack_number: rackNumber, game_type: gameType, owner_profile_id: ownerProfileId,
     team_id: teamId,
+    tracking_profile: preferences.trackingProfile,
+    settings_snapshot: preferences.settings,
+    ball_identification_enabled: !!preferences.settings.ballIdentification,
   }).select("*").single();
   if (error) throw error;
   return data;
