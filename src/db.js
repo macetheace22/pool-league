@@ -4183,10 +4183,13 @@ export async function applyIllegalSubstitutionDecision(matchId, offendingSide, o
   return error ? { ok: false, reason: "SAVE_FAILED" } : { ok: true };
 }
 
-export async function getOrCreateTrackRack({ contextType, contextId, setNum = null, rackNumber = 1, gameType = "8ball", ownerProfileId, teamId = null }) {
+export async function getOrCreateTrackRack({ contextType, contextId, setNum = null, rackNumber = 1, gameType = "8ball", ownerProfileId, teamId = null, sharedPracticeMode = false }) {
   let query = supabase.from("track_a_rack_racks").select("*")
     .eq("context_type", contextType).eq("context_id", contextId)
-    .eq("rack_number", rackNumber).eq("owner_profile_id", ownerProfileId);
+    .eq("rack_number", rackNumber);
+  // A shared Practice match has one rack ledger visible to both participants.
+  // The first participant creates it; the other reuses that exact row.
+  if (!sharedPracticeMode) query = query.eq("owner_profile_id", ownerProfileId);
   if (setNum == null) query = query.is("set_num", null);
   else query = query.eq("set_num", setNum);
   const { data: existing, error: readError } = await query.maybeSingle();
