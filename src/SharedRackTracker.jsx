@@ -4,7 +4,7 @@ import * as db from "./db";
 import { resolveTrackARackTurn, resolveTrackARackActiveIndex } from "./trackARackRules";
 import { TRACK_A_RACK_CUSTOM_FIELDS, normalizeTrackARackPreferences } from "./trackARackPreferences";
 
-export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null }) {
+export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null, allowOpponentTracking = true }) {
   const { profile } = useAuth();
   const usablePlayers = useMemo(() => players.filter(player => player && (player.num || player.profileId)), [players]);
   const [rack, setRack] = useState(null);
@@ -32,7 +32,8 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const active = usablePlayers[activeIndex] ?? usablePlayers[0];
-  const other = opponentTracking && usablePlayers.length > 1 ? usablePlayers[activeIndex === 0 ? 1 : 0] : null;
+  const opponentTrackingEnabled = allowOpponentTracking && opponentTracking && usablePlayers.length > 1;
+  const other = opponentTrackingEnabled ? usablePlayers[activeIndex === 0 ? 1 : 0] : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +53,12 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
             ball_identification_enabled: currentRack.ball_identification_enabled,
           }).settings;
           setRack(currentRack); setRackSettings(snapshot);
-          setOpponentTracking(!!currentRack.opponent_tracking_enabled);
+          if (!allowOpponentTracking && currentRack.opponent_tracking_enabled) {
+            const secured = await db.updateTrackRack(currentRack.id, { opponent_tracking_enabled: false });
+            if (!secured) throw new Error("Could not disable opponent tracking for this League rack.");
+            setRack(secured);
+          }
+          setOpponentTracking(allowOpponentTracking && !!currentRack.opponent_tracking_enabled);
           setBallIdentificationEnabled(!!currentRack.ball_identification_enabled);
           setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id));
         }
@@ -60,7 +66,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId]);
+  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId, allowOpponentTracking]);
 
   const saveRackSetting = async (field, value) => {
     if (!rack) return;
@@ -84,7 +90,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
     if ((category === "break" || category === "break_and_run") && !ballIdentificationEnabled && balls === "") return;
     if ((category === "runout" || category === "break_and_run") && runBalls === "") return;
     const isFoul = foul || scratch;
-    const turn = resolveTrackARackTurn({ category, outcome, isFoul, isScratch: scratch, opponentTrackingEnabled: opponentTracking });
+    const turn = resolveTrackARackTurn({ category, outcome, isFoul, isScratch: scratch, opponentTrackingEnabled });
     const identity = active.num
       ? { player_num: active.num, profile_id: null }
       : { player_num: null, profile_id: active.profileId };
@@ -93,7 +99,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       const saved = await db.logShotEvent({
         context_type: contextType, context_id: contextId, set_num: setNum, rack_id: rack.id,
         ...identity, team_id: active.teamId ?? teamId, recorded_by: profile.id,
-        opponent_player_num: opponentTracking ? (other?.num ?? null) : null, game_type: gameType, division_id: divisionId,
+        opponent_player_num: opponentTrackingEnabled ? (other?.num ?? null) : null, game_type: gameType, division_id: divisionId,
         category, outcome: ["shot", "safety", "break"].includes(category) ? outcome : null,
         is_scratch: scratch, is_foul: isFoul, is_miscue: miscue,
         is_eight_ball_break: category === "break" && gameType === "8ball",
@@ -133,7 +139,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
         });
         if (updated) setRack(updated);
       }
-      if (turn.shouldAutoSwitch) setActiveIndex(index => resolveTrackARackActiveIndex(index, usablePlayers.length, turn, opponentTracking));
+      if (turn.shouldAutoSwitch) setActiveIndex(index => resolveTrackARackActiveIndex(index, usablePlayers.length, turn, opponentTrackingEnabled));
       setCategory("shot"); reset();
     } catch (e) { setError(e?.message || "Unable to save event."); }
     finally { setSaving(false); }
@@ -143,7 +149,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   if (!rack) return <div className="shared-rack"><div className="shared-rack__error">{error || "Rack unavailable."}</div></div>;
   return <section className="shared-rack" aria-label="Track a Rack">
     <header><strong>Rack {rackNumber} · Track a Rack</strong><span>{rack.completed_at ? "Rack complete" : `${events.length} events`}</span></header>
-    {usablePlayers.length > 1 && <>
+    {allowOpponentTracking && usablePlayers.length > 1 && <>
       <label className="shared-rack__toggle"><input type="checkbox" checked={opponentTracking} onChange={async e=>{const enabled=e.target.checked;setOpponentTracking(enabled);if(!enabled)setActiveIndex(0);try{const updated=await db.updateTrackRack(rack.id,{opponent_tracking_enabled:enabled});if(updated)setRack(updated);else throw new Error("Could not save opponent-tracking preference.");}catch(err){setOpponentTracking(!enabled);setError(err?.message||"Could not save opponent-tracking preference.");}}}/> Track opponent too (allows manual selection and automatic turn switching)</label>
       {opponentTracking && <><div className="shared-rack__label">Active player</div>
       <div className="shared-rack__buttons">{usablePlayers.map((player,index)=><button type="button" key={player.num ?? player.profileId} className={index===activeIndex?"active":""} onClick={()=>setActiveIndex(index)}>{player.name}</button>)}</div></>}
