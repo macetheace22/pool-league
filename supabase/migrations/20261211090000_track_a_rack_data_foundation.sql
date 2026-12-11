@@ -106,7 +106,13 @@ create policy "manage Track a Rack pocketed balls" on public.track_a_rack_pocket
 using (exists (select 1 from public.track_a_rack_racks r where r.id = rack_id and r.owner_profile_id = (select auth.uid())))
 with check (exists (select 1 from public.track_a_rack_racks r where r.id = rack_id and r.owner_profile_id = (select auth.uid())));
 
-grant select,insert,update,delete on table public.track_a_rack_preferences, public.track_a_rack_racks, public.track_a_rack_pocketed_balls to authenticated;
+revoke all on public.track_a_rack_preferences from public, anon;
+revoke all on public.track_a_rack_racks from public, anon;
+revoke all on public.track_a_rack_pocketed_balls from public, anon;
+
+grant select,insert,update,delete on table public.track_a_rack_preferences to authenticated;
+grant select,insert,update,delete on table public.track_a_rack_racks to authenticated;
+grant select,insert,update,delete on table public.track_a_rack_pocketed_balls to authenticated;
 comment on table public.track_a_rack_preferences is 'Persistent per-profile Track-a-Rack defaults; profile settings UI is delivered in a later development phase.';
 comment on table public.track_a_rack_racks is 'One durable rack per league or practice context; settings_snapshot preserves choices for historical interpretation.';
 comment on table public.track_a_rack_pocketed_balls is 'Optional ball-level detail; multiple balls can reference one shot event without multiplying shot attempts.';
