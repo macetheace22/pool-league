@@ -22,7 +22,7 @@ export const TRACK_A_RACK_CUSTOM_FIELDS = [
   ["manualBreakAndRun","Manual break-and-run entry"],
 ];
 export function normalizeTrackARackPreferences(row) {
-  const profile = TRACK_A_RACK_PRESETS[row?.tracking_profile] ? row.tracking_profile : "standard";
+  const profile = row?.tracking_profile === "custom" || TRACK_A_RACK_PRESETS[row?.tracking_profile] ? row.tracking_profile : "standard";
   const settings = { ...TRACK_A_RACK_PRESETS[profile].settings, ...(row?.settings ?? {}) };
   settings.ballIdentification = row?.ball_identification_enabled ?? settings.ballIdentification ?? false;
   return { trackingProfile: profile, settings };
