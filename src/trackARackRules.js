@@ -13,7 +13,7 @@ export function supportsTrackARackBallIdentification(gameType) {
 export function resolveTrackARackTurn({ category, outcome, isFoul = false, isScratch = false, winningBallPocketed = false, opponentTrackingEnabled = false }) {
   const safety = category === "safety";
   const rackWon = category === "runout" || category === "break_and_run" || category === "rack_won"
-    || (winningBallPocketed && !isFoul && !isScratch);
+    || (winningBallPocketed && outcome === "make" && !isFoul && !isScratch);
   const turnPassed = safety || outcome === "miss" || isFoul || isScratch;
   return {
     rackWon,
