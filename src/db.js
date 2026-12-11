@@ -4167,3 +4167,28 @@ export async function applyIllegalSubstitutionDecision(matchId, offendingSide, o
   }).eq("id", matchId);
   return error ? { ok: false, reason: "SAVE_FAILED" } : { ok: true };
 }
+
+export async function getOrCreateTrackRack({ contextType, contextId, setNum = null, rackNumber = 1, gameType = "8ball", ownerProfileId, teamId = null }) {
+  let query = supabase.from("track_a_rack_racks").select("*")
+    .eq("context_type", contextType).eq("context_id", contextId)
+    .eq("rack_number", rackNumber);
+  if (setNum == null) query = query.is("set_num", null);
+  else query = query.eq("set_num", setNum);
+  const { data: existing, error: readError } = await query.maybeSingle();
+  if (readError) throw readError;
+  if (existing) return existing;
+  const { data, error } = await supabase.from("track_a_rack_racks").insert({
+    context_type: contextType, context_id: contextId, set_num: setNum,
+    rack_number: rackNumber, game_type: gameType, owner_profile_id: ownerProfileId,
+    team_id: teamId,
+  }).select("*").single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateTrackRack(rackId, updates) {
+  const { data, error } = await supabase.from("track_a_rack_racks")
+    .update(updates).eq("id", rackId).select("*").single();
+  if (error) throw error;
+  return data;
+}

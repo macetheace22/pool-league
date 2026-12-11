@@ -9,7 +9,7 @@ import { dashboardCss } from "./Dashboard";
 import * as db from "./db";
 import { useActiveSession } from "./ActiveSessionContext";
 import { isResumablePracticeSession } from "./activeSessionUtils";
-import ShotTracker, { shotTrackerCss } from "./ShotTracker";
+import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
 import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, practiceOpponentNet } from "./practiceOpponentShortcuts";
 import { prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
@@ -593,7 +593,7 @@ export default function Practice() {
 
   const wrap = (children) => (
     <div className="app">
-      <style>{css}</style><style>{shellCss}</style><style>{dashboardCss}</style><style>{practiceCss}</style><style>{shotTrackerCss}</style>
+      <style>{css}</style><style>{shellCss}</style><style>{dashboardCss}</style><style>{practiceCss}</style><style>{sharedRackTrackerCss}</style>
       {children}
       <TabBar />
     </div>
@@ -2146,7 +2146,7 @@ function SkillsDrillsStep({ profile, session, setSession, onDone, onBack, onDisc
         {recordStatus === "error" && <div className="card"><div className="error-msg">{recordError}</div><button className="btn-secondary" style={{marginTop:10}} onClick={() => { setRecordStatus("checking"); setRecordAttempt(n => n + 1); }}>Retry</button></div>}
         {recordStatus === "ready" && <div className="card">
           <div className="card__title">Track a Rack</div>
-          <ShotTracker contextType="practice_game" contextId={session.gameId} player={{ num: profile?.player_num ?? null, profileId: profile?.id ?? null, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You" }} opponentNum={null} gameType={session.gameType} />
+          <SharedRackTracker contextType="practice_game" contextId={session.gameId} gameType={session.gameType} players={[{ num: profile?.player_num ?? null, profileId: profile?.id ?? null, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "You" }]} />
           <button className="btn-primary" style={{marginTop:12}} onClick={finish}>Finish Practice</button>
           <button className="btn-secondary" style={{marginTop:8,background:"#F87171",color:"#171717",borderColor:"#F87171"}} onClick={onDiscard} disabled={recordStatus !== "ready"}>Discard Practice</button>
         </div>}
@@ -3085,15 +3085,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               {showActiveRackTracker && (
                 <div className="practice-game-history__details" style={{marginTop:8}}>
                   {myPlayer ? (
-                    <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                      player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                    <SharedRackTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                      players={[{ ...myPlayer, teamId: null }, ...(opponentPlayer ? [{ ...opponentPlayer, teamId: null }] : [])]}
                       gameType={session.gameType} />
                   ) : (
                     <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
-                  )}
-                  {opponentPlayer && myPlayer && (
-                    <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                      player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
                   )}
                 </div>
               )}
@@ -3126,15 +3122,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
             {showActiveRackTracker && (
               <div className="practice-game-history__details" style={{marginTop:8}}>
                 {myPlayer ? (
-                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                    player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                  <SharedRackTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                    players={[{ ...myPlayer, teamId: null }, ...(opponentPlayer ? [{ ...opponentPlayer, teamId: null }] : [])]}
                     gameType={session.gameType} />
                 ) : (
                   <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
-                )}
-                {opponentPlayer && myPlayer && (
-                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                    player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
                 )}
                 {session.opponentType === "manual" && !opponentPlayer && (
                   <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
@@ -3261,15 +3253,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                         )}
                         <div className="card__title">Track a Rack</div>
                         {myPlayer ? (
-                          <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameNumber}
-                            player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                          <SharedRackTracker contextType="practice_game" contextId={session.gameId} setNum={gameNumber}
+                            players={[{ ...myPlayer, teamId: null }, ...(opponentPlayer ? [{ ...opponentPlayer, teamId: null }] : [])]}
                             gameType={session.gameType} />
                         ) : (
                           <div className="dash-empty">Shot tracking is unavailable until your player profile is linked.</div>
-                        )}
-                        {opponentPlayer && myPlayer && (
-                          <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameNumber}
-                            player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
                         )}
                         {session.opponentType === "manual" && !opponentPlayer && (
                           <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>

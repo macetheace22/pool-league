@@ -1,0 +1,133 @@
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "./AuthContext";
+import * as db from "./db";
+import { resolveTrackARackTurn, resolveTrackARackActiveIndex } from "./trackARackRules";
+
+export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null }) {
+  const { profile } = useAuth();
+  const usablePlayers = useMemo(() => players.filter(player => player && (player.num || player.profileId)), [players]);
+  const [rack, setRack] = useState(null);
+  const [rackNumber, setRackNumber] = useState(1);
+  const [events, setEvents] = useState([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [opponentTracking, setOpponentTracking] = useState(false);
+  const [category, setCategory] = useState("shot");
+  const [outcome, setOutcome] = useState("");
+  const [foul, setFoul] = useState(false);
+  const [scratch, setScratch] = useState(false);
+  const [miscue, setMiscue] = useState(false);
+  const [balls, setBalls] = useState("");
+  const [runBalls, setRunBalls] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const active = usablePlayers[activeIndex] ?? usablePlayers[0];
+  const other = opponentTracking && usablePlayers.length > 1 ? usablePlayers[activeIndex === 0 ? 1 : 0] : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true); setError("");
+      try {
+        if (!profile?.id || !contextId || !active) throw new Error("Player identity or game context is unavailable.");
+        const currentRack = await db.getOrCreateTrackRack({
+          contextType, contextId, setNum, rackNumber, gameType,
+          ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null,
+        });
+        const rows = await db.listShotEvents(contextType, contextId, setNum);
+        if (!cancelled) { setRack(currentRack); setOpponentTracking(!!currentRack.opponent_tracking_enabled); setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id)); }
+      } catch (e) { if (!cancelled) setError(e?.message || "Unable to load rack."); }
+      finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId]);
+
+  const reset = () => { setOutcome(""); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); setRunBalls(""); };
+  const log = async () => {
+    if (!rack || !active || rack.completed_at || saving) return;
+    if (["shot", "safety", "break"].includes(category) && !outcome) return;
+    if ((category === "break" || category === "break_and_run") && balls === "") return;
+    if ((category === "runout" || category === "break_and_run") && runBalls === "") return;
+    const isFoul = foul || scratch;
+    const turn = resolveTrackARackTurn({ category, outcome, isFoul, isScratch: scratch, opponentTrackingEnabled: opponentTracking });
+    const identity = active.num
+      ? { player_num: active.num, profile_id: null }
+      : { player_num: null, profile_id: active.profileId };
+    setSaving(true); setError("");
+    try {
+      const saved = await db.logShotEvent({
+        context_type: contextType, context_id: contextId, set_num: setNum, rack_id: rack.id,
+        ...identity, team_id: active.teamId ?? teamId, recorded_by: profile.id,
+        opponent_player_num: opponentTracking ? (other?.num ?? null) : null, game_type: gameType, division_id: divisionId,
+        category, outcome: ["shot", "safety", "break"].includes(category) ? outcome : null,
+        is_scratch: scratch, is_foul: isFoul, is_miscue: miscue,
+        is_eight_ball_break: category === "break" && gameType === "8ball",
+        balls_made_on_break: category === "break" ? Number(balls) : null,
+        shot_intent: category === "safety" ? "safety" : "offensive",
+        foul_subtype: scratch ? "scratch" : (isFoul ? "other" : null),
+        turn_result: turn.turnResult,
+      });
+      if (!saved) throw new Error("Unable to save this event.");
+      setEvents(rows => [...rows, saved]);
+      if (turn.rackWon) {
+        const updated = await db.updateTrackRack(rack.id, {
+          winner_player_num: identity.player_num, winner_profile_id: identity.profile_id,
+          runout: category === "runout", break_and_run: category === "break_and_run",
+          runout_source: category === "runout" ? "manual" : null,
+          break_and_run_source: category === "break_and_run" ? "manual" : null,
+          balls_pocketed_total: Number(runBalls),
+          winning_ball_pocketed: true,
+          completed_at: new Date().toISOString(),
+        });
+        if (updated) setRack(updated);
+      }
+      if (turn.shouldAutoSwitch) setActiveIndex(index => resolveTrackARackActiveIndex(index, usablePlayers.length, turn, opponentTracking));
+      setCategory("shot"); reset();
+    } catch (e) { setError(e?.message || "Unable to save event."); }
+    finally { setSaving(false); }
+  };
+
+  if (loading) return <div className="shared-rack"><div>Preparing rack…</div></div>;
+  if (!rack) return <div className="shared-rack"><div className="shared-rack__error">{error || "Rack unavailable."}</div></div>;
+  return <section className="shared-rack" aria-label="Track a Rack">
+    <header><strong>Rack {rackNumber} · Track a Rack</strong><span>{rack.completed_at ? "Rack complete" : `${events.length} events`}</span></header>
+    {usablePlayers.length > 1 && <>
+      <label className="shared-rack__toggle"><input type="checkbox" checked={opponentTracking} onChange={async e=>{const enabled=e.target.checked;setOpponentTracking(enabled);if(!enabled)setActiveIndex(0);try{const updated=await db.updateTrackRack(rack.id,{opponent_tracking_enabled:enabled});if(updated)setRack(updated);else throw new Error("Could not save opponent-tracking preference.");}catch(err){setOpponentTracking(!enabled);setError(err?.message||"Could not save opponent-tracking preference.");}}}/> Track opponent too (allows manual selection and automatic turn switching)</label>
+      {opponentTracking && <><div className="shared-rack__label">Active player</div>
+      <div className="shared-rack__buttons">{usablePlayers.map((player,index)=><button type="button" key={player.num ?? player.profileId} className={index===activeIndex?"active":""} onClick={()=>setActiveIndex(index)}>{player.name}</button>)}</div></>}
+    </>}
+    <div className="shared-rack__label">Record for {active?.name ?? "active player"}</div>
+    <div className="shared-rack__buttons">{[["shot","Shot"],["safety","Safety"],["break","Break"],["runout","Runout"],["break_and_run","Break & Run"]].map(([key,label])=><button type="button" key={key} className={category===key?"active":""} onClick={()=>{setCategory(key);reset();}}>{label}</button>)}</div>
+    {["shot","safety","break"].includes(category) && <div className="shared-rack__buttons">{(category==="safety"?[["successful","Successful"],["unsuccessful","Unsuccessful"]]:[["make","Made"],["miss","Missed"]]).map(([key,label])=><button type="button" key={key} className={outcome===key?"active":""} onClick={()=>setOutcome(key)}>{label}</button>)}</div>}
+    {(category==="break" || category==="break_and_run") && <label className="shared-rack__field">Balls pocketed on break<input type="number" min="0" max={gameType==="8ball"?8:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
+    {["shot","safety","break"].includes(category) && <div className="shared-rack__flags">
+      <label><input type="checkbox" checked={scratch} onChange={e=>{setScratch(e.target.checked);if(e.target.checked)setFoul(true);}}/> Scratch</label>
+      <label><input type="checkbox" checked={foul} onChange={e=>setFoul(e.target.checked)}/> Foul</label>
+      <label><input type="checkbox" checked={miscue} onChange={e=>setMiscue(e.target.checked)}/> Miscue</label>
+    </div>}
+    {(category==="runout"||category==="break_and_run")&&<><label className="shared-rack__field">Balls run, including winning ball<input type="number" min="1" max={gameType==="8ball"?8:gameType==="9ball"?9:10} inputMode="numeric" value={runBalls} onChange={e=>setRunBalls(e.target.value)}/></label><p>Manual rack result for {active?.name}; manual results take precedence over inferred results.</p></>}
+    {rack.completed_at&&<><div className="shared-rack__note">This rack has been completed.</div><button type="button" className="shared-rack__save" onClick={()=>{setLoading(true);setError("");setRack(null);setEvents([]);setActiveIndex(0);setCategory("shot");reset();setRackNumber(n=>n+1);}}>Start Rack {rackNumber+1}</button></>}{error&&<div className="shared-rack__error">{error}</div>}
+    <button type="button" className="shared-rack__save" disabled={saving||!!rack.completed_at||(["shot","safety","break"].includes(category)&&!outcome)||((category==="break"||category==="break_and_run")&&(balls===""||Number(balls)<0||Number(balls)>(gameType==="8ball"?8:gameType==="9ball"?9:10)))||(["runout","break_and_run"].includes(category)&&(runBalls===""||Number(runBalls)<1||Number(runBalls)>(gameType==="8ball"?8:gameType==="9ball"?9:10)))} onClick={log}>{saving?"Saving…":`Log ${category==="break_and_run"?"Break & Run":category==="runout"?"Runout":category}`}</button>
+    <div className="shared-rack__history">{events.slice().reverse().map(event=><div key={event.id}>{usablePlayers.find(p=>(event.player_num&&p.num===event.player_num)||(event.profile_id&&p.profileId===event.profile_id))?.name ?? "Player"} · {event.category} {event.outcome??""}{event.is_scratch?" · Scratch":event.is_foul?" · Foul":""}</div>)}</div>
+  </section>;
+}
+
+export const sharedRackTrackerCss = `
+.shared-rack{display:flex;flex-direction:column;gap:9px;margin-top:8px;padding:12px;border:1.5px solid #303030;border-radius:12px;background:#171717;color:#ddd;font-family:Archivo,sans-serif}
+.shared-rack header{display:flex;justify-content:space-between;color:#5fcf9e;font-size:13px}
+.shared-rack header span{color:#999;font-size:11px}
+.shared-rack__label{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#888}
+.shared-rack__buttons{display:flex;flex-wrap:wrap;gap:6px}
+.shared-rack button{min-height:34px;padding:7px 10px;border:1.5px solid #3a3a3a;border-radius:9px;background:#111;color:#aaa;font:700 11px Archivo,sans-serif}
+.shared-rack button.active{border-color:#1f6b4a;background:#0f2d1f;color:#5fcf9e}
+.shared-rack__toggle,.shared-rack__flags label{display:flex;align-items:center;gap:7px;font-size:11px;color:#aaa}
+.shared-rack input[type=checkbox]{accent-color:#5fcf9e}
+.shared-rack__field{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#aaa}
+.shared-rack__field input{min-height:38px;border:1.5px solid #3a3a3a;border-radius:9px;background:#101010;color:#fff;padding:8px}
+.shared-rack__flags{display:flex;gap:12px;flex-wrap:wrap}
+.shared-rack__save{width:100%;background:#5fcf9e!important;color:#0b1f16!important;border-color:#5fcf9e!important}
+.shared-rack__save:disabled{opacity:.4}
+.shared-rack__error{color:#f87171;font-size:11px}\n.shared-rack__note{color:#9fc4b4;font-size:11px}
+.shared-rack__history{display:flex;flex-direction:column;gap:4px;color:#999;font-size:10px;max-height:120px;overflow:auto}
+.shared-rack p{font-size:11px;color:#aaa}
+`;
