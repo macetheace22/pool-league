@@ -117,7 +117,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
         opponent_player_num: opponentTrackingEnabled ? (other?.num ?? null) : null, game_type: gameType, division_id: divisionId,
         category, outcome: ["shot", "safety", "break"].includes(category) ? outcome : null,
         is_scratch: scratch, is_foul: isFoul, is_miscue: miscue,
-        is_eight_ball_break: category === "break" && gameType === "8ball",
+        is_eight_ball_break: ["break", "break_and_run"].includes(category) && gameType === "8ball",
         // The legacy field is explicitly limited to 8-ball break statistics.
         balls_made_on_break: ["break", "break_and_run"].includes(category) && gameType === "8ball" ? ballCount : null,
         balls_pocketed_total: tracksPocketedBalls ? ballCount : null,
