@@ -84,6 +84,31 @@ describe("computeShotStats", () => {
     expect(stats.breakAndRuns).toBe(0);
   });
 
+
+  it("uses structured shot fields for analysis while preserving legacy tag fallback", () => {
+    const events = [
+      shot("make", { execution_type:"jump", distance:"long", cut_direction:"left", shot_intent:"offensive", turn_result:"retained", balls_pocketed_total:2 }),
+      shot("miss", { execution_type:"bank", distance:"short", cut_direction:"straight", shot_intent:"two_way", turn_result:"passed", balls_pocketed_total:0 }),
+      shot("make", { tags:["kick","medium","cut_right"] }),
+      { category:"shot", outcome:"make", is_foul:true, foul_subtype:"wrong_first_contact", balls_pocketed_total:1, pocketed_balls:[{ball_number:8,is_winning_ball:true}] },
+    ];
+    const stats = computeShotStats(events);
+    expect(stats.byDistance.long).toEqual({attempts:1,makes:1,pct:100});
+    expect(stats.byDistance.medium).toEqual({attempts:1,makes:1,pct:100});
+    expect(stats.byCut.left.attempts).toBe(1);
+    expect(stats.byCut.straight.attempts).toBe(1);
+    expect(stats.byCut.right.attempts).toBe(1);
+    expect(stats.byTechnique.jump.attempts).toBe(1);
+    expect(stats.byTechnique.bank.attempts).toBe(1);
+    expect(stats.byTechnique.kick.attempts).toBe(1);
+    expect(stats.byIntent).toEqual({offensive:1,defensive:0,two_way:1});
+    expect(stats.byTurnResult).toEqual({retained:1,passed:1,rack_won:0});
+    expect(stats.foulTypes).toEqual({wrong_first_contact:1});
+    expect(stats.ballsPocketed).toBe(3);
+    expect(stats.identifiedBalls).toBe(1);
+    expect(stats.winningBalls).toBe(1);
+  });
+
   it("a shot event with no tags array (undefined) doesn't crash the tag breakdown", () => {
     const events = [{ category: "shot", outcome: "make", is_scratch: false, is_foul: false, is_miscue: false }];
     expect(() => computeShotStats(events)).not.toThrow();

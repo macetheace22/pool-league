@@ -3685,7 +3685,27 @@ export async function listMyShotEvents(playerNum, profileId = null) {
   else query = query.eq("profile_id", profileId);
   const { data, error } = await query.order("created_at", { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  const events = data ?? [];
+  const rackIds = [...new Set(events.map(event => event.rack_id).filter(Boolean))];
+  if (rackIds.length === 0) return events;
+  // The pocketed-ball table is separately protected by RLS. Its result is
+  // therefore limited to the same shot/rack rows this viewer may read.
+  const { data: ballRows, error: ballError } = await supabase
+    .from("track_a_rack_pocketed_balls")
+    .select("id,rack_id,shot_event_id,ball_number,ball_group,is_winning_ball,recorded_at")
+    .in("rack_id", rackIds)
+    .order("recorded_at", { ascending: true });
+  if (ballError) throw ballError;
+  const ballsByShot = new Map();
+  for (const ball of ballRows ?? []) {
+    const rows = ballsByShot.get(ball.shot_event_id) ?? [];
+    rows.push(ball);
+    ballsByShot.set(ball.shot_event_id, rows);
+  }
+  return events.map(event => ({
+    ...event,
+    pocketed_balls: ballsByShot.get(event.id) ?? [],
+  }));
 }
 
 // Pure aggregation over a list of shot_events rows -- shared by My Stats and
@@ -3697,12 +3717,26 @@ export function computeShotStats(events) {
   const runouts = events.filter(e => e.category === "runout");
   const breakAndRuns = events.filter(e => e.category === "break_and_run");
   const makes = shots.filter(e => e.outcome === "make").length;
+  const dimensionStat = (field, key, legacyTag = null) => {
+    const list = shots.filter(e => e[field] === key || (!e[field] && legacyTag && (e.tags ?? []).includes(legacyTag)));
+    const made = list.filter(e => e.outcome === "make").length;
+    return { attempts: list.length, makes: made, pct: list.length ? Math.round((made / list.length) * 100) : 0 };
+  };
   const tagStat = (tag) => {
     const list = shots.filter(e => (e.tags ?? []).includes(tag));
     const made = list.filter(e => e.outcome === "make").length;
     return { attempts: list.length, makes: made, pct: list.length ? Math.round((made / list.length) * 100) : 0 };
   };
   const safeMade = safeties.filter(e => e.outcome === "successful").length;
+  const countBy = (rows, field, values) => Object.fromEntries(values.map(value => [value, rows.filter(e => e[field] === value).length]));
+  const foulTypes = {};
+  for (const event of events) {
+    if (!event.is_foul || !event.foul_subtype) continue;
+    foulTypes[event.foul_subtype] = (foulTypes[event.foul_subtype] ?? 0) + 1;
+  }
+  const pocketedBallCount = events.reduce((sum, event) => sum + Math.max(0, Number(event.balls_pocketed_total) || 0), 0);
+  const identifiedBallCount = events.reduce((sum, event) => sum + (Array.isArray(event.pocketed_balls) ? event.pocketed_balls.length : 0), 0);
+  const winningBallCount = events.filter(event => event.winning_ball_pocketed || (event.pocketed_balls ?? []).some(ball => ball.is_winning_ball)).length;
   return {
     totalShots: shots.length,
     makes, misses: shots.filter(e => e.outcome === "miss").length,
@@ -3710,9 +3744,32 @@ export function computeShotStats(events) {
     scratches: events.filter(e => e.is_scratch).length,
     fouls: events.filter(e => e.is_foul).length,
     miscues: events.filter(e => e.is_miscue).length,
-    byDistance: { short: tagStat("short"), medium: tagStat("medium"), long: tagStat("long") },
-    byCut: { left: tagStat("cut_left"), right: tagStat("cut_right") },
-    byTechnique: { jump: tagStat("jump"), kick: tagStat("kick"), bank: tagStat("bank") },
+    byDistance: {
+      short: dimensionStat("distance", "short", "short"),
+      medium: dimensionStat("distance", "medium", "medium"),
+      long: dimensionStat("distance", "long", "long"),
+    },
+    byCut: {
+      left: dimensionStat("cut_direction", "left", "cut_left"),
+      straight: dimensionStat("cut_direction", "straight", "cut_straight"),
+      right: dimensionStat("cut_direction", "right", "cut_right"),
+    },
+    byTechnique: {
+      standard: dimensionStat("execution_type", "standard"),
+      jump: dimensionStat("execution_type", "jump", "jump"),
+      kick: dimensionStat("execution_type", "kick", "kick"),
+      bank: dimensionStat("execution_type", "bank", "bank"),
+      combo: dimensionStat("execution_type", "combo"),
+      masse: dimensionStat("execution_type", "masse"),
+      breakout: dimensionStat("execution_type", "breakout"),
+    },
+    byIntent: countBy(shots, "shot_intent", ["offensive", "defensive", "two_way"]),
+    byTurnResult: countBy(events, "turn_result", ["retained", "passed", "rack_won"]),
+    foulTypes,
+    ballsPocketed: pocketedBallCount,
+    identifiedBalls: identifiedBallCount,
+    winningBalls: winningBallCount,
+    breakBallsPocketed: breaks.reduce((sum, event) => sum + Math.max(0, Number(event.balls_pocketed_total) || Number(event.balls_made_on_break) || 0), 0),
     safeties: { attempts: safeties.length, successful: safeMade, pct: safeties.length ? Math.round((safeMade / safeties.length) * 100) : 0 },
     breaks: {
       attempts: breaks.length,
@@ -3856,13 +3913,17 @@ export async function listAllDivisionsFlat() {
 // Pure and synchronous -- callers resolve names first, once, and pass the
 // map in, rather than this function doing its own round trip per call.
 export function shotEventsToCSV(events, nameMap = {}) {
-  const header = ["Date", "Player", "Opponent", "Play Type", "Game Type", "Category", "Outcome", "Scratch", "Foul", "Miscue", "Tags"];
+  const header = ["Date", "Player", "Opponent", "Play Type", "Game Type", "Category", "Outcome", "Shot Intent", "Execution", "Distance", "Cut Direction", "Foul Subtype", "Turn Result", "Balls Pocketed", "Identified Balls", "Winning Ball", "Scratch", "Foul", "Miscue", "Tags"];
   const nameFor = (num) => num ? (nameMap[num]?.name ?? num) : "";
   const rows = events.map(e => [
     new Date(e.created_at).toLocaleString(),
     nameFor(e.player_num), nameFor(e.opponent_player_num),
     e.context_type === "practice_game" ? "Practice" : "League",
     e.game_type ?? "", e.category, e.outcome ?? "",
+    e.shot_intent ?? "", e.execution_type ?? "", e.distance ?? "", e.cut_direction ?? "",
+    e.foul_subtype ?? "", e.turn_result ?? "", e.balls_pocketed_total ?? "",
+    (e.pocketed_balls ?? []).map(ball => ball.ball_number).join("/"),
+    e.winning_ball_pocketed ? "Y" : "",
     e.is_scratch ? "Y" : "", e.is_foul ? "Y" : "", e.is_miscue ? "Y" : "",
     (e.tags ?? []).join("/"),
   ]);

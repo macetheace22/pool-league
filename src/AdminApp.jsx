@@ -1019,19 +1019,21 @@ function matchesPlayType(event, playType) {
 // entry detail, and the Team Stats rollup, so the layout stays consistent
 // everywhere this data shows up.
 function ShotStatsBlock({ stats }) {
+  const groups = [
+    { label: "By Distance", data: stats.byDistance, keys: [["short","Short"],["medium","Medium"],["long","Long"]] },
+    { label: "By Cut", data: stats.byCut, keys: [["left","Left"],["straight","Straight"],["right","Right"]] },
+    { label: "By Execution", data: stats.byTechnique, keys: [["standard","Standard"],["jump","Jump"],["kick","Kick"],["bank","Bank"],["combo","Combo"],["masse","Masse"],["breakout","Breakout"]] },
+  ];
+  const hasFoulTypes = Object.keys(stats.foulTypes ?? {}).length > 0;
+  const foulLabels = { wrong_first_contact:"Wrong first contact", no_rail_after_contact:"No rail after contact", cue_ball_scratch:"Cue ball scratch", cue_ball_off_table:"Cue ball off table", double_hit:"Double hit", push_shot:"Push shot", other:"Other / not specified" };
   return (
     <>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginTop:6}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:10,marginTop:6}}>
         {[
-          { label: "Shots", value: stats.totalShots },
-          { label: "Makes", value: stats.makes },
-          { label: "Make %", value: `${stats.makePct}%` },
-          { label: "Scratches", value: stats.scratches },
-          { label: "Fouls", value: stats.fouls },
-          { label: "Miscues", value: stats.miscues },
-          { label: "Runouts", value: stats.runouts },
-          { label: "Breaks", value: stats.breaks.attempts },
-          { label: "Safety %", value: stats.safeties.attempts ? `${stats.safeties.pct}%` : "—" },
+          {label:"Shots",value:stats.totalShots},{label:"Makes",value:stats.makes},{label:"Make %",value:`${stats.makePct}%`},
+          {label:"Scratches",value:stats.scratches},{label:"Fouls",value:stats.fouls},{label:"Miscues",value:stats.miscues},
+          {label:"Runouts",value:stats.runouts},{label:"Break & Runs",value:stats.breakAndRuns},{label:"Safety %",value:stats.safeties.attempts ? `${stats.safeties.pct}%` : "—"},
+          {label:"Balls Pocketed",value:stats.ballsPocketed},{label:"Identified Balls",value:stats.identifiedBalls},{label:"Winning Balls",value:stats.winningBalls},
         ].map(b => (
           <div key={b.label} style={{textAlign:"center",background:"#141414",border:"1px solid #2A2A2A",borderRadius:10,padding:"12px 6px"}}>
             <div style={{fontFamily:"'JetBrains Mono',monospace",fontSize:18,fontWeight:700,color:"#5FCF9E"}}>{b.value}</div>
@@ -1039,30 +1041,35 @@ function ShotStatsBlock({ stats }) {
           </div>
         ))}
       </div>
-      <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:10}}>
-        {[
-          { label: "By Distance", data: stats.byDistance, keys: [["short","Short"],["medium","Medium"],["long","Long"]] },
-          { label: "By Cut", data: stats.byCut, keys: [["left","Left"],["right","Right"]] },
-          { label: "By Technique", data: stats.byTechnique, keys: [["jump","Jump"],["kick","Kick"],["bank","Bank"]] },
-        ].map(group => (
+      <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
+        {groups.map(group => (
           <div key={group.label}>
             <div style={{fontSize:10,fontWeight:700,color:"#6A6A6A",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}}>{group.label}</div>
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              {group.keys.map(([key, label]) => {
-                const d = group.data[key];
-                return d.attempts > 0 ? (
-                  <span key={key} className="player-rating-badge" style={{fontSize:11}}>{label}: {d.makes}/{d.attempts} ({d.pct}%)</span>
-                ) : null;
+              {group.keys.map(([key,label]) => {
+                const d=group.data[key];
+                return d?.attempts > 0 ? <span key={key} className="player-rating-badge" style={{fontSize:11}}>{label}: {d.makes}/{d.attempts} ({d.pct}%)</span> : null;
               })}
-              {group.keys.every(([key]) => group.data[key].attempts === 0) && <span style={{fontSize:11,color:"#5A5A5A"}}>No data yet</span>}
+              {group.keys.every(([key]) => !group.data[key]?.attempts) && <span style={{fontSize:11,color:"#5A5A5A"}}>No data yet</span>}
             </div>
           </div>
         ))}
+        <div>
+          <div style={{fontSize:10,fontWeight:700,color:"#6A6A6A",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}}>Shot Intent</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {[[ "offensive","Offensive" ],[ "defensive","Defensive" ],[ "two_way","Two-way" ]].map(([key,label]) => <span key={key} className="player-rating-badge" style={{fontSize:11}}>{label}: {stats.byIntent[key] ?? 0}</span>)}
+          </div>
+        </div>
+        {hasFoulTypes && <div>
+          <div style={{fontSize:10,fontWeight:700,color:"#6A6A6A",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}}>Foul Classifications</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {Object.entries(stats.foulTypes).map(([key,count]) => <span key={key} className="player-rating-badge" style={{fontSize:11}}>{foulLabels[key] ?? key.replaceAll("_"," ")}: {count}</span>)}
+          </div>
+        </div>}
       </div>
     </>
   );
 }
-
 function PracticeGameTypeFilter({ value, onChange }) {
   const selectedTypes = Array.isArray(value) ? value : PRACTICE_GAME_TYPE_FILTERS.map(option => option.key);
   return (
@@ -1722,6 +1729,28 @@ function PlayerStatsProfile({ playerNum, currentTeamId = null, playCategory = "a
                 ? <div className="dash-empty" style={{marginTop:8}}>No tracked shots match this filter.</div>
                 : <>
                   <ShotStatsBlock stats={shotStats} />
+                  <div style={{marginTop:14}}>
+                    <div style={{fontSize:10,fontWeight:800,color:"#8A8A8A",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}}>Recent Tracked Shots</div>
+                    <div className="list">
+                      {filteredEvents.slice(0,25).map((event,index) => {
+                        const balls=event.pocketed_balls ?? [];
+                        const category=({shot:"Shot",break:"Break",safety:"Safety",runout:"Runout",break_and_run:"Break & Run"})[event.category] ?? event.category;
+                        const details=[event.shot_intent?.replaceAll("_"," "),event.execution_type?.replaceAll("_"," "),event.distance,event.cut_direction ? `${event.cut_direction} cut` : "",event.foul_subtype?.replaceAll("_"," ")].filter(Boolean);
+                        return <div key={event.id ?? `${event.created_at}-${index}`} className="list-row" style={{alignItems:"flex-start"}}>
+                          <div className="list-row__body" style={{alignItems:"flex-start"}}>
+                            <div style={{display:"flex",flexDirection:"column",gap:3,flex:1,minWidth:0}}>
+                              <span className="list-row__name">{category}{event.outcome ? ` · ${event.outcome.replaceAll("_"," ")}` : ""}</span>
+                              <span className="list-row__sub">{event.created_at ? new Date(event.created_at).toLocaleString() : "Date unavailable"}{details.length ? ` · ${details.join(" · ")}` : ""}</span>
+                              {balls.length > 0 && <span className="list-row__sub">Pocketed: {balls.map(ball => ball.ball_number).join(", ")}{balls.some(ball => ball.is_winning_ball) ? " · Winning ball confirmed" : ""}</span>}
+                              {!balls.length && event.balls_pocketed_total != null && <span className="list-row__sub">Balls pocketed: {event.balls_pocketed_total}{event.winning_ball_pocketed ? " · Winning ball confirmed" : ""}</span>}
+                            </div>
+                            <span style={{fontSize:10,color:event.is_foul ? "#F59E0B" : "#777"}}>{event.is_foul ? "Foul" : event.turn_result?.replaceAll("_"," ") ?? ""}</span>
+                          </div>
+                        </div>;
+                      })}
+                    </div>
+                    {filteredEvents.length > 25 && <div style={{fontSize:10,color:"#777",marginTop:6}}>Showing the 25 most recent events of {filteredEvents.length}. Export CSV for the full filtered event list.</div>}
+                  </div>
                   <div style={{display:"flex",gap:8,marginTop:10}} className="no-print">
                     <button className="btn-sm" onClick={() => window.print()}>Print / Save as PDF</button>
                     <button className="btn-sm" onClick={exportAll}>Export CSV</button>
