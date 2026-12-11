@@ -1468,7 +1468,7 @@ export function SetEntry({ set, match, onUpdateSet, onShowScoresheet, contextTyp
         if (!self) return null;
         return <SharedRackTracker contextType="live_match" contextId={contextId} setNum={set.setNum}
           players={[{ num: self.num, name: self.name, teamId: self.teamId }]}
-          teamId={self.teamId} gameType="8ball" divisionId={match.divisionId ?? null} />;
+          allowOpponentTracking={false} teamId={self.teamId} gameType="8ball" divisionId={match.divisionId ?? null} />;
       })()}
       {contextId && contextType !== "live_match" && (
         <>
