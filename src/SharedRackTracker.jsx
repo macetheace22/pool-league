@@ -76,7 +76,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
           runout_source: category === "runout" ? "manual" : null,
           break_and_run_source: category === "break_and_run" ? "manual" : null,
           balls_pocketed_total: Number(runBalls),
-          winning_ball_pocketed: category === "break_and_run" ? true : null,
+          winning_ball_pocketed: true,
           completed_at: new Date().toISOString(),
         });
         if (updated) setRack(updated);
@@ -106,7 +106,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       <label><input type="checkbox" checked={miscue} onChange={e=>setMiscue(e.target.checked)}/> Miscue</label>
     </div>}
     {(category==="runout"||category==="break_and_run")&&<><label className="shared-rack__field">Balls run, including winning ball<input type="number" min="1" max={gameType==="8ball"?8:gameType==="9ball"?9:10} inputMode="numeric" value={runBalls} onChange={e=>setRunBalls(e.target.value)}/></label><p>Manual rack result for {active?.name}; manual results take precedence over inferred results.</p></>}
-    {rack.completed_at&&<><div className="shared-rack__note">This rack has been completed.</div><button type="button" className="shared-rack__save" onClick={()=>{setRack(null);setEvents([]);setActiveIndex(0);setCategory("shot");reset();setRackNumber(n=>n+1);}}>Start Rack {rackNumber+1}</button></>}{error&&<div className="shared-rack__error">{error}</div>}
+    {rack.completed_at&&<><div className="shared-rack__note">This rack has been completed.</div><button type="button" className="shared-rack__save" onClick={()=>{setLoading(true);setError("");setRack(null);setEvents([]);setActiveIndex(0);setCategory("shot");reset();setRackNumber(n=>n+1);}}>Start Rack {rackNumber+1}</button></>}{error&&<div className="shared-rack__error">{error}</div>}
     <button type="button" className="shared-rack__save" disabled={saving||!!rack.completed_at||(["shot","safety","break"].includes(category)&&!outcome)||(category==="break"&&balls==="")||(["runout","break_and_run"].includes(category)&&(runBalls===""||Number(runBalls)<1||Number(runBalls)>(gameType==="8ball"?8:gameType==="9ball"?9:10)))} onClick={log}>{saving?"Saving…":`Log ${category==="break_and_run"?"Break & Run":category==="runout"?"Runout":category}`}</button>
     <div className="shared-rack__history">{events.slice().reverse().map(event=><div key={event.id}>{usablePlayers.find(p=>(event.player_num&&p.num===event.player_num)||(event.profile_id&&p.profileId===event.profile_id))?.name ?? "Player"} · {event.category} {event.outcome??""}{event.is_scratch?" · Scratch":event.is_foul?" · Foul":""}</div>)}</div>
   </section>;
