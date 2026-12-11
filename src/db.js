@@ -4200,6 +4200,24 @@ export async function getOrCreateTrackRack({ contextType, contextId, setNum = nu
   return data;
 }
 
+export async function getTrackARackPreferences(profileId) {
+  if (!profileId) throw new Error("A profile is required to load Track-a-Rack preferences.");
+  const { data, error } = await supabase.from("track_a_rack_preferences")
+    .select("profile_id,tracking_profile,settings,ball_identification_enabled,updated_at")
+    .eq("profile_id", profileId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+export async function saveTrackARackPreferences(profileId, preferences) {
+  if (!profileId) throw new Error("A profile is required to save Track-a-Rack preferences.");
+  const { data, error } = await supabase.from("track_a_rack_preferences").upsert({
+    profile_id: profileId, tracking_profile: preferences.trackingProfile,
+    settings: preferences.settings, ball_identification_enabled: !!preferences.settings.ballIdentification,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "profile_id" }).select("profile_id,tracking_profile,settings,ball_identification_enabled,updated_at").single();
+  if (error) throw error;
+  return data;
+}
 export async function updateTrackRack(rackId, updates) {
   const { data, error } = await supabase.from("track_a_rack_racks")
     .update(updates).eq("id", rackId).select("*").single();
