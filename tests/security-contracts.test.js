@@ -1907,6 +1907,8 @@ describe("League Track-a-Rack privacy boundary", () => {
     expect(setEntry).toContain("players={[{ num: self.num, name: self.name, teamId: self.teamId }]}");
     expect(setEntry).toContain("contextType !== \"manual_match\"");
     expect(setEntry).toContain("allowOpponentTracking={false}");
+    expect(setEntry).toContain("contextType !== \"manual_match\"");
+    expect(setEntry).toContain("allowOpponentTracking={false}");
     expect(setEntry).not.toContain("opponentNum={set.playerAway.num}");
     expect(setEntry).not.toContain("opponentNum={set.playerHome.num}");
   });
