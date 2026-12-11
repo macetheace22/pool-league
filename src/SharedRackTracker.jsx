@@ -5,7 +5,7 @@ import { resolveTrackARackTurn, resolveTrackARackActiveIndex } from "./trackARac
 import { TRACK_A_RACK_CUSTOM_FIELDS, normalizeTrackARackPreferences } from "./trackARackPreferences";
 import { buildTrackARackPocketedBallRows, setWinningBallPocketedSelection, toggleIdentifiedTrackARackBall } from "./trackARackBallDetails";
 
-export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null, allowOpponentTracking = true }) {
+export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null, allowOpponentTracking = true, sharedPracticeMode = false }) {
   const { profile } = useAuth();
   const usablePlayers = useMemo(() => players.filter(player => player && (player.num || player.profileId)), [players]);
   const [rack, setRack] = useState(null);
@@ -45,7 +45,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
         if (!profile?.id || !contextId || !active) throw new Error("Player identity or game context is unavailable.");
         const currentRack = await db.getOrCreateTrackRack({
           contextType, contextId, setNum, rackNumber, gameType,
-          ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null,
+          ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null, sharedPracticeMode,
         });
         const rows = await db.listShotEvents(contextType, contextId, setNum);
         if (!cancelled) {
