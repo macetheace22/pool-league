@@ -16,6 +16,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const [scratch, setScratch] = useState(false);
   const [miscue, setMiscue] = useState(false);
   const [balls, setBalls] = useState("");
+  const [runBalls, setRunBalls] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,18 +34,19 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
           ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null,
         });
         const rows = await db.listShotEvents(contextType, contextId, setNum);
-        if (!cancelled) { setRack(currentRack); setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id)); }
+        if (!cancelled) { setRack(currentRack); setOpponentTracking(!!currentRack.opponent_tracking_enabled); setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id)); }
       } catch (e) { if (!cancelled) setError(e?.message || "Unable to load rack."); }
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
   }, [profile?.id, contextType, contextId, setNum, gameType, teamId, active?.num, active?.profileId]);
 
-  const reset = () => { setOutcome(""); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); };
+  const reset = () => { setOutcome(""); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); setRunBalls(""); };
   const log = async () => {
     if (!rack || !active || saving) return;
     if (["shot", "safety", "break"].includes(category) && !outcome) return;
     if (category === "break" && balls === "") return;
+    if ((category === "runout" || category === "break_and_run") && runBalls === "") return;
     const isFoul = foul || scratch;
     const turn = resolveTrackARackTurn({ category, outcome, isFoul, isScratch: scratch, opponentTrackingEnabled: opponentTracking });
     const identity = active.num
@@ -90,7 +92,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
     {usablePlayers.length > 1 && <>
       <div className="shared-rack__label">Active player</div>
       <div className="shared-rack__buttons">{usablePlayers.map((player,index)=><button type="button" key={player.num ?? player.profileId} className={index===activeIndex?"active":""} onClick={()=>setActiveIndex(index)}>{player.name}</button>)}</div>
-      <label className="shared-rack__toggle"><input type="checkbox" checked={opponentTracking} onChange={e=>setOpponentTracking(e.target.checked)}/> Automatically switch players when turn ends</label>
+      <label className="shared-rack__toggle"><input type="checkbox" checked={opponentTracking} onChange={async e=>{const enabled=e.target.checked;setOpponentTracking(enabled);try{const updated=await db.updateTrackRack(rack.id,{opponent_tracking_enabled:enabled});if(updated)setRack(updated);else throw new Error("Could not save opponent-tracking preference.");}catch(err){setOpponentTracking(!enabled);setError(err?.message||"Could not save opponent-tracking preference.");}}}/> Automatically switch players when turn ends</label>
     </>}
     <div className="shared-rack__label">Record for {active?.name ?? "active player"}</div>
     <div className="shared-rack__buttons">{[["shot","Shot"],["safety","Safety"],["break","Break"],["runout","Runout"],["break_and_run","Break & Run"]].map(([key,label])=><button type="button" key={key} className={category===key?"active":""} onClick={()=>{setCategory(key);reset();}}>{label}</button>)}</div>
@@ -101,9 +103,9 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       <label><input type="checkbox" checked={foul} onChange={e=>setFoul(e.target.checked)}/> Foul</label>
       <label><input type="checkbox" checked={miscue} onChange={e=>setMiscue(e.target.checked)}/> Miscue</label>
     </div>}
-    {(category==="runout"||category==="break_and_run")&&<p>Manual rack result for {active?.name}; manual results take precedence over inferred results.</p>}
+    {(category==="runout"||category==="break_and_run")&&<><label className="shared-rack__field">Balls run, including winning ball<input type="number" min="1" max={gameType==="8ball"?8:gameType==="9ball"?9:10} inputMode="numeric" value={runBalls} onChange={e=>setRunBalls(e.target.value)}/></label><p>Manual rack result for {active?.name}; manual results take precedence over inferred results.</p></>}
     {error&&<div className="shared-rack__error">{error}</div>}
-    <button type="button" className="shared-rack__save" disabled={saving||(["shot","safety","break"].includes(category)&&!outcome)||(category==="break"&&balls==="")} onClick={log}>{saving?"Saving…":`Log ${category==="break_and_run"?"Break & Run":category==="runout"?"Runout":category}`}</button>
+    <button type="button" className="shared-rack__save" disabled={saving||(["shot","safety","break"].includes(category)&&!outcome)||(category==="break"&&balls==="")||(["runout","break_and_run"].includes(category)&&(runBalls===""||Number(runBalls)<1||Number(runBalls)>(gameType==="8ball"?8:gameType==="9ball"?9:10)))} onClick={log}>{saving?"Saving…":`Log ${category==="break_and_run"?"Break & Run":category==="runout"?"Runout":category}`}</button>
     <div className="shared-rack__history">{events.slice().reverse().map(event=><div key={event.id}>{usablePlayers.find(p=>(event.player_num&&p.num===event.player_num)||(event.profile_id&&p.profileId===event.profile_id))?.name ?? "Player"} · {event.category} {event.outcome??""}{event.is_scratch?" · Scratch":event.is_foul?" · Foul":""}</div>)}</div>
   </section>;
 }
