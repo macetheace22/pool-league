@@ -1,5 +1,5 @@
 export function getTrackARackWinningBallNumber(gameType) {
-  if (gameType === "8ball") return 8;
+  if (gameType === "8ball" || gameType === "ultimate") return 8;
   if (gameType === "9ball") return 9;
   if (gameType === "10ball") return 10;
   return null;
@@ -30,9 +30,11 @@ export function buildTrackARackPocketedBallRows(identifiedBalls, gameType, winni
   const winningBall = getTrackARackWinningBallNumber(gameType);
   return identifiedBalls.map(number => ({
     ball_number: number,
-    ball_group: gameType === "8ball"
-      ? (number === 8 ? "eight" : number <= 7 ? "solid" : "stripe")
-      : gameType === "9ball"
+    ball_group: gameType === "ultimate"
+      ? "unknown"
+      : gameType === "8ball"
+        ? (number === 8 ? "eight" : number <= 7 ? "solid" : "stripe")
+        : gameType === "9ball"
         ? (number === 9 ? "nine" : "unknown")
         : gameType === "10ball"
           ? (number === 10 ? "ten" : "unknown")

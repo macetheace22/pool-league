@@ -30,6 +30,13 @@ describe("Track-a-Rack winning-ball identification", () => {
     expect(rows.every(row => !row.is_winning_ball)).toBe(true);
   });
 
+  it("keeps Ultimate Pool ball groups generic while recognizing the black 8 as its winning ball", () => {
+    expect(getTrackARackWinningBallNumber("ultimate")).toBe(8);
+    const rows = buildTrackARackPocketedBallRows([1, 8], "ultimate", true);
+    expect(rows.map(row => row.ball_group)).toEqual(["unknown", "unknown"]);
+    expect(rows.filter(row => row.is_winning_ball).map(row => row.ball_number)).toEqual([8]);
+  });
+
   it("does not mark any ball as the winner when the game type has no known winning ball", () => {
     const rows = buildTrackARackPocketedBallRows([1, 2], "unknown", true);
     expect(rows.every(row => !row.is_winning_ball)).toBe(true);
