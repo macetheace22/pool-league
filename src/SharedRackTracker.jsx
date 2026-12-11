@@ -22,7 +22,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const active = usablePlayers[activeIndex] ?? usablePlayers[0];
-  const other = usablePlayers.length > 1 ? usablePlayers[activeIndex === 0 ? 1 : 0] : null;
+  const other = opponentTracking && usablePlayers.length > 1 ? usablePlayers[activeIndex === 0 ? 1 : 0] : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +58,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       const saved = await db.logShotEvent({
         context_type: contextType, context_id: contextId, set_num: setNum, rack_id: rack.id,
         ...identity, team_id: active.teamId ?? teamId, recorded_by: profile.id,
-        opponent_player_num: other?.num ?? null, game_type: gameType, division_id: divisionId,
+        opponent_player_num: opponentTracking ? (other?.num ?? null) : null, game_type: gameType, division_id: divisionId,
         category, outcome: ["shot", "safety", "break"].includes(category) ? outcome : null,
         is_scratch: scratch, is_foul: isFoul, is_miscue: miscue,
         is_eight_ball_break: category === "break" && gameType === "8ball",
@@ -92,9 +92,9 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   return <section className="shared-rack" aria-label="Track a Rack">
     <header><strong>Rack {rackNumber} · Track a Rack</strong><span>{rack.completed_at ? "Rack complete" : `${events.length} events`}</span></header>
     {usablePlayers.length > 1 && <>
-      <div className="shared-rack__label">Active player</div>
-      <div className="shared-rack__buttons">{usablePlayers.map((player,index)=><button type="button" key={player.num ?? player.profileId} className={index===activeIndex?"active":""} onClick={()=>setActiveIndex(index)}>{player.name}</button>)}</div>
-      <label className="shared-rack__toggle"><input type="checkbox" checked={opponentTracking} onChange={async e=>{const enabled=e.target.checked;setOpponentTracking(enabled);try{const updated=await db.updateTrackRack(rack.id,{opponent_tracking_enabled:enabled});if(updated)setRack(updated);else throw new Error("Could not save opponent-tracking preference.");}catch(err){setOpponentTracking(!enabled);setError(err?.message||"Could not save opponent-tracking preference.");}}}/> Track opponent too (automatically switch when turn ends)</label>
+      <label className="shared-rack__toggle"><input type="checkbox" checked={opponentTracking} onChange={async e=>{const enabled=e.target.checked;setOpponentTracking(enabled);if(!enabled)setActiveIndex(0);try{const updated=await db.updateTrackRack(rack.id,{opponent_tracking_enabled:enabled});if(updated)setRack(updated);else throw new Error("Could not save opponent-tracking preference.");}catch(err){setOpponentTracking(!enabled);setError(err?.message||"Could not save opponent-tracking preference.");}}}/> Track opponent too (allows manual selection and automatic turn switching)</label>
+      {opponentTracking && <><div className="shared-rack__label">Active player</div>
+      <div className="shared-rack__buttons">{usablePlayers.map((player,index)=><button type="button" key={player.num ?? player.profileId} className={index===activeIndex?"active":""} onClick={()=>setActiveIndex(index)}>{player.name}</button>)}</div></>}
     </>}
     <div className="shared-rack__label">Record for {active?.name ?? "active player"}</div>
     <div className="shared-rack__buttons">{[["shot","Shot"],["safety","Safety"],["break","Break"],["runout","Runout"],["break_and_run","Break & Run"]].map(([key,label])=><button type="button" key={key} className={category===key?"active":""} onClick={()=>{setCategory(key);reset();}}>{label}</button>)}</div>
