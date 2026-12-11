@@ -7,6 +7,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const { profile } = useAuth();
   const usablePlayers = useMemo(() => players.filter(player => player && (player.num || player.profileId)), [players]);
   const [rack, setRack] = useState(null);
+  const [rackNumber, setRackNumber] = useState(1);
   const [events, setEvents] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [opponentTracking, setOpponentTracking] = useState(false);
@@ -30,7 +31,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       try {
         if (!profile?.id || !contextId || !active) throw new Error("Player identity or game context is unavailable.");
         const currentRack = await db.getOrCreateTrackRack({
-          contextType, contextId, setNum, rackNumber: 1, gameType,
+          contextType, contextId, setNum, rackNumber, gameType,
           ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null,
         });
         const rows = await db.listShotEvents(contextType, contextId, setNum);
@@ -39,7 +40,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [profile?.id, contextType, contextId, setNum, gameType, teamId, active?.num, active?.profileId]);
+  }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId, active?.num, active?.profileId]);
 
   const reset = () => { setOutcome(""); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); setRunBalls(""); };
   const log = async () => {
@@ -89,7 +90,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   if (loading) return <div className="shared-rack"><div>Preparing rack…</div></div>;
   if (!rack) return <div className="shared-rack"><div className="shared-rack__error">{error || "Rack unavailable."}</div></div>;
   return <section className="shared-rack" aria-label="Track a Rack">
-    <header><strong>Track a Rack</strong><span>{rack.completed_at ? "Rack complete" : `${events.length} events`}</span></header>
+    <header><strong>Rack {rackNumber} · Track a Rack</strong><span>{rack.completed_at ? "Rack complete" : `${events.length} events`}</span></header>
     {usablePlayers.length > 1 && <>
       <div className="shared-rack__label">Active player</div>
       <div className="shared-rack__buttons">{usablePlayers.map((player,index)=><button type="button" key={player.num ?? player.profileId} className={index===activeIndex?"active":""} onClick={()=>setActiveIndex(index)}>{player.name}</button>)}</div>
@@ -105,7 +106,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       <label><input type="checkbox" checked={miscue} onChange={e=>setMiscue(e.target.checked)}/> Miscue</label>
     </div>}
     {(category==="runout"||category==="break_and_run")&&<><label className="shared-rack__field">Balls run, including winning ball<input type="number" min="1" max={gameType==="8ball"?8:gameType==="9ball"?9:10} inputMode="numeric" value={runBalls} onChange={e=>setRunBalls(e.target.value)}/></label><p>Manual rack result for {active?.name}; manual results take precedence over inferred results.</p></>}
-    {rack.completed_at&&<div className="shared-rack__note">This rack has been completed. Start the next rack to continue tracking.</div>}{error&&<div className="shared-rack__error">{error}</div>}
+    {rack.completed_at&&<><div className="shared-rack__note">This rack has been completed.</div><button type="button" className="shared-rack__save" onClick={()=>{setRack(null);setEvents([]);setActiveIndex(0);setCategory("shot");reset();setRackNumber(n=>n+1);}}>Start Rack {rackNumber+1}</button></>}{error&&<div className="shared-rack__error">{error}</div>}
     <button type="button" className="shared-rack__save" disabled={saving||!!rack.completed_at||(["shot","safety","break"].includes(category)&&!outcome)||(category==="break"&&balls==="")||(["runout","break_and_run"].includes(category)&&(runBalls===""||Number(runBalls)<1||Number(runBalls)>(gameType==="8ball"?8:gameType==="9ball"?9:10)))} onClick={log}>{saving?"Saving…":`Log ${category==="break_and_run"?"Break & Run":category==="runout"?"Runout":category}`}</button>
     <div className="shared-rack__history">{events.slice().reverse().map(event=><div key={event.id}>{usablePlayers.find(p=>(event.player_num&&p.num===event.player_num)||(event.profile_id&&p.profileId===event.profile_id))?.name ?? "Player"} · {event.category} {event.outcome??""}{event.is_scratch?" · Scratch":event.is_foul?" · Foul":""}</div>)}</div>
   </section>;
