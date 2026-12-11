@@ -12,7 +12,7 @@ alter table public.track_a_rack_racks
 create unique index if not exists track_a_rack_practice_game_rack_unique
   on public.track_a_rack_racks (
     context_id,
-    (coalesce(set_num, -2147483648)),
+    set_num,
     rack_number
   )
   where context_type = 'practice_game';
