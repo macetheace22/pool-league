@@ -9,7 +9,7 @@ import { dashboardCss } from "./Dashboard";
 import * as db from "./db";
 import { useActiveSession } from "./ActiveSessionContext";
 import { isResumablePracticeSession } from "./activeSessionUtils";
-import ShotTracker, { shotTrackerCss } from "./ShotTracker";
+import { shotTrackerCss } from "./ShotTracker";
 import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
 import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, practiceOpponentNet } from "./practiceOpponentShortcuts";
@@ -3123,15 +3123,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
             {showActiveRackTracker && (
               <div className="practice-game-history__details" style={{marginTop:8}}>
                 {myPlayer ? (
-                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                    player={myPlayer} opponentNum={session.opponentType === "player" ? session.opponentPlayerNum : null}
+                  <SharedRackTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
+                    players={[{ ...myPlayer, teamId: null }, ...(opponentPlayer ? [{ ...opponentPlayer, teamId: null }] : [])]}
                     gameType={session.gameType} />
                 ) : (
                   <div className="dash-empty">You can track your own practice shots without linking a league player profile.</div>
-                )}
-                {opponentPlayer && myPlayer && (
-                  <ShotTracker contextType="practice_game" contextId={session.gameId} setNum={gameLog.length + 1}
-                    player={opponentPlayer} opponentNum={myPlayer.num ?? null} gameType={session.gameType} />
                 )}
                 {session.opponentType === "manual" && !opponentPlayer && (
                   <div className="dash-empty" style={{marginTop:6}}>Opponent shot tracking is available when the opponent has linked their app account.</div>
