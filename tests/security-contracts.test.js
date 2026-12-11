@@ -1894,3 +1894,36 @@ describe("New Practice Session defaults", () => {
     expect(start).toContain('betAmount: "20"');
   });
 });
+
+
+describe("League Track-a-Rack privacy boundary", () => {
+  it("renders the new rack tracker only for the signed-in player's own active League identity", () => {
+    const live = read("src/LiveEntryApp.jsx");
+    const setEntry = live.slice(live.indexOf("export function SetEntry"), live.indexOf("function TimeoutToggle"));
+    expect(setEntry).toContain('contextType === "live_match"');
+    expect(setEntry).toContain("profile?.player_num");
+    expect(setEntry).toContain("String(set.playerHome.num) === ownPlayerNum");
+    expect(setEntry).toContain("String(set.playerAway.num) === ownPlayerNum");
+    expect(setEntry).toContain("players={[{ num: self.num, name: self.name, teamId: self.teamId }]}");
+    expect(setEntry).toContain("contextType !== \"manual_match\"");
+    expect(setEntry).toContain("allowOpponentTracking={false}");
+    expect(setEntry).toContain("contextType !== \"manual_match\"");
+    const leagueTracker = setEntry.slice(
+      setEntry.indexOf('{contextId && contextType === "live_match"'),
+      setEntry.indexOf('{contextId && contextType !== "live_match"')
+    );
+    expect(leagueTracker).toContain("allowOpponentTracking={false}");
+    expect(leagueTracker).not.toContain("opponentNum=");
+  });
+
+  it("uses owner-only policies for League shot events, rack records, and pocketed-ball detail", () => {
+    const sql = read("supabase/migrations/20261211190000_track_a_rack_league_self_only.sql");
+    expect(sql).toContain("context_type = 'live_match'");
+    expect(sql).toContain("recorded_by = (select auth.uid())");
+    expect(sql).toContain("player_num = (select p.player_num");
+    expect(sql).toContain("r.owner_profile_id = (select auth.uid())");
+    expect(sql).toContain("r.context_type <> 'live_match'");
+    expect(sql).toContain("drop policy if exists \"log or manage own shot events\"");
+    expect(sql).not.toMatch(/context_type\s*=\s*'live_match'[\\s\\S]{0,500}current_role_name\(\)\s*=\s*'manager'/);
+  });
+});
