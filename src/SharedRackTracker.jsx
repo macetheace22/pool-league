@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext";
 import * as db from "./db";
 import { resolveTrackARackTurn, resolveTrackARackActiveIndex } from "./trackARackRules";
+import { TRACK_A_RACK_CUSTOM_FIELDS, normalizeTrackARackPreferences } from "./trackARackPreferences";
 
 export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null }) {
   const { profile } = useAuth();
@@ -25,6 +26,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const [identifiedBalls, setIdentifiedBalls] = useState([]);
   const [winningBallPocketed, setWinningBallPocketed] = useState(false);
   const [ballIdentificationEnabled, setBallIdentificationEnabled] = useState(false);
+  const [rackSettings, setRackSettings] = useState({});
   const [runBalls, setRunBalls] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -43,13 +45,36 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
           ownerProfileId: profile.id, teamId: teamId ?? active.teamId ?? null,
         });
         const rows = await db.listShotEvents(contextType, contextId, setNum);
-        if (!cancelled) { setRack(currentRack); setOpponentTracking(!!currentRack.opponent_tracking_enabled); setBallIdentificationEnabled(!!currentRack.ball_identification_enabled); setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id)); }
+        if (!cancelled) {
+          const snapshot = normalizeTrackARackPreferences({
+            tracking_profile: currentRack.tracking_profile,
+            settings: currentRack.settings_snapshot,
+            ball_identification_enabled: currentRack.ball_identification_enabled,
+          }).settings;
+          setRack(currentRack); setRackSettings(snapshot);
+          setOpponentTracking(!!currentRack.opponent_tracking_enabled);
+          setBallIdentificationEnabled(!!currentRack.ball_identification_enabled);
+          setEvents((rows ?? []).filter(row => row.rack_id === currentRack.id));
+        }
       } catch (e) { if (!cancelled) setError(e?.message || "Unable to load rack."); }
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
   }, [profile?.id, contextType, contextId, setNum, rackNumber, gameType, teamId]);
 
+  const saveRackSetting = async (field, value) => {
+    if (!rack) return;
+    const nextSettings = { ...rackSettings, [field]: value, manualRunout: true, manualBreakAndRun: true };
+    setError("");
+    try {
+      const updates = { settings_snapshot: nextSettings };
+      if (field === "ballIdentification") updates.ball_identification_enabled = !!value;
+      const updated = await db.updateTrackRack(rack.id, updates);
+      if (!updated) throw new Error("Could not save this rack's tracking options.");
+      setRack(updated); setRackSettings(nextSettings);
+      if (field === "ballIdentification") { setBallIdentificationEnabled(!!value); setIdentifiedBalls([]); }
+    } catch (err) { setError(err?.message || "Could not save this rack's tracking options."); }
+  };
   const reset = () => { setOutcome(""); setShotIntent("offensive"); setExecutionType("standard"); setDistance(""); setCutDirection(""); setCarom(false); setFoul(false); setScratch(false); setMiscue(false); setBalls(""); setIdentifiedBalls([]); setWinningBallPocketed(false); setRunBalls(""); };
   const log = async () => {
     if (!rack || !active || rack.completed_at || saving) return;
@@ -75,11 +100,11 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
         balls_made_on_break: ["break", "break_and_run"].includes(category) ? ballCount : null,
         balls_pocketed_total: tracksPocketedBalls ? ballCount : null,
         winning_ball_pocketed: winningBallPocketed,
-        shot_intent: category === "safety" ? "safety" : category === "shot" ? shotIntent : null,
-        execution_type: category === "shot" ? executionType : null,
-        distance: ["shot", "safety"].includes(category) ? (distance || null) : null,
-        cut_direction: category === "shot" ? (cutDirection || null) : null,
-        carom: category === "shot" ? carom : null,
+        shot_intent: category === "safety" ? (rackSettings.shotIntent ? "safety" : null) : category === "shot" && rackSettings.shotIntent ? shotIntent : null,
+        execution_type: category === "shot" && rackSettings.executionType ? executionType : null,
+        distance: (category === "shot" && rackSettings.distance) || (category === "safety" && rackSettings.safetyDetails) ? (distance || null) : null,
+        cut_direction: category === "shot" && rackSettings.cutDirection ? (cutDirection || null) : null,
+        carom: category === "shot" && rackSettings.carom ? carom : null,
         foul_subtype: scratch ? "scratch" : (isFoul ? "other" : null),
         turn_result: turn.turnResult,
       });
@@ -123,19 +148,28 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       {opponentTracking && <><div className="shared-rack__label">Active player</div>
       <div className="shared-rack__buttons">{usablePlayers.map((player,index)=><button type="button" key={player.num ?? player.profileId} className={index===activeIndex?"active":""} onClick={()=>setActiveIndex(index)}>{player.name}</button>)}</div></>}
     </>}
+    <details className="shared-rack__options">
+      <summary>Customize this rack (overrides profile defaults for this rack only)</summary>
+      <div className="shared-rack__option-list">
+        {TRACK_A_RACK_CUSTOM_FIELDS.filter(([field]) => field !== "ballIdentification").map(([field,label]) => (
+          <label key={field}><input type="checkbox" checked={!!rackSettings[field]} onChange={e=>saveRackSetting(field,e.target.checked)}/> {label}</label>
+        ))}
+      </div>
+      <p>Manual runout and break-and-run entry always remain available.</p>
+    </details>
     <div className="shared-rack__label">Record for {active?.name ?? "active player"}</div>
     <div className="shared-rack__buttons">{[["shot","Shot"],["safety","Safety"],["break","Break"],["runout","Runout"],["break_and_run","Break & Run"]].map(([key,label])=><button type="button" key={key} className={category===key?"active":""} onClick={()=>{setCategory(key);reset();}}>{label}</button>)}</div>
     {["shot","safety","break"].includes(category) && <div className="shared-rack__buttons">{(category==="safety"?[["successful","Successful"],["unsuccessful","Unsuccessful"]]:[["make","Made"],["miss","Missed"]]).map(([key,label])=><button type="button" key={key} className={outcome===key?"active":""} onClick={()=>setOutcome(key)}>{label}</button>)}</div>}
     {category === "shot" && <div className="shared-rack__details">
-      <label>Shot intent<select value={shotIntent} onChange={e=>setShotIntent(e.target.value)}><option value="offensive">Offensive</option><option value="two_way">Two-way</option></select></label>
-      <label>Execution<select value={executionType} onChange={e=>setExecutionType(e.target.value)}><option value="standard">Standard</option><option value="jump">Jump</option><option value="kick">Kick / Rail-first</option><option value="bank">Bank</option><option value="combo">Combination</option><option value="masse">Masse</option><option value="breakout">Breakout</option></select></label>
-      <label>Distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>
-      <label>Cut direction<select value={cutDirection} onChange={e=>setCutDirection(e.target.value)}><option value="">Not recorded</option><option value="left">Left</option><option value="straight">Straight</option><option value="right">Right</option></select></label>
-      <label className="shared-rack__toggle"><input type="checkbox" checked={carom} onChange={e=>setCarom(e.target.checked)}/> Carom involved</label>
+      {rackSettings.shotIntent && <label>Shot intent<select value={shotIntent} onChange={e=>setShotIntent(e.target.value)}><option value="offensive">Offensive</option><option value="two_way">Two-way</option></select></label>}
+      {rackSettings.executionType && <label>Execution<select value={executionType} onChange={e=>setExecutionType(e.target.value)}><option value="standard">Standard</option><option value="jump">Jump</option><option value="kick">Kick / Rail-first</option><option value="bank">Bank</option><option value="combo">Combination</option><option value="masse">Masse</option><option value="breakout">Breakout</option></select></label>}
+      {rackSettings.distance && <label>Distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>}
+      {rackSettings.cutDirection && <label>Cut direction<select value={cutDirection} onChange={e=>setCutDirection(e.target.value)}><option value="">Not recorded</option><option value="left">Left</option><option value="straight">Straight</option><option value="right">Right</option></select></label>}
+      {rackSettings.carom && <label className="shared-rack__toggle"><input type="checkbox" checked={carom} onChange={e=>setCarom(e.target.checked)}/> Carom involved</label>}
     </div>}
-    {category === "safety" && <label className="shared-rack__field">Safety distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>}
+    {category === "safety" && rackSettings.safetyDetails && <label className="shared-rack__field">Safety distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>}
     {["shot","safety","break","break_and_run"].includes(category) && <>
-      <label className="shared-rack__toggle"><input type="checkbox" checked={ballIdentificationEnabled} onChange={async e=>{const enabled=e.target.checked;setBallIdentificationEnabled(enabled);setIdentifiedBalls([]);try{const updated=await db.updateTrackRack(rack.id,{ball_identification_enabled:enabled});if(updated)setRack(updated);else throw new Error("Could not save ball-identification preference.");}catch(err){setBallIdentificationEnabled(!enabled);setError(err?.message||"Could not save ball-identification preference.");}}}/> Identify pocketed balls individually</label>
+      <label className="shared-rack__toggle"><input type="checkbox" checked={ballIdentificationEnabled} onChange={e=>saveRackSetting("ballIdentification",e.target.checked)}/> Identify pocketed balls individually</label>
       <label className="shared-rack__toggle"><input type="checkbox" checked={winningBallPocketed} onChange={e=>setWinningBallPocketed(e.target.checked)}/> Winning ball pocketed on this shot</label>
       {ballIdentificationEnabled ? <div className="shared-rack__ball-picker"><div className="shared-rack__label">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}</div><div className="shared-rack__ball-grid">{Array.from({length:gameType==="8ball"?15:gameType==="9ball"?9:10},(_,i)=>i+1).map(number=><button type="button" key={number} className={`ball-${number} ${gameType==="8ball"&&number>=9?"stripe":""} ${identifiedBalls.includes(number)?"active":""}`} aria-pressed={identifiedBalls.includes(number)} onClick={()=>setIdentifiedBalls(current=>current.includes(number)?current.filter(n=>n!==number):[...current,number])}><span>{number}</span></button>)}</div><div className="shared-rack__ball-count">{identifiedBalls.length} ball{identifiedBalls.length===1?"":"s"} selected</div></div> : <label className="shared-rack__field">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}<input type="number" min="0" max={gameType==="8ball"?15:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
     </>}
@@ -155,6 +189,10 @@ export const sharedRackTrackerCss = `
 .shared-rack{display:flex;flex-direction:column;gap:9px;margin-top:8px;padding:12px;border:1.5px solid #303030;border-radius:12px;background:#171717;color:#ddd;font-family:Archivo,sans-serif}
 .shared-rack header{display:flex;justify-content:space-between;color:#5fcf9e;font-size:13px}
 .shared-rack header span{color:#999;font-size:11px}
+.shared-rack__options{border-top:1px solid #303030;padding-top:8px;color:#aaa;font-size:11px}
+.shared-rack__options summary{cursor:pointer;font-weight:700}
+.shared-rack__option-list{display:grid;grid-template-columns:1fr;gap:8px;margin-top:9px}
+.shared-rack__option-list label{display:flex;align-items:center;gap:8px}
 .shared-rack__label{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#888}
 .shared-rack__buttons{display:flex;flex-wrap:wrap;gap:6px}
 .shared-rack button{min-height:34px;padding:7px 10px;border:1.5px solid #3a3a3a;border-radius:9px;background:#111;color:#aaa;font:700 11px Archivo,sans-serif}

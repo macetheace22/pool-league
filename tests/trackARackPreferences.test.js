@@ -21,4 +21,11 @@ describe("Track-a-Rack profile preferences", () => {
     expect(result.settings.manualBreakAndRun).toBe(true);
     expect(TRACK_A_RACK_CUSTOM_FIELDS.some(([key])=>key==="ballIdentification")).toBe(true);
   });
+  it("always keeps manual runout and break-and-run options enabled", () => {
+    for (const trackingProfile of ["basic", "standard", "advanced", "custom"]) {
+      const result = normalizeTrackARackPreferences({ tracking_profile: trackingProfile, settings: { manualRunout: false, manualBreakAndRun: false } });
+      expect(result.settings.manualRunout).toBe(true);
+      expect(result.settings.manualBreakAndRun).toBe(true);
+    }
+  });
 });
