@@ -3,6 +3,7 @@ import { useAuth } from "./AuthContext";
 import * as db from "./db";
 import { resolveTrackARackTurn, resolveTrackARackActiveIndex } from "./trackARackRules";
 import { TRACK_A_RACK_CUSTOM_FIELDS, normalizeTrackARackPreferences } from "./trackARackPreferences";
+import { buildTrackARackPocketedBallRows, setWinningBallPocketedSelection, toggleIdentifiedTrackARackBall } from "./trackARackBallDetails";
 
 export default function SharedRackTracker({ contextType, contextId, setNum = null, players = [], teamId = null, gameType = "8ball", divisionId = null, allowOpponentTracking = true }) {
   const { profile } = useAuth();
@@ -117,11 +118,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
       if (!saved) throw new Error("Unable to save this event.");
       if (ballIdentificationEnabled && identifiedBalls.length) {
         try {
-          await db.logTrackRackPocketedBalls(rack.id, saved.id, identifiedBalls.map(number => ({
-            ball_number: number,
-            ball_group: gameType === "8ball" ? (number === 8 ? "eight" : number <= 7 ? "solid" : "stripe") : gameType === "9ball" ? (number === 9 ? "nine" : "unknown") : (number === 10 ? "ten" : "unknown"),
-            is_winning_ball: winningBallPocketed && (gameType === "8ball" ? number === 8 : gameType === "9ball" ? number === 9 : number === 10),
-          })));
+          await db.logTrackRackPocketedBalls(rack.id, saved.id, buildTrackARackPocketedBallRows(identifiedBalls, gameType, winningBallPocketed));
         } catch (ballError) {
           setError(`Shot saved, but ball identities could not be saved: ${ballError?.message || "unknown error"}`);
         }
@@ -176,8 +173,8 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
     {category === "safety" && rackSettings.safetyDetails && <label className="shared-rack__field">Safety distance<select value={distance} onChange={e=>setDistance(e.target.value)}><option value="">Not recorded</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>}
     {["shot","safety","break","break_and_run"].includes(category) && <>
       <label className="shared-rack__toggle"><input type="checkbox" checked={ballIdentificationEnabled} onChange={e=>saveRackSetting("ballIdentification",e.target.checked)}/> Identify pocketed balls individually</label>
-      <label className="shared-rack__toggle"><input type="checkbox" checked={winningBallPocketed} onChange={e=>setWinningBallPocketed(e.target.checked)}/> Winning ball pocketed on this shot</label>
-      {ballIdentificationEnabled ? <div className="shared-rack__ball-picker"><div className="shared-rack__label">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}</div><div className="shared-rack__ball-grid">{Array.from({length:gameType==="8ball"?15:gameType==="9ball"?9:10},(_,i)=>i+1).map(number=><button type="button" key={number} className={`ball-${number} ${gameType==="8ball"&&number>=9?"stripe":""} ${identifiedBalls.includes(number)?"active":""}`} aria-pressed={identifiedBalls.includes(number)} onClick={()=>setIdentifiedBalls(current=>current.includes(number)?current.filter(n=>n!==number):[...current,number])}><span>{number}</span></button>)}</div><div className="shared-rack__ball-count">{identifiedBalls.length} ball{identifiedBalls.length===1?"":"s"} selected</div></div> : <label className="shared-rack__field">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}<input type="number" min="0" max={gameType==="8ball"?15:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
+      <label className="shared-rack__toggle"><input type="checkbox" checked={winningBallPocketed} onChange={e=>{const next=setWinningBallPocketedSelection(identifiedBalls,e.target.checked,gameType);setIdentifiedBalls(next.identifiedBalls);setWinningBallPocketed(next.winningBallPocketed);}}/> Winning ball pocketed on this shot</label>
+      {ballIdentificationEnabled ? <div className="shared-rack__ball-picker"><div className="shared-rack__label">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}</div><div className="shared-rack__ball-grid">{Array.from({length:gameType==="8ball"?15:gameType==="9ball"?9:10},(_,i)=>i+1).map(number=><button type="button" key={number} className={`ball-${number} ${gameType==="8ball"&&number>=9?"stripe":""} ${identifiedBalls.includes(number)?"active":""}`} aria-pressed={identifiedBalls.includes(number)} onClick={()=>{const next=toggleIdentifiedTrackARackBall(identifiedBalls,number,winningBallPocketed,gameType);setIdentifiedBalls(next.identifiedBalls);setWinningBallPocketed(next.winningBallPocketed);}}><span>{number}</span></button>)}</div><div className="shared-rack__ball-count">{identifiedBalls.length} ball{identifiedBalls.length===1?"":"s"} selected</div></div> : <label className="shared-rack__field">{category==="break"||category==="break_and_run"?"Balls pocketed on break":"Balls pocketed on this shot"}<input type="number" min="0" max={gameType==="8ball"?15:gameType==="9ball"?9:10} inputMode="numeric" value={balls} onChange={e=>setBalls(e.target.value)}/></label>}
     </>}
     {["shot","safety","break"].includes(category) && <div className="shared-rack__flags">
       <label><input type="checkbox" checked={scratch} onChange={e=>{setScratch(e.target.checked);if(e.target.checked)setFoul(true);}}/> Scratch</label>
