@@ -9,7 +9,6 @@ import { dashboardCss } from "./Dashboard";
 import * as db from "./db";
 import { useActiveSession } from "./ActiveSessionContext";
 import { isResumablePracticeSession } from "./activeSessionUtils";
-import { shotTrackerCss } from "./ShotTracker";
 import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
 import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, practiceOpponentNet } from "./practiceOpponentShortcuts";
@@ -594,7 +593,7 @@ export default function Practice() {
 
   const wrap = (children) => (
     <div className="app">
-      <style>{css}</style><style>{shellCss}</style><style>{dashboardCss}</style><style>{practiceCss}</style><style>{shotTrackerCss}</style>
+      <style>{css}</style><style>{shellCss}</style><style>{dashboardCss}</style><style>{practiceCss}</style><style>{sharedRackTrackerCss}</style>
       {children}
       <TabBar />
     </div>
