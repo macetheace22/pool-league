@@ -96,6 +96,7 @@ using (
       select 1 from public.practice_games pg
       where pg.id = context_id
         and pg.shared_with_profile_id = (select auth.uid())
+        and owner_profile_id = pg.created_by
     )
   )
   or (context_type <> 'live_match' and public.current_role_name() = 'manager')
@@ -107,6 +108,7 @@ with check (
     and exists (
       select 1 from public.practice_games pg
       where pg.id = context_id
+        and pg.created_by = owner_profile_id
         and (pg.created_by = (select auth.uid()) or pg.shared_with_profile_id = (select auth.uid()))
     )
   )
