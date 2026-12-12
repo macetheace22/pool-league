@@ -36,7 +36,7 @@ export default function SharedRackTracker({ contextType, contextId, setNum = nul
   const opponentTrackingEnabled = allowOpponentTracking && opponentTracking && usablePlayers.length > 1;
   const canIdentifyBalls = supportsTrackARackBallIdentification(gameType);
   const maxBallCount = gameType === "8ball" ? 15 : gameType === "9ball" ? 9 : gameType === "10ball" ? 10 : 15;
-  const maxBreakBallCount = gameType === "8ball" ? 8 : gameType === "9ball" ? 9 : 10;
+  const maxBreakBallCount = maxBallCount;
   const maxRunBalls = maxBreakBallCount;
   const other = opponentTrackingEnabled ? usablePlayers[activeIndex === 0 ? 1 : 0] : null;
 
