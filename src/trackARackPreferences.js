@@ -25,8 +25,8 @@ export function normalizeTrackARackPreferences(row) {
   const settings = { ...(TRACK_A_RACK_PRESETS[profile]?.settings ?? TRACK_A_RACK_PRESETS.standard.settings), ...(row?.settings ?? {}) };
   settings.ballIdentification = row?.ball_identification_enabled ?? settings.ballIdentification ?? false;
   // Migrate older preference shapes into the unified controls.
-  settings.distance = !!(settings.distance || settings.safetyDetails);
-  settings.executionType = !!(settings.executionType || settings.carom);
+  if (!Object.prototype.hasOwnProperty.call(row?.settings ?? {}, "distance")) settings.distance = !!settings.safetyDetails;
+  if (!Object.prototype.hasOwnProperty.call(row?.settings ?? {}, "executionType")) settings.executionType = !!settings.carom;
   delete settings.safetyDetails;
   delete settings.carom;
   delete settings.manualRunout;
