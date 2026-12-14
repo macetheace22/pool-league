@@ -4,8 +4,8 @@ import { nextDnoWagerAmount, prepareNextDnoMatchSession } from "../src/practiceD
 describe("DNO continuation session reset", () => {
   it("clears prior match results while preserving progression and opponent setup", () => {
     const previous = { practiceType: "opponent", opponentName: "Jason Phad", opponentPlayerNum: "12345", gameType: "8ball", betMode: "double_or_nothing", betAmount: "80", dnoStartingAmount: 20, dnoProgressionAmount: 40, dnoProgressionId: "progression-1", gameId: "old", myScore: 81, opponentScore: 34, winner: "me", gameLog: [{ gameNumber: 1 }], completedAt: "2026-12-05T05:28:41.662Z", alreadyCompleted: true, closedWinner: "me", matchOutcome: "current_score", dnoProgressionEnded: false, myPts: "15", oppPts: "5", viewerPerspective: "shared", practiceCreatorProfileId: "old-creator" };
-    const next = prepareNextDnoMatchSession(previous);
-    expect(next).toMatchObject({ opponentName: "Jason Phad", opponentPlayerNum: "12345", gameType: "8ball", betMode: "double_or_nothing", betAmount: "80", dnoStartingAmount: 20, dnoProgressionAmount: 40, dnoProgressionId: "progression-1", gameId: null, myScore: 0, opponentScore: 0, winner: null, gameLog: [], completedAt: null, alreadyCompleted: false, closedWinner: null, matchOutcome: null, dnoProgressionEnded: false, myPts: "", oppPts: "", viewerPerspective: "creator", practiceCreatorProfileId: null });
+    const next = prepareNextDnoMatchSession(previous, "next-match-id");
+    expect(next).toMatchObject({ opponentName: "Jason Phad", opponentPlayerNum: "12345", gameType: "8ball", betMode: "double_or_nothing", betAmount: "80", dnoStartingAmount: 20, dnoProgressionAmount: 40, dnoProgressionId: "progression-1", gameId: "next-match-id", myScore: 0, opponentScore: 0, winner: null, gameLog: [], completedAt: null, alreadyCompleted: false, closedWinner: null, matchOutcome: null, dnoProgressionEnded: false, myPts: "", oppPts: "", viewerPerspective: "creator", practiceCreatorProfileId: null });
   });
   it("does not mutate the completed match", () => {
     const previous = { gameId: "old", myScore: 81, opponentScore: 34, gameLog: [{ gameNumber: 1 }] };
@@ -35,5 +35,26 @@ describe("DNO next wager", () => {
     expect(next.dnoProgressionAmount).toBe(20);
     expect(next.dnoProgressionId).toBe("progression-1");
     expect(next.gameId).toBeNull();
+  });
+});
+
+describe("DNO continuation resume identity", () => {
+  it("assigns the newly persisted match ID to the next session", () => {
+    const next = prepareNextDnoMatchSession({
+      practiceType: "opponent",
+      opponentName: "Jason Phad",
+      betMode: "double_or_nothing",
+      betAmount: "20",
+      dnoStartingAmount: 20,
+      dnoProgressionAmount: 20,
+      dnoProgressionId: "progression-1",
+      gameId: "completed-match",
+    }, "next-match-id");
+
+    expect(next.gameId).toBe("next-match-id");
+    expect(next.betAmount).toBe("40");
+    expect(next.dnoProgressionId).toBe("progression-1");
+    expect(next.myScore).toBe(0);
+    expect(next.opponentScore).toBe(0);
   });
 });
