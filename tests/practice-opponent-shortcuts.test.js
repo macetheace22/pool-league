@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, practiceOpponentNet } from "../src/practiceOpponentShortcuts";
+import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, groupPracticeHistoryEntries, practiceOpponentNet } from "../src/practiceOpponentShortcuts";
 
 describe("buildPracticeOpponentShortcuts", () => {
   it("includes league players from completed Practice history and deduplicates by player number", () => {
@@ -141,5 +141,29 @@ describe("dnoProgressionHistoryStatus", () => {
   it("does not invent an amount for an interrupted final match", async () => {
     const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
     expect(dnoProgressionHistoryStatus({ bet_mode: "double_or_nothing", dno_earned_before: 40, dno_earned_after: null, dno_match_outcome: "interrupted", dno_progression_result: 40 })).toBeNull();
+  });
+});
+
+
+describe("groupPracticeHistoryEntries", () => {
+  it("groups DNO matches into one chronological progression while retaining ordinary sessions", () => {
+    const games = [
+      { id: "ordinary", practice_type: "opponent", opponent_name: "Alex", played_at: "2026-11-04" },
+      { id: "dno-2", bet_mode: "double_or_nothing", dno_progression_id: "p1", opponent_name: "Jason", played_at: "2026-11-03", dno_progression_result: 20 },
+      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", opponent_name: "Jason", played_at: "2026-11-01", dno_progression_result: 20 },
+      { id: "dno-other", bet_mode: "double_or_nothing", dno_progression_id: "p2", opponent_name: "Chuck", played_at: "2026-11-02", dno_progression_result: 0 },
+    ];
+    const entries = groupPracticeHistoryEntries(games, new Map([["dno-1", 10], ["dno-2", 10], ["dno-other", 0]]));
+    expect(entries.map(entry => entry.key)).toEqual(["game:ordinary", "dno:p1", "dno:p2"]);
+    expect(entries[1]).toMatchObject({ type: "dno", opponentName: "Jason", settled: true, finalAmount: 20 });
+    expect(entries[1].games.map(game => game.id)).toEqual(["dno-1", "dno-2"]);
+    expect(entries[2]).toMatchObject({ type: "dno", opponentName: "Chuck", settled: true, finalAmount: 0 });
+  });
+
+  it("keeps active progressions unsettled and uses their current running position", () => {
+    const entries = groupPracticeHistoryEntries([
+      { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "active", opponent_name: "Jason", played_at: "2026-11-01", dno_wager_amount: 20, dno_earned_before: 0, dno_earned_after: 40, dno_match_outcome: "won", dno_progression_result: null },
+    ]);
+    expect(entries[0]).toMatchObject({ type: "dno", settled: false, finalAmount: null, runningStatus: { amount: 40, label: "Up $40.00 · TBD" } });
   });
 });
