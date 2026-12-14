@@ -109,6 +109,15 @@ function practiceGameRow(profile, session) {
 }
 
 function PracticeScorePicker({ value, options, onChange, ariaLabel }) {
+  const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  if (!isAndroid) {
+    return (
+      <select className="input practice-select-control practice-score-entry__input"
+        value={value} onChange={event => onChange(event.target.value)} aria-label={ariaLabel}>
+        {options.map(option => <option key={String(option.value)} value={option.value}>{option.label}</option>)}
+      </select>
+    );
+  }
   const [open, setOpen] = useState(false);
   const selected = options.find(option => String(option.value) === String(value));
   return (
@@ -1243,12 +1252,16 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
 
   const isSelectedPerson = (person) => {
     if (person.leaguePlayer) {
-      return session.opponentType === "player" &&
-        String(session.opponentPlayerNum ?? "") === String(person.leaguePlayer.num ?? "");
+      const selectedPlayerNum = String(session.opponentPlayerNum ?? "").trim();
+      const personPlayerNum = String(person.leaguePlayer.num ?? "").trim();
+      return session.opponentType === "player" && !!selectedPlayerNum && !!personPlayerNum && selectedPlayerNum === personPlayerNum;
     }
-    return !!person.practiceOpponent &&
-      session.opponentType === "manual" &&
-      String(session.opponentId ?? "") === String(person.practiceOpponent.id ?? "");
+    if (person.practiceOpponent) {
+      const selectedOpponentId = String(session.opponentId ?? "").trim();
+      const personOpponentId = String(person.practiceOpponent.id ?? "").trim();
+      return session.opponentType === "manual" && !!selectedOpponentId && !!personOpponentId && selectedOpponentId === personOpponentId;
+    }
+    return false;
   };
 
   const pickPerson = (person) => {
