@@ -1431,7 +1431,7 @@ describe("dedicated Practice Sessions history view", () => {
     expect(landing).toContain("setShowAllSessions(true)");
     expect(landing).toContain("Close practice session history");
     expect(landing).toContain("No practice sessions yet");
-    expect(landing).toContain("history.map(g =>");
+    expect(landing).toContain("PracticeHistoryEntries entries={allHistoryEntries}");
     expect(landing).toContain("setShowAllSessions(false)");
   });
 });
@@ -1844,7 +1844,7 @@ describe("DNO game-result editing scope", () => {
     const practice = read("src/Practice.jsx");
     const scoresheet = read("src/Scoresheet.jsx");
     const migration = read("supabase/migrations/20261208190000_limit_dno_corrections_to_active_progression.sql");
-    expect(practice).toContain('canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"}');
+    expect(practice).toContain('canEditGameResults={game.wager_model === "match" && game.bet_mode !== "double_or_nothing"}');
     expect(practice).toContain("Edit Last Game");
     expect(practice).toContain("requestGameEditor(latestGame)");
     expect(practice).not.toContain("hasLaterDnoMatch");
