@@ -1697,7 +1697,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
             progression = await db.getOrCreateDnoProgression({
               profileId: profile.id,
               opponentPlayerNum: hasPlayerIdentity ? String(session.opponentPlayerNum).trim() : null,
-              opponentId: hasManualIdentity ? session.opponentId : null,
+              opponentId: !hasPlayerIdentity && hasManualIdentity ? session.opponentId : null,
               opponentName: session.opponentName,
               startingAmount: wager,
             });
