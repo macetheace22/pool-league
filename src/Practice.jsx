@@ -108,6 +108,32 @@ function practiceGameRow(profile, session) {
   };
 }
 
+function PracticeScorePicker({ value, options, onChange, ariaLabel }) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find(option => String(option.value) === String(value));
+  return (
+    <div className="practice-score-picker">
+      <button type="button" className="input practice-score-entry__input practice-score-picker__trigger"
+        aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => setOpen(current => !current)}>
+        <span>{selected?.label ?? "Select score"}</span>
+        <span className="practice-score-picker__chevron" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="practice-score-picker__menu" role="listbox" aria-label={ariaLabel}>
+          {options.map(option => (
+            <button type="button" role="option" aria-selected={String(option.value) === String(value)}
+              className={`practice-score-picker__option${String(option.value) === String(value) ? " is-selected" : ""}`}
+              key={String(option.value)} onClick={() => { onChange(option.value); setOpen(false); }}>
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Practice() {
   const { showAlert, showConfirm } = useAppDialog();
   const { profile } = useAuth();
@@ -3231,15 +3257,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
             <div className="card__title">Record This Game's Score</div>
             <div className="practice-score-entry">
               <label className="field practice-score-entry__field"><span className="form-label">You</span>
-                <select className="input practice-select-control practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
-                  {renderScoreOptions(oppPts)}
-                </select>
+                <PracticeScorePicker value={myPts} options={[{ value: "", label: "Select score" }, ...scoreOptions(oppPts).map(score => ({ value: String(score), label: String(score) }))]} onChange={value => updateCurrentScore("myPts", value)} ariaLabel="Your score" />
               </label>
               <div className="practice-score-entry__separator">–</div>
               <label className="field practice-score-entry__field"><span className="form-label">{session.opponentName}</span>
-                <select className="input practice-select-control practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
-                  {renderScoreOptions(myPts)}
-                </select>
+                <PracticeScorePicker value={oppPts} options={[{ value: "", label: "Select score" }, ...scoreOptions(myPts).map(score => ({ value: String(score), label: String(score) }))]} onChange={value => updateCurrentScore("oppPts", value)} ariaLabel={`${session.opponentName} score`} />
               </label>
             </div>
             {err && <div className="error-msg" style={{marginTop:8}}>{err}</div>}
@@ -3345,16 +3367,12 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                               <><div className="practice-score-entry">
                                 <label className="field practice-score-entry__field">
                                   <span className="form-label">You</span>
-                                  <select className="input practice-select-control practice-score-entry__input" value={editingGameMyPoints} onChange={event => updateEditedScore("me", event.target.value)} aria-label={`Your corrected score for game ${gameNumber}`}>
-                                    {renderScoreOptions(editingGameOpponentPoints)}
-                                  </select>
+                                  <PracticeScorePicker value={editingGameMyPoints} options={[{ value: "", label: "Select score" }, ...scoreOptions(editingGameOpponentPoints).map(score => ({ value: String(score), label: String(score) }))]} onChange={value => updateEditedScore("me", value)} ariaLabel={`Your corrected score for game ${gameNumber}`} />
                                 </label>
                                 <div className="practice-score-entry__separator">–</div>
                                 <label className="field practice-score-entry__field">
                                   <span className="form-label">{session.opponentName}</span>
-                                  <select className="input practice-select-control practice-score-entry__input" value={editingGameOpponentPoints} onChange={event => updateEditedScore("opponent", event.target.value)} aria-label={`Opponent corrected score for game ${gameNumber}`}>
-                                    {renderScoreOptions(editingGameMyPoints)}
-                                  </select>
+                                  <PracticeScorePicker value={editingGameOpponentPoints} options={[{ value: "", label: "Select score" }, ...scoreOptions(editingGameMyPoints).map(score => ({ value: String(score), label: String(score) }))]} onChange={value => updateEditedScore("opponent", value)} ariaLabel={`Opponent corrected score for game ${gameNumber}`} />
                                 </label>
                               </div>
 </>                            ) : (
@@ -3536,15 +3554,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                   {isEightBall ? (
                     <div className="practice-score-entry">
                       <label className="field practice-score-entry__field"><span className="form-label">You</span>
-                        <select className="input practice-select-control practice-score-entry__input" value={myPts} onChange={event => updateCurrentScore("myPts", event.target.value)}>
-                          {renderScoreOptions(oppPts)}
-                        </select>
+                        <PracticeScorePicker value={myPts} options={[{ value: "", label: "Select score" }, ...scoreOptions(oppPts).map(score => ({ value: String(score), label: String(score) }))]} onChange={value => updateCurrentScore("myPts", value)} ariaLabel="Your score" />
                       </label>
                       <div className="practice-score-entry__separator">–</div>
                       <label className="field practice-score-entry__field"><span className="form-label">{session.opponentName}</span>
-                        <select className="input practice-select-control practice-score-entry__input" value={oppPts} onChange={event => updateCurrentScore("oppPts", event.target.value)}>
-                          {renderScoreOptions(myPts)}
-                        </select>
+                        <PracticeScorePicker value={oppPts} options={[{ value: "", label: "Select score" }, ...scoreOptions(myPts).map(score => ({ value: String(score), label: String(score) }))]} onChange={value => updateCurrentScore("oppPts", value)} ariaLabel={`${session.opponentName} score`} />
                       </label>
                     </div>
                   ) : (
@@ -3664,7 +3678,7 @@ export const practiceCss = `
 .practice-link-panel__actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;min-width:0;margin-top:2px;}
 .practice-link-panel__actions button{width:100%;min-width:0;box-sizing:border-box;padding:10px 8px;white-space:normal;line-height:1.25;}
 @media(max-width:360px){.practice-link-panel{padding:10px;}.practice-link-panel__actions{gap:6px;}.practice-link-panel__actions button{font-size:11px;padding:9px 5px;}}
-.practice-score-entry{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin-top:6px;}
+\n.practice-score-picker{position:relative;width:100%;}\n.practice-score-picker__trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:10px;padding:10px 12px;box-sizing:border-box;}\n.practice-score-picker__chevron{color:#9FC4B4;font-size:13px;}\n.practice-score-picker__menu{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);max-height:220px;overflow-y:auto;background:#202020;border:1px solid #4A4A4A;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:4px;}\n.practice-score-picker__option{display:block;width:100%;min-height:38px;padding:8px 12px;border:0;border-radius:6px;background:transparent;color:#E0E0E0;text-align:left;font:600 14px 'Archivo',sans-serif;cursor:pointer;}\n.practice-score-picker__option.is-selected{background:#254536;color:#B7D2C6;}\n.practice-score-picker__option:active{background:#315A46;}\n.practice-score-entry{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin-top:6px;}
 .practice-score-entry__field{min-width:0;}
 .practice-score-entry__input{min-height:44px;font-size:16px;}
 .practice-score-entry__separator{font-size:13px;color:#6A6A6A;padding-bottom:12px;}
