@@ -3260,7 +3260,7 @@ export async function createPracticeGame(row) {
   // The database's partial unique index permits only one unfinished DNO
   // match per progression. If another tab/player wins the insert race,
   // recover that existing row and let PlayStep adopt its durable UUID.
-  if (error.code === "23505" && row?.dno_progression_id && row?.created_by) {
+  if (error.code === "23505" && error.message?.includes("practice_games_one_open_dno_match_per_progression") && row?.dno_progression_id) {
     const { data: existingRows, error: lookupError } = await supabase.from("practice_games")
       .select("*")
       .eq("dno_progression_id", row.dno_progression_id)
