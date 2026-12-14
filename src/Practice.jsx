@@ -946,7 +946,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         {isManual && !linked && !linkedAccountNames.has(normalizeOpponentName(o.name)) && !linkedAccountAliases.has(opponentNameAlias(o.name)) && (
                           <button className="btn-icon" style={{boxSizing:"border-box",minWidth:92,minHeight:36,padding:"7px 8px",fontSize:12,whiteSpace:"normal"}} onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
                         )}
-                        <ChevronRight size={14} color="#6A6A6A" />
+                        {isSelectedPerson(person) ? <span style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:10,fontWeight:800,color:"#5FCF9E",whiteSpace:"nowrap"}}><Check size={14}/>Selected</span> : <ChevronRight size={14} color="#6A6A6A" />}
                       </div>
                     </div>
                     {linkingKey === o.key && (
@@ -1211,6 +1211,16 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     }))
     .sort(comparePeople);
 
+  const isSelectedPerson = (person) => {
+    if (person.leaguePlayer) {
+      return session.opponentType === "player" &&
+        String(session.opponentPlayerNum ?? "") === String(person.leaguePlayer.num ?? "");
+    }
+    return !!person.practiceOpponent &&
+      session.opponentType === "manual" &&
+      String(session.opponentId ?? "") === String(person.practiceOpponent.id ?? "");
+  };
+
   const pickPerson = (person) => {
     const openMatch = (unfinishedGames ?? []).find(game => {
       if (person.leaguePlayer && String(game.opponent_player_num ?? "") === String(person.leaguePlayer.num ?? "")) return true;
@@ -1379,10 +1389,20 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
             />
           </div>
 
+          {(session.opponentType === "player" || session.opponentType === "manual") && session.opponentName && (
+            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 12px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
+              <div style={{minWidth:0}}>
+                <div style={{fontSize:9.5,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#8FC9AA",marginBottom:3}}>Selected Opponent</div>
+                <div style={{fontSize:13,fontWeight:700,color:"#F2F2F2",overflowWrap:"anywhere"}}>{session.opponentName}</div>
+              </div>
+              <Check size={17} color="#5FCF9E" aria-hidden="true" />
+            </div>
+          )}
+
           {people.length > 0 && (
             <div className="list practice-opponent-list" style={{marginBottom:0}}>
               {people.map(person => (
-                <div key={person.key} className="list-row practice-opponent-row" style={{cursor:"pointer"}} onClick={() => pickPerson(person)}>
+                <div key={person.key} className="list-row practice-opponent-row" role="button" tabIndex={0} aria-pressed={isSelectedPerson(person)} style={{cursor:"pointer",background:isSelectedPerson(person)?"#14251C":undefined,borderLeft:isSelectedPerson(person)?"3px solid #5FCF9E":undefined}} onClick={() => pickPerson(person)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); pickPerson(person); } }}>
                   <div className="list-row__body">
                     <div className="list-row__name">{person.name}</div>
 <div className="list-row__sub">
