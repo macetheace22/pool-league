@@ -684,11 +684,34 @@ export default function Practice() {
         setPhase("landing");
         navigate("/practice?home=1", { replace: true });
       }}
-      onContinueDno={(finalSession) => {
-        const nextMatchSession = prepareNextDnoMatchSession(finalSession);
-        setSessionState(nextMatchSession);
-        setPhase("play");
-        setActiveSession({ type: "practice", ownerId: profile?.id, route: "/practice", title: nextMatchSession.opponentName ? `vs ${nextMatchSession.opponentName}` : "Practice session", subtitle: "Continue Double or Nothing", data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(nextMatchSession) } });
+      onContinueDno={async (finalSession) => {
+        // Persist the next match before leaving the completed match's resume URL.
+        // Otherwise a refresh can reopen the previous completed match and show
+        // the Continue Double or Nothing controls again.
+        const nextMatchSession = {
+          ...prepareNextDnoMatchSession(finalSession),
+          gameId: crypto.randomUUID(),
+        };
+        try {
+          const created = await db.createPracticeGame({
+            id: nextMatchSession.gameId,
+            ...practiceGameRow(profile, nextMatchSession),
+          });
+          const persistedSession = { ...nextMatchSession, gameId: created?.id ?? nextMatchSession.gameId };
+          setSessionState(persistedSession);
+          setPhase("play");
+          setActiveSession({
+            type: "practice",
+            ownerId: profile?.id,
+            route: "/practice",
+            title: persistedSession.opponentName ? `vs ${persistedSession.opponentName}` : "Practice session",
+            subtitle: "Double or Nothing",
+            data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(persistedSession) },
+          });
+          navigate(`/practice?resume=1&game=${encodeURIComponent(persistedSession.gameId)}`, { replace: true });
+        } catch (error) {
+          showAlert(error?.message || "The next Double or Nothing match could not be started. Your completed match is still saved.", { title: "Could Not Continue" });
+        }
       }}
       onDeleteDnoProgression={deleteDnoProgression}
       onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
