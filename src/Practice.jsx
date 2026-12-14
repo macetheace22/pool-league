@@ -950,7 +950,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                         {isManual && !linked && !linkedAccountNames.has(normalizeOpponentName(o.name)) && !linkedAccountAliases.has(opponentNameAlias(o.name)) && (
                           <button className="btn-icon" style={{boxSizing:"border-box",minWidth:92,minHeight:36,padding:"7px 8px",fontSize:12,whiteSpace:"normal"}} onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
                         )}
-                        {isSelectedPerson(person) ? <span style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:10,fontWeight:800,color:"#5FCF9E",whiteSpace:"nowrap"}}><Check size={14}/>Selected</span> : <ChevronRight size={14} color="#6A6A6A" />}
+                        {filterOpponent === o.key ? <span style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:10,fontWeight:800,color:"#5FCF9E",whiteSpace:"nowrap"}}><Check size={14}/>Selected</span> : <ChevronRight size={14} color="#6A6A6A" />}
                       </div>
                     </div>
                     {linkingKey === o.key && (
