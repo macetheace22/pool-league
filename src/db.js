@@ -3266,7 +3266,6 @@ export async function createPracticeGame(row) {
       .eq("dno_progression_id", row.dno_progression_id)
       .is("completed_at", null)
       .is("winner", null)
-      .or(`created_by.eq.${row.created_by},shared_with_profile_id.eq.${row.created_by}`)
       .order("played_at", { ascending: false })
       .limit(1);
     if (!lookupError && existingRows?.[0]) return existingRows[0];
