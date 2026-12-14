@@ -2256,10 +2256,22 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       try {
         let existing = await db.getPracticeGame(session.gameId, profile.id);
         if (!existing) {
+          // Validate the durable opponent identity immediately before insert.
+          // A display name alone is not sufficient: the database requires a
+          // player number or manual-opponent row for every opponent match.
+          if (session.practiceType === "opponent" &&
+              !String(session.opponentPlayerNum ?? "").trim() && !session.opponentId) {
+            throw new Error("The selected opponent could not be identified when saving this match. Go back, select the opponent again, and restart.");
+          }
           // A second mount (for example React StrictMode) may race the first
           // insert on the same UUID. Re-read after an insert conflict rather
           // than creating a second parent row or failing a valid resume.
-          existing = await db.createPracticeGame({ id: session.gameId, ...practiceGameRow(profile, session) });
+          try {
+            existing = await db.createPracticeGame({ id: session.gameId, ...practiceGameRow(profile, session) });
+          } catch (createError) {
+            existing = await db.getPracticeGame(session.gameId, profile.id);
+            if (!existing) throw createError;
+          }
           if (!existing) existing = await db.getPracticeGame(session.gameId, profile.id);
         }
         if (!existing) throw new Error("The practice game could not be created or recovered.");
