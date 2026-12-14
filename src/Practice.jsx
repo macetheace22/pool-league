@@ -1862,12 +1862,14 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           )}
 
           {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
-          <button ref={startPracticeButtonRef} className="btn-primary" style={{marginTop:12,scrollMarginBottom:24}} onClick={start} disabled={loadingDnoProgression}>
-            {session.practiceType === "skills_drills"
-              ? "Start Playing"
-              : activeDnoProgression && betMode === "double_or_nothing"
-                ? "Continue Double or Nothing"
-                : "Start Practice"}
+          <button ref={startPracticeButtonRef} className="btn-primary" style={{marginTop:12,scrollMarginBottom:24}} onClick={start} aria-busy={loadingDnoProgression}>
+            {loadingDnoProgression
+              ? "Checking Double or Nothing…"
+              : session.practiceType === "skills_drills"
+                ? "Start Playing"
+                : activeDnoProgression && betMode === "double_or_nothing"
+                  ? "Continue Double or Nothing"
+                  : "Start Practice"}
           </button>
         </div>
         <div style={{display:"flex",gap:8}}>
