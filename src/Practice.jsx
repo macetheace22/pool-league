@@ -1243,12 +1243,16 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
 
   const isSelectedPerson = (person) => {
     if (person.leaguePlayer) {
-      return session.opponentType === "player" &&
-        String(session.opponentPlayerNum ?? "") === String(person.leaguePlayer.num ?? "");
+      const selectedPlayerNum = String(session.opponentPlayerNum ?? "").trim();
+      const personPlayerNum = String(person.leaguePlayer.num ?? "").trim();
+      return session.opponentType === "player" && !!selectedPlayerNum && !!personPlayerNum && selectedPlayerNum === personPlayerNum;
     }
-    return !!person.practiceOpponent &&
-      session.opponentType === "manual" &&
-      String(session.opponentId ?? "") === String(person.practiceOpponent.id ?? "");
+    if (person.practiceOpponent) {
+      const selectedOpponentId = String(session.opponentId ?? "").trim();
+      const personOpponentId = String(person.practiceOpponent.id ?? "").trim();
+      return session.opponentType === "manual" && !!selectedOpponentId && !!personOpponentId && selectedOpponentId === personOpponentId;
+    }
+    return false;
   };
 
   const pickPerson = (person) => {
