@@ -1655,10 +1655,36 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
     if (!Number.isFinite(table) || table <= 0) { setErr("Choose a table size."); return; }
 
     if (session.practiceType === "opponent") {
-      const hasPlayerIdentity = String(session.opponentPlayerNum ?? "").trim() !== "";
-      const hasManualIdentity = !!session.opponentId;
-      const hasSelectedPlayer = session.opponentType === "player" && hasPlayerIdentity;
-      const hasSelectedManualOpponent = session.opponentType === "manual" && hasManualIdentity;
+      // Recover the canonical IBA player identity if the selected opponent's
+      // display name survived a setup-state transition but its ID did not.
+      // Exact-name matching avoids silently choosing a similarly named player.
+      let resolvedSession = session;
+      const hasInitialPlayerIdentity = String(session.opponentPlayerNum ?? "").trim() !== "";
+      const hasInitialManualIdentity = !!session.opponentId;
+      if (!hasInitialPlayerIdentity && !hasInitialManualIdentity && session.opponentName?.trim()) {
+        try {
+          const normalize = value => String(value ?? "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+          const matches = await db.searchPlayers(session.opponentName);
+          const exactPlayer = (matches ?? []).find(player => normalize(player.name) === normalize(session.opponentName));
+          if (exactPlayer?.num != null) {
+            resolvedSession = {
+              ...session,
+              opponentType: "player",
+              opponentPlayerNum: String(exactPlayer.num),
+              opponentId: null,
+              opponentName: exactPlayer.name,
+              opponentRating: exactPlayer.rating ?? session.opponentRating ?? null,
+            };
+            setSession(resolvedSession);
+          }
+        } catch {
+          // Preserve the normal validation message if identity recovery fails.
+        }
+      }
+      const hasPlayerIdentity = String(resolvedSession.opponentPlayerNum ?? "").trim() !== "";
+      const hasManualIdentity = !!resolvedSession.opponentId;
+      const hasSelectedPlayer = resolvedSession.opponentType === "player" && hasPlayerIdentity;
+      const hasSelectedManualOpponent = resolvedSession.opponentType === "manual" && hasManualIdentity;
       if (!hasSelectedPlayer && !hasSelectedManualOpponent) {
         setErr("Select an opponent before starting the practice match.");
         return;
@@ -1667,7 +1693,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
       const format = scoringMethod === "race_to_points" ? "match"
         : scoringMethod === "best_of_games" ? "bestof" : "race";
       const selectedBetMode = scoringMethod === "single_game" ? "single" : betMode;
-      const next = { ...session, gameType, tableSizeFeet: table, scoringMethod, format,
+      const next = { ...resolvedSession, gameType, tableSizeFeet: table, scoringMethod, format,
         betMode: selectedBetMode };
       if (scoringMethod === "single_game") {
         next.x = 1;
@@ -1696,9 +1722,9 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           if (!progression) {
             progression = await db.getOrCreateDnoProgression({
               profileId: profile.id,
-              opponentPlayerNum: hasPlayerIdentity ? String(session.opponentPlayerNum).trim() : null,
-              opponentId: !hasPlayerIdentity && hasManualIdentity ? session.opponentId : null,
-              opponentName: session.opponentName,
+              opponentPlayerNum: hasPlayerIdentity ? String(resolvedSession.opponentPlayerNum).trim() : null,
+              opponentId: !hasPlayerIdentity && hasManualIdentity ? resolvedSession.opponentId : null,
+              opponentName: resolvedSession.opponentName,
               startingAmount: wager,
             });
           }
