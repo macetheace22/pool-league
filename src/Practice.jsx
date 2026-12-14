@@ -1266,16 +1266,24 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
 
   const pickPerson = (person) => {
     const openMatch = (unfinishedGames ?? []).find(game => {
-      if (person.leaguePlayer && String(game.opponent_player_num ?? "") === String(person.leaguePlayer.num ?? "")) return true;
-      if (person.practiceOpponent && String(game.opponent_id ?? "") === String(person.practiceOpponent.id ?? "")) return true;
+      const gamePlayerNum = String(game.opponent_player_num ?? "").trim();
+      const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
+      const gameOpponentId = String(game.opponent_id ?? "").trim();
+      const personOpponentId = String(person.practiceOpponent?.id ?? "").trim();
+      if (person.leaguePlayer && gamePlayerNum && personPlayerNum && gamePlayerNum === personPlayerNum) return true;
+      if (person.practiceOpponent && gameOpponentId && personOpponentId && gameOpponentId === personOpponentId) return true;
       return false;
     });
     // An active DNO progression can outlive its latest individual match row.
-    // Block a second session against that opponent until the progression ends.
+    // Only block when both sides have a real, matching opponent identity.
     const activeDno = (activeDnoResumes ?? []).find(item => {
       const progression = item.progression ?? item;
-      if (person.leaguePlayer && String(item.opponentPlayerNum ?? progression.opponent_player_num ?? "") === String(person.leaguePlayer.num ?? "")) return true;
-      if (person.practiceOpponent && String(progression.opponent_id ?? "") === String(person.practiceOpponent.id ?? "")) return true;
+      const progressionPlayerNum = String(item.opponentPlayerNum ?? progression.opponent_player_num ?? "").trim();
+      const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
+      const progressionOpponentId = String(progression.opponent_id ?? "").trim();
+      const personOpponentId = String(person.practiceOpponent?.id ?? "").trim();
+      if (person.leaguePlayer && progressionPlayerNum && personPlayerNum && progressionPlayerNum === personPlayerNum) return true;
+      if (person.practiceOpponent && progressionOpponentId && personOpponentId && progressionOpponentId === personOpponentId) return true;
       return false;
     });
     if (openMatch || activeDno) {
