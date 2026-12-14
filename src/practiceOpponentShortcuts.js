@@ -155,3 +155,50 @@ export function practiceOpponentNet(history = [], opponent) {
     return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
   }, 0);
 }
+
+// Convert individual practice rows into history entries. Matches sharing a
+// DNO progression are represented once, with their individual games retained
+// in chronological order for expansion.
+export function groupPracticeHistoryEntries(games = [], dnoShares = new Map()) {
+  const progressions = new Map();
+  const entries = [];
+
+  for (const game of games ?? []) {
+    if (game?.bet_mode === "double_or_nothing" && game?.dno_progression_id) {
+      const id = String(game.dno_progression_id);
+      if (!progressions.has(id)) progressions.set(id, []);
+      progressions.get(id).push(game);
+    } else {
+      const timestamp = new Date(game?.completed_at ?? game?.played_at ?? game?.created_at ?? 0).getTime();
+      entries.push({ type: "game", key: `game:${game.id}`, game, timestamp });
+    }
+  }
+
+  for (const [progressionId, progressionGames] of progressions) {
+    const ordered = [...progressionGames].sort((a, b) => {
+      const aTime = new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime();
+      const bTime = new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime();
+      return aTime - bTime || String(a.id ?? "").localeCompare(String(b.id ?? ""));
+    });
+    const latest = ordered[ordered.length - 1];
+    const settled = ordered.some(game => game.dno_progression_result != null);
+    const finalAmount = settled
+      ? ordered.reduce((total, game) => total + Number(dnoShares.get(game.id) ?? 0), 0)
+      : null;
+    const latestStatus = dnoProgressionHistoryStatus(latest);
+    const timestamp = new Date(latest?.completed_at ?? latest?.played_at ?? latest?.created_at ?? 0).getTime();
+    entries.push({
+      type: "dno",
+      key: `dno:${progressionId}`,
+      progressionId,
+      games: ordered,
+      opponentName: latest?.opponent_name ?? ordered[0]?.opponent_name ?? "Opponent",
+      settled,
+      finalAmount,
+      runningStatus: latestStatus,
+      timestamp,
+    });
+  }
+
+  return entries.sort((a, b) => b.timestamp - a.timestamp || a.key.localeCompare(b.key));
+}
