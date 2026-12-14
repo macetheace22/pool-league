@@ -83,8 +83,12 @@ function practiceGameRow(profile, session) {
     practice_type: session.practiceType ?? "opponent",
     scoring_method: session.practiceType === "opponent" ? (session.scoringMethod ?? null) : null,
     completed_at: session.completedAt ?? null,
-    opponent_player_num: session.opponentType === "player" ? session.opponentPlayerNum : null,
-    opponent_id: session.opponentType === "manual" ? session.opponentId : null,
+    // Persist whichever canonical opponent identity is present. Do not make
+    // the database identity depend on a UI discriminator that can be stale
+    // in a restored/shared setup snapshot.
+    opponent_player_num: session.opponentPlayerNum != null && String(session.opponentPlayerNum).trim() !== ""
+      ? String(session.opponentPlayerNum).trim() : null,
+    opponent_id: session.opponentId || null,
     opponent_name: session.practiceType === "skills_drills" ? null : session.opponentName,
     game_type: session.gameType ?? null,
     format: session.practiceType === "opponent" ? session.format : null,
@@ -1651,8 +1655,10 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
     if (!Number.isFinite(table) || table <= 0) { setErr("Choose a table size."); return; }
 
     if (session.practiceType === "opponent") {
-      const hasSelectedPlayer = session.opponentType === "player" && String(session.opponentPlayerNum ?? "").trim() !== "";
-      const hasSelectedManualOpponent = session.opponentType === "manual" && !!session.opponentId;
+      const hasPlayerIdentity = String(session.opponentPlayerNum ?? "").trim() !== "";
+      const hasManualIdentity = !!session.opponentId;
+      const hasSelectedPlayer = session.opponentType === "player" && hasPlayerIdentity;
+      const hasSelectedManualOpponent = session.opponentType === "manual" && hasManualIdentity;
       if (!hasSelectedPlayer && !hasSelectedManualOpponent) {
         setErr("Select an opponent before starting the practice match.");
         return;
@@ -1690,8 +1696,8 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           if (!progression) {
             progression = await db.getOrCreateDnoProgression({
               profileId: profile.id,
-              opponentPlayerNum: session.opponentType === "player" ? String(session.opponentPlayerNum) : null,
-              opponentId: session.opponentType === "manual" ? session.opponentId : null,
+              opponentPlayerNum: hasPlayerIdentity ? String(session.opponentPlayerNum).trim() : null,
+              opponentId: !hasPlayerIdentity && hasManualIdentity ? session.opponentId : null,
               opponentName: session.opponentName,
               startingAmount: wager,
             });
@@ -2250,10 +2256,22 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       try {
         let existing = await db.getPracticeGame(session.gameId, profile.id);
         if (!existing) {
+          // Validate the durable opponent identity immediately before insert.
+          // A display name alone is not sufficient: the database requires a
+          // player number or manual-opponent row for every opponent match.
+          if (session.practiceType === "opponent" &&
+              !String(session.opponentPlayerNum ?? "").trim() && !session.opponentId) {
+            throw new Error("The selected opponent could not be identified when saving this match. Go back, select the opponent again, and restart.");
+          }
           // A second mount (for example React StrictMode) may race the first
           // insert on the same UUID. Re-read after an insert conflict rather
           // than creating a second parent row or failing a valid resume.
-          existing = await db.createPracticeGame({ id: session.gameId, ...practiceGameRow(profile, session) });
+          try {
+            existing = await db.createPracticeGame({ id: session.gameId, ...practiceGameRow(profile, session) });
+          } catch (createError) {
+            existing = await db.getPracticeGame(session.gameId, profile.id);
+            if (!existing) throw createError;
+          }
           if (!existing) existing = await db.getPracticeGame(session.gameId, profile.id);
         }
         if (!existing) throw new Error("The practice game could not be created or recovered.");
@@ -2283,7 +2301,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         }
       } catch (error) {
         if (!cancelled) {
-          setRecordError("The practice game could not be created or recovered.");
+          setRecordError(error?.message || "The practice game could not be created or recovered.");
           setRecordStatus("error");
         }
       }
