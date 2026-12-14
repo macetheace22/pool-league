@@ -1007,38 +1007,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     </>
   );
 }
-              <div key={g.id} style={{borderBottom:"1px solid #242424"}}>
-                <div style={{display:"flex",alignItems:"stretch",gap:6}}>
-                  <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === g.id}
-                    onClick={() => setSelectedGameId(current => current === g.id ? null : g.id)} style={{flex:1,minWidth:0}}>
-                    <span style={{flex:1,minWidth:0,textAlign:"left"}}>
-                      <span className="match-row__opponent" style={{display:"block"}}>
-                        {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
-                        {g.practice_type !== "skills_drills" && <span style={{color:g.winner === "me" ? "#5FCF9E" : "#F87171",fontWeight:700,marginLeft:6}}>
-                          {g.bet_mode === "double_or_nothing" && g.dno_match_outcome === "interrupted" ? "Interrupted" : g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
-                          {g.bet_mode === "double_or_nothing" ? (() => { const status = dnoProgressionHistoryStatus(g); return status ? <> ({status.amount > 0 ? "+" : status.amount < 0 ? "−" : ""}${Math.abs(status.amount).toFixed(2)})</> : null; })() : g.winner != null ? <> ({g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)})</> : null}
-                        </span>}
-                      </span>
-                      <span className="match-row__meta" style={{display:"block"}}>
-                        {gameTypeLabel(g.game_type)}{g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
-                        {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
-                        {g.practice_type !== "skills_drills" ? ` · Games ${g.game_wins ?? 0}–${g.game_losses ?? 0}` : ""}
-                        {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
-                      </span>
-                    </span>
-                    <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
-                  </button>
-                </div>
-                {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
 // ─── Step 1: practice type ─────────────────────────────────────────────────
 function PracticeTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   return (
