@@ -11,7 +11,7 @@ import { useActiveSession } from "./ActiveSessionContext";
 import { isResumablePracticeSession } from "./activeSessionUtils";
 import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
-import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, practiceOpponentNet } from "./practiceOpponentShortcuts";
+import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, groupPracticeHistoryEntries, practiceOpponentNet } from "./practiceOpponentShortcuts";
 import { prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
 
 const PRACTICE_TYPES = [
@@ -675,6 +675,84 @@ export default function Practice() {
   />);
 }
 
+function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedProgressionId, selectedGameId, setSelectedGameId, profile, onWagersUpdated }) {
+  const money = value => {
+    const amount = Number(value ?? 0);
+    return amount > 0 ? `+${amount.toFixed(2)}` : amount < 0 ? `−${Math.abs(amount).toFixed(2)}` : "$0.00";
+  };
+  const gameOutcome = game => game.dno_match_outcome === "interrupted"
+    ? "Interrupted"
+    : game.match_outcome === "draw" ? "Draw"
+    : game.winner === "me" ? "Won"
+    : game.winner === "opponent" ? "Lost"
+    : "In progress";
+  const renderGame = (game, index, inProgression = false) => (
+    <div key={game.id} style={{borderBottom:"1px solid #242424"}}>
+      <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
+        onClick={() => setSelectedGameId(current => current === game.id ? null : game.id)}
+        style={{flex:1,minWidth:0,width:"100%",textAlign:"left"}}>
+        <span style={{flex:1,minWidth:0,textAlign:"left"}}>
+          <span className="match-row__opponent" style={{display:"block"}}>
+            {inProgression ? `Match ${index + 1} · ` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
+            {game.practice_type !== "skills_drills" && <span style={{color:gameOutcome(game) === "Won" ? "#5FCF9E" : gameOutcome(game) === "Lost" ? "#F87171" : "#A3A3A3",fontWeight:700,marginLeft:5}}>
+              {gameOutcome(game)}
+              {inProgression && (() => { const status = dnoProgressionHistoryStatus(game); return status ? ` · ${status.label}` : ""; })()}
+            </span>}
+          </span>
+          <span className="match-row__meta" style={{display:"block"}}>
+            {gameTypeLabel(game.game_type)}
+            {game.scoring_method ? ` · ${scoringMethodLabel(game.scoring_method)}` : ""}
+            {game.practice_type !== "skills_drills" ? ` · ${game.my_score}–${game.opponent_score}` : ""}
+            {game.practice_type !== "skills_drills" ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
+            {inProgression && Number(game.dno_wager_amount) > 0 ? ` · Wager ${Number(game.dno_wager_amount).toFixed(2)}` : ""}
+            {` · ${new Date(game.completed_at || game.played_at || game.created_at).toLocaleDateString()}`}
+          </span>
+        </span>
+        <ChevronRight size={16} style={{transform:selectedGameId === game.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
+      </button>
+      {selectedGameId === game.id && <Scoresheet key={game.id} practiceGame={game} profile={profile}
+        canEditWagers={game.wager_model === "match" && game.bet_mode !== "double_or_nothing" && game.winner != null}
+        canEditGameResults={game.wager_model === "match" && game.bet_mode !== "double_or_nothing"}
+        onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
+    </div>
+  );
+
+  return entries.map(entry => {
+    if (entry.type !== "dno") return renderGame(entry.game, 0, false);
+    const expanded = expandedProgressionId === entry.progressionId;
+    const resultLabel = entry.settled ? money(entry.finalAmount) : (entry.runningStatus?.label ?? "In progress");
+    const resultColor = entry.settled
+      ? entry.finalAmount > 0 ? "#5FCF9E" : entry.finalAmount < 0 ? "#F87171" : "#A3A3A3"
+      : (entry.runningStatus?.color ?? "#A3A3A3");
+    return (
+      <section key={entry.key} style={{borderBottom:"1px solid #292929",paddingBottom:8,marginBottom:8}}>
+        <button type="button" className="match-row practice-history-button" aria-expanded={expanded}
+          onClick={() => setExpandedProgressionId(current => current === entry.progressionId ? null : entry.progressionId)}
+          style={{width:"100%",display:"flex",alignItems:"center",gap:8,textAlign:"left"}}>
+          <span style={{flex:1,minWidth:0}}>
+            <span className="match-row__opponent" style={{display:"block"}}>Double or Nothing vs {entry.opponentName}</span>
+            <span className="match-row__meta" style={{display:"block"}}>
+              {entry.games.length} {entry.games.length === 1 ? "match" : "matches"} · {entry.settled ? "Completed" : "In progress"} · {new Date(entry.timestamp).toLocaleDateString()}
+            </span>
+          </span>
+          <span style={{fontSize:12,fontWeight:800,color:resultColor,whiteSpace:"nowrap"}}>{resultLabel}</span>
+          <ChevronRight size={16} style={{transform:expanded ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
+        </button>
+        {expanded && (
+          <div style={{marginLeft:12,paddingLeft:10,borderLeft:"2px solid #333"}}>
+            <div style={{fontSize:10.5,color:"#888",padding:"6px 0"}}>Progression · {entry.games.length} matches in chronological order</div>
+            {entry.games.map((game,index) => renderGame(game,index,true))}
+            <div style={{display:"flex",justifyContent:"space-between",gap:8,padding:"10px 4px 4px",fontSize:11,fontWeight:800}}>
+              <span>Final progression result</span>
+              <span style={{color:resultColor}}>{entry.settled ? resultLabel : "Not yet settled"}</span>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  });
+}
+
 // ─── Landing ────────────────────────────────────────────────────────────────
 function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, activeDnoResumes, onStart, onResume, onResumeDno, onLinked, onWagersUpdated }) {
   const dnoShares = allocateDnoProgressionShares(history ?? []);
@@ -687,6 +765,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [linkingKey, setLinkingKey] = useState(null);
   const [selectedGameId, setSelectedGameId] = useState(null);
+  const [expandedProgressionId, setExpandedProgressionId] = useState(null);
   const requestedGameOpenedRef = useRef(false);
 
 
@@ -747,6 +826,11 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   });
   const opponents = Object.values(byOpponent).sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses));
   const visibleGames = filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : showAllSessions ? (history ?? []) : (history ?? []).slice(0, 10);
+  const visibleEntries = groupPracticeHistoryEntries(visibleGames, dnoShares);
+  const allHistoryEntries = groupPracticeHistoryEntries(
+    filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : (history ?? []),
+    dnoShares
+  );
   useEffect(() => {
     if (requestedGameOpenedRef.current || !requestedGameId || !history) return;
     if (history.some(g => String(g.id) === String(requestedGameId))) {
@@ -834,7 +918,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             <Plus size={16} /><span>New Practice Session</span>
             <ChevronRight size={14} style={{marginLeft:"auto"}} color="#6A6A6A" />
           </button>
-          <button type="button" onClick={() => { setFilterOpponent(null); setSelectedGameId(null); setShowAllSessions(true); }} className="office-list-item" aria-controls="practice-sessions">
+          <button type="button" onClick={() => { setSelectedGameId(null); setExpandedProgressionId(null); setShowAllSessions(true); }} className="office-list-item" aria-controls="practice-sessions">
             <Trophy size={16} /><span>My Practice Sessions</span>
             <ChevronRight size={14} style={{marginLeft:"auto"}} color="#6A6A6A" />
           </button>
@@ -880,36 +964,10 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           <div style={{fontSize:10.5,color:"#777",marginBottom:8}}>Select any session to view its saved game results and Track a Rack history. For Double or Nothing (DNO) sessions, financial amounts reflect the outcome of the DNO progression, not cumulative individual match winnings.</div>
           {history === undefined && <Loader />}
           {history && visibleGames.length === 0 && <div className="dash-empty">No practice games yet.</div>}
-          {history && visibleGames.map(g => (
-            <div key={g.id}>
-              <div style={{display:"flex",alignItems:"stretch",gap:6}}>
-                <button type="button" className="match-row practice-history-button"
-                  aria-expanded={selectedGameId === g.id}
-                  onClick={() => setSelectedGameId(current => current === g.id ? null : g.id)}
-                  style={{flex:1,minWidth:0}}>
-                  <span style={{flex:1,minWidth:0,textAlign:"left"}}>
-                    <span className="match-row__opponent" style={{display:"block"}}>
-                      {g.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${g.opponent_name}`}
-                      {g.practice_type !== "skills_drills" && <span style={{color: g.winner === "me" ? "#5FCF9E" : "#F87171", fontWeight:700, marginLeft:6}}>
-                        {g.bet_mode === "double_or_nothing" && g.dno_match_outcome === "interrupted" ? "Interrupted" : g.winner === "me" ? "Won" : g.winner === "opponent" ? "Lost" : "In progress"}
-                        {g.bet_mode === "double_or_nothing" ? (() => { const status = dnoProgressionHistoryStatus(g); return status ? <> ({status.amount > 0 ? "+" : status.amount < 0 ? "−" : ""}${Math.abs(status.amount).toFixed(2)})</> : null; })() : g.winner != null ? <> ({g.winner === "me" ? "+" : "−"}${Math.abs(Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0)).toFixed(2)})</> : null}
-                      </span>}
-                    </span>
-                    <span className="match-row__meta" style={{display:"block"}}>
-                      {gameTypeLabel(g.game_type)}
-                      {g.scoring_method ? ` · ${scoringMethodLabel(g.scoring_method)}` : ""}
-                      {g.practice_type !== "skills_drills" ? ` · ${g.my_score}–${g.opponent_score}` : ""}
-                      {g.practice_type !== "skills_drills" ? ` · Games ${g.game_wins ?? 0}–${g.game_losses ?? 0}` : ""}
-                      {` · ${new Date(g.completed_at || g.played_at).toLocaleDateString()}`}
-                    </span>
-                  </span>
-                  <ChevronRight size={16} style={{transform:selectedGameId === g.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A" />
-                </button>
-              </div>
-              {selectedGameId === g.id && <Scoresheet key={g.id} practiceGame={g} profile={profile} canEditWagers={g.wager_model === "match" && g.bet_mode !== "double_or_nothing" && g.winner != null} canEditGameResults={g.wager_model === "match" && g.bet_mode !== "double_or_nothing"} onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)} />}
-            </div>
-          ))}
-          {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); }}>Show All</button>}
+          {history && <PracticeHistoryEntries entries={visibleEntries} expandedProgressionId={expandedProgressionId}
+            setExpandedProgressionId={setExpandedProgressionId} selectedGameId={selectedGameId}
+            setSelectedGameId={setSelectedGameId} profile={profile} onWagersUpdated={onWagersUpdated} />}
+          {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); setExpandedProgressionId(null); }}>Clear Filter</button>}
         </div>
       </div>
       {showAllSessions && (
@@ -924,12 +982,31 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           </div>
           <div style={{maxWidth:760,margin:"0 auto",padding:"14px 16px"}}>
             <div style={{fontSize:11,color:"#929292",marginBottom:12}}>Select a session to view its saved game results and Track a Rack history. For Double or Nothing (DNO) sessions, financial amounts reflect the outcome of the DNO progression, not cumulative individual match winnings.</div>
+            {opponents.length > 0 && (
+              <div className="field" style={{marginBottom:12}}>
+                <label className="practice-input-label" htmlFor="practice-history-opponent-filter">Filter by Opponent</label>
+                <select id="practice-history-opponent-filter" className="input practice-select-control" value={filterOpponent ?? ""}
+                  onChange={event => { setFilterOpponent(event.target.value || null); setSelectedGameId(null); setExpandedProgressionId(null); }}>
+                  <option value="">All Opponents</option>
+                  {opponents.map(opponent => <option key={opponent.key} value={opponent.key}>{opponent.name}</option>)}
+                </select>
+                {filterOpponent && <button type="button" className="link-btn" style={{marginTop:6}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); setExpandedProgressionId(null); }}>Clear opponent filter</button>}
+              </div>
+            )}
             {history === undefined && <Loader />}
-            {history && history.length === 0 && <div className="card" style={{textAlign:"center",padding:"28px 18px"}}>
-              <div style={{fontSize:14,fontWeight:700,marginBottom:6}}>No practice sessions yet</div>
+            {history && allHistoryEntries.length === 0 && <div className="card" style={{textAlign:"center",padding:"28px 18px"}}>
+              <div style={{fontSize:14,fontWeight:700,marginBottom:6}}>{filterOpponent ? "No practice sessions with this opponent" : "No practice sessions yet"}</div>
               <div style={{fontSize:11,color:"#929292",lineHeight:1.5}}>Completed practice sessions will appear here. Start a new practice session whenever you're ready.</div>
             </div>}
-            {history && history.map(g => (
+            {history && <PracticeHistoryEntries entries={allHistoryEntries} expandedProgressionId={expandedProgressionId}
+              setExpandedProgressionId={setExpandedProgressionId} selectedGameId={selectedGameId}
+              setSelectedGameId={setSelectedGameId} profile={profile} onWagersUpdated={onWagersUpdated} />}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
               <div key={g.id} style={{borderBottom:"1px solid #242424"}}>
                 <div style={{display:"flex",alignItems:"stretch",gap:6}}>
                   <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === g.id}
