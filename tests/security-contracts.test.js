@@ -1596,6 +1596,25 @@ describe("Double or Nothing progression deletion", () => {
 });
 
 
+describe("shared Double or Nothing end authorization", () => {
+  it("uses a private, narrowly authorized operation while keeping the public RPC invoker-only", () => {
+    const sql = read("supabase-schema-section-123-practice-dno-shared-end-rls.sql");
+    expect(sql).toContain("create schema if not exists private");
+    expect(sql).toContain("create or replace function private.end_dno_progression(p_progression_id uuid)");
+    expect(sql).toContain("security definer");
+    expect(sql).toContain("v_caller_id uuid := auth.uid()");
+    expect(sql).toContain("created_by = v_caller_id");
+    expect(sql).toContain("opponent_player_num = v_caller_player_num");
+    expect(sql).toContain("create or replace function public.end_dno_progression(p_progression_id uuid)");
+    expect(sql).toContain("security invoker");
+    expect(sql).toContain("revoke all on function private.end_dno_progression(uuid) from public, anon");
+    expect(sql).toContain("grant execute on function private.end_dno_progression(uuid) to authenticated");
+    expect(sql).toContain("revoke all on function public.end_dno_progression(uuid) from public, anon");
+    expect(sql).toContain("grant execute on function public.end_dno_progression(uuid) to authenticated");
+  });
+});
+
+
 describe("Double or Nothing explicit end flow", () => {
   it("returns directly to Practice after the progression is ended without re-saving the current match", () => {
     const practice = read("src/Practice.jsx");
