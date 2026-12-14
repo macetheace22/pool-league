@@ -967,7 +967,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           {history && <PracticeHistoryEntries entries={visibleEntries} expandedProgressionId={expandedProgressionId}
             setExpandedProgressionId={setExpandedProgressionId} selectedGameId={selectedGameId}
             setSelectedGameId={setSelectedGameId} profile={profile} onWagersUpdated={onWagersUpdated} />}
-          {filterOpponent && <button className="btn-secondary" style={{marginTop:8}} onClick={() => { setFilterOpponent(null); setSelectedGameId(null); setExpandedProgressionId(null); }}>Clear Filter</button>}
+          {filterOpponent && <div style={{display:"flex",gap:12,marginTop:8,flexWrap:"wrap"}}><button className="link-btn" onClick={() => { setSelectedGameId(null); setExpandedProgressionId(null); setShowAllSessions(true); }}>Show All</button><button className="link-btn" onClick={() => { setFilterOpponent(null); setSelectedGameId(null); setExpandedProgressionId(null); }}>Clear Filter</button></div>}
         </div>
       </div>
       {showAllSessions && (
