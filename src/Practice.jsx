@@ -12,7 +12,7 @@ import { isResumablePracticeSession } from "./activeSessionUtils";
 import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
 import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, groupPracticeHistoryEntries, practiceOpponentNet } from "./practiceOpponentShortcuts";
-import { prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
+import { nextDnoWagerAmount, prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
 
 const PRACTICE_TYPES = [
   { key: "skills_drills", label: "Practice Skills & Drills", desc: "Work on your own game with Track a Rack and focused practice drills — no opponent or match result." },
@@ -426,7 +426,7 @@ export default function Practice() {
           x: previousMatch?.target_games ?? 5,
           myRating: shared ? (previousMatch?.opponent_rating ?? "") : (previousMatch?.my_rating ?? ""),
           betMode: "double_or_nothing",
-          betAmount: String(Number(progression.current_earned ?? 0) !== 0 ? Math.abs(Number(progression.current_earned)) : Number(progression.starting_amount ?? "")),
+          betAmount: String(nextDnoWagerAmount({ progressionAmount: progression.current_earned, startingAmount: progression.starting_amount })),
           dnoStartingAmount: Number(progression.starting_amount ?? 0),
           dnoProgressionAmount: Number(progression.current_earned ?? 0),
           dnoProgressionId: progression.id,
@@ -930,7 +930,10 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                 const progression = item.progression;
                 const latestGame = item.latestGame;
                 const earned = Number(progression?.current_earned ?? 0);
-                const currentWager = earned > 0 ? earned : Number(progression?.starting_amount ?? 0);
+                const currentWager = nextDnoWagerAmount({
+                  progressionAmount: earned,
+                  startingAmount: progression?.starting_amount,
+                });
                 const details = [
                   latestGame ? gameTypeLabel(latestGame.game_type) : null,
                   latestGame ? `${latestGame.my_score ?? 0}–${latestGame.opponent_score ?? 0}` : null,
@@ -1779,9 +1782,10 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           next.dnoStartingAmount = Number(progression.starting_amount);
           next.dnoProgressionAmount = Number(progression.current_earned ?? 0);
           next.betAmount = Number(progression.starting_amount);
-          next.effectiveBetAmount = Number(progression.current_earned ?? 0) !== 0
-            ? Math.abs(Number(progression.current_earned))
-            : Number(progression.starting_amount);
+          next.effectiveBetAmount = nextDnoWagerAmount({
+            progressionAmount: progression.current_earned,
+            startingAmount: progression.starting_amount,
+          });
         } catch (error) {
           setErr(error?.message || "The DNO progression could not be started. Please try again.");
           return;
@@ -2351,10 +2355,12 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         }
         if (!existing) throw new Error("The practice game could not be created or recovered.");
         const viewerIsSharedParticipant = existing.created_by !== profile.id;
-        const results = await db.listPracticeGameResults(session.gameId, viewerIsSharedParticipant);
+        const activeGameId = existing.id ?? session.gameId;
+        const results = await db.listPracticeGameResults(activeGameId, viewerIsSharedParticipant);
         if (!cancelled) {
           setSession(current => ({
             ...current,
+            gameId: activeGameId,
             myScore: viewerIsSharedParticipant ? (existing.opponent_score ?? 0) : (existing.my_score ?? 0),
             opponentScore: viewerIsSharedParticipant ? (existing.my_score ?? 0) : (existing.opponent_score ?? 0),
             viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
