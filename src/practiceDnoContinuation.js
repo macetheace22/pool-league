@@ -4,7 +4,7 @@ export function nextDnoWagerAmount({ progressionAmount, startingAmount, fallback
   return earned !== 0 ? Math.abs(earned) * 2 : starting;
 }
 
-export function prepareNextDnoMatchSession(session) {
+export function prepareNextDnoMatchSession(session, nextGameId = null) {
   const {
     myScore, opponentScore, winner, gameLog, completedAt, alreadyCompleted,
     closedWinner, matchOutcome, dnoProgressionEnded, myPts, oppPts,
@@ -22,7 +22,7 @@ export function prepareNextDnoMatchSession(session) {
       startingAmount: session?.dnoStartingAmount,
       fallbackAmount: session?.betAmount,
     }),
-    gameId: null, myScore: 0, opponentScore: 0, winner: null, gameLog: [],
+    gameId: nextGameId, myScore: 0, opponentScore: 0, winner: null, gameLog: [],
     completedAt: null, alreadyCompleted: false, closedWinner: null,
     matchOutcome: null, dnoProgressionEnded: false, myPts: "", oppPts: "",
     viewerPerspective: "creator", practiceCreatorProfileId: null,
