@@ -3255,8 +3255,23 @@ export async function cancelPracticeOpponentLinkRequest(requestId) {
 // shared with shot_events.context_id and survives active-session restoration.
 export async function createPracticeGame(row) {
   const { data, error } = await supabase.from("practice_games").insert(row).select().single();
-  if (error) throw error;
-  return data;
+  if (!error) return data;
+
+  // The database's partial unique index permits only one unfinished DNO
+  // match per progression. If another tab/player wins the insert race,
+  // recover that existing row and let PlayStep adopt its durable UUID.
+  if (error.code === "23505" && row?.dno_progression_id && row?.created_by) {
+    const { data: existingRows, error: lookupError } = await supabase.from("practice_games")
+      .select("*")
+      .eq("dno_progression_id", row.dno_progression_id)
+      .is("completed_at", null)
+      .is("winner", null)
+      .or(`created_by.eq.${row.created_by},shared_with_profile_id.eq.${row.created_by}`)
+      .order("played_at", { ascending: false })
+      .limit(1);
+    if (!lookupError && existingRows?.[0]) return existingRows[0];
+  }
+  throw error;
 }
 export async function getActiveDnoProgression({
   profileId,
