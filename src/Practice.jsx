@@ -687,7 +687,7 @@ export default function Practice() {
       onContinueDno={(finalSession) => {
         const nextMatchSession = prepareNextDnoMatchSession(finalSession);
         setSessionState(nextMatchSession);
-        setPhase("config");
+        setPhase("play");
         setActiveSession({ type: "practice", ownerId: profile?.id, route: "/practice", title: nextMatchSession.opponentName ? `vs ${nextMatchSession.opponentName}` : "Practice session", subtitle: "Continue Double or Nothing", data: { phase: "play", startedByUser: true, session: practiceSessionSnapshot(nextMatchSession) } });
       }}
       onDeleteDnoProgression={deleteDnoProgression}
