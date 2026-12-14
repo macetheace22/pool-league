@@ -72,8 +72,10 @@ begin
         dno_earned_before = v_before,
         dno_earned_after = v_after,
         dno_match_outcome = v_outcome,
-        my_dno_value = greatest(v_after, 0),
-        opponent_dno_value = greatest(-v_after, 0),
+        my_dno_value = case when v_match.created_by = v_progression.created_by
+          then greatest(v_after, 0) else greatest(-v_after, 0) end,
+        opponent_dno_value = case when v_match.created_by = v_progression.created_by
+          then greatest(-v_after, 0) else greatest(v_after, 0) end,
         my_winnings = 0,
         opponent_winnings = 0,
         wager_settled = false,
@@ -105,8 +107,8 @@ set dno_match_outcome = 'won',
     dno_earned_before = 20,
     dno_earned_after = 40,
     dno_wager_amount = 40,
-    my_dno_value = 40,
-    opponent_dno_value = 0,
+    my_dno_value = 0,
+    opponent_dno_value = 40,
     my_winnings = 0,
     opponent_winnings = 0,
     wager_settled = false
