@@ -800,7 +800,8 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
             <span className="match-row__meta" style={{display:"block"}}>
               {entry.gameType ? gameTypeLabel(entry.gameType) : "Practice"}
               {` · Sets ${entry.setsWon}–${entry.setsLost} · Games ${entry.gamesWon}–${entry.gamesLost}`}
-              {` · ${entry.games.length} ${entry.games.length === 1 ? "match" : "matches"} · ${entry.settled ? "Completed" : "In progress"} · ${new Date(entry.timestamp).toLocaleDateString()}`}
+              {entry.settled ? "" : " · In progress"}
+              {` · ${new Date(entry.timestamp).toLocaleDateString()}`}
             </span>
           </span>
           <span style={{fontSize:12,fontWeight:800,color:resultColor,whiteSpace:"nowrap"}}>{resultLabel}</span>
