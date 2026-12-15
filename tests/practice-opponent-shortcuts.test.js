@@ -149,6 +149,24 @@ describe("dnoProgressionHistoryStatus", () => {
     expect(dnoProgressionHistoryStatus({ bet_mode: "double_or_nothing", dno_wager_amount: 20, dno_earned_before: 0, dno_earned_after: 40, dno_match_outcome: "won", dno_progression_result: 0 })).toMatchObject({ label: "Up $40.00", color: "#5FCF9E", settled: true, amount: 40 });
     expect(dnoProgressionHistoryStatus({ bet_mode: "double_or_nothing", dno_wager_amount: 20, dno_earned_before: 0, dno_earned_after: 40, dno_match_outcome: "won", dno_progression_result: 0, viewer_perspective: "linked" })).toMatchObject({ label: "Down $40.00", color: "#F87171", settled: true, amount: -40 });
   });
+  it("signs each running match from the progression owner's identity, even when the viewer created that match", async () => {
+    const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
+    const ownerPerspective = {
+      bet_mode: "double_or_nothing",
+      dno_wager_amount: 40,
+      dno_earned_before: 20,
+      dno_earned_after: 40,
+      dno_match_outcome: "won",
+      dno_progression_result: null,
+      dno_progression_owner_profile_id: "jason",
+    };
+    expect(dnoProgressionHistoryStatus({
+      ...ownerPerspective, viewer_profile_id: "bill", viewer_perspective: "creator",
+    })).toMatchObject({ label: "Down $40.00 · TBD", amount: -40 });
+    expect(dnoProgressionHistoryStatus({
+      ...ownerPerspective, viewer_profile_id: "jason", viewer_perspective: "linked",
+    })).toMatchObject({ label: "Up $40.00 · TBD", amount: 40 });
+  });
   it("does not invent an amount for an interrupted final match", async () => {
     const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
     expect(dnoProgressionHistoryStatus({ bet_mode: "double_or_nothing", dno_earned_before: 40, dno_earned_after: null, dno_match_outcome: "interrupted", dno_progression_result: 40 })).toBeNull();
