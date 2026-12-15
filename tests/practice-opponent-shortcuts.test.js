@@ -85,13 +85,12 @@ describe("practiceOpponentNet", () => {
     expect([...allocateDnoProgressionShares(history).values()]).toEqual([0, 0, 0]);
   });
 
-  it("uses progression ownership rather than match creator when signing every row for the viewer", () => {
+  it("signs DNO shares from the owner identity, even when the viewer created a later match", () => {
     const history = [
       { id: "jason-created", bet_mode: "double_or_nothing", dno_progression_id: "p-owner", dno_progression_result: 40, played_at: "2026-12-14T03:50:01Z", viewer_profile_id: "bill", dno_progression_owner_profile_id: "jason", viewer_perspective: "linked" },
       { id: "bill-created", bet_mode: "double_or_nothing", dno_progression_id: "p-owner", dno_progression_result: 40, played_at: "2026-12-14T04:19:16Z", viewer_profile_id: "bill", dno_progression_owner_profile_id: "jason", viewer_perspective: "creator" },
     ];
-    const billShares = allocateDnoProgressionShares(history);
-    expect([...billShares.values()]).toEqual([-20, -20]);
+    expect([...allocateDnoProgressionShares(history).values()]).toEqual([-20, -20]);
     const jasonView = history.map(game => ({ ...game, viewer_profile_id: "jason" }));
     expect([...allocateDnoProgressionShares(jasonView).values()]).toEqual([20, 20]);
   });
