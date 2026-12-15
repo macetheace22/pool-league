@@ -3621,6 +3621,18 @@ export async function listMyPracticeGames(profileId) {
   sharedGamesWithOwners.forEach(game => byId.set(game.id, game));
   const allGames = [...byId.values()];
   const practiceGameIds = allGames.map(game => game.id).filter(Boolean);
+  const dnoProgressionIds = [...new Set(allGames
+    .map(game => game.dno_progression_id)
+    .filter(Boolean))];
+  let dnoProgressionOwnerById = new Map();
+  if (dnoProgressionIds.length > 0) {
+    const { data: progressions, error: progressionError } = await supabase
+      .from("practice_dno_progressions")
+      .select("id,created_by")
+      .in("id", dnoProgressionIds);
+    if (progressionError) throw progressionError;
+    dnoProgressionOwnerById = new Map((progressions ?? []).map(row => [row.id, row.created_by]));
+  }
   const gameRecordById = new Map();
 
   if (practiceGameIds.length > 0) {
@@ -3645,6 +3657,8 @@ export async function listMyPracticeGames(profileId) {
 
   return allGames.map(game => ({
     ...game,
+    viewer_profile_id: profileId,
+    dno_progression_owner_profile_id: dnoProgressionOwnerById.get(game.dno_progression_id) ?? null,
     game_wins: gameRecordById.get(game.id)?.wins ?? 0,
     game_losses: gameRecordById.get(game.id)?.losses ?? 0,
   })).sort((a, b) =>
