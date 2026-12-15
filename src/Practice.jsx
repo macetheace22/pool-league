@@ -763,7 +763,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
             {game.scoring_method ? ` · ${scoringMethodLabel(game.scoring_method)}` : ""}
             {game.practice_type !== "skills_drills" ? ` · ${game.my_score}–${game.opponent_score}` : ""}
             {game.practice_type !== "skills_drills" ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
-            {inProgression && Number(game.dno_wager_amount) > 0 ? ` · Wager ${Number(game.dno_wager_amount).toFixed(2)}` : ""}
+
             {` · ${new Date(game.completed_at || game.played_at || game.created_at).toLocaleDateString()}`}
           </span>
         </span>
