@@ -198,6 +198,11 @@ export function groupPracticeHistoryEntries(games = [], dnoShares = new Map()) {
       ? ordered.reduce((total, game) => total + Number(dnoShares.get(game.id) ?? 0), 0)
       : null;
     const latestStatus = dnoProgressionHistoryStatus(latest);
+    const setsWon = ordered.filter(game => game.winner === "me").length;
+    const setsLost = ordered.filter(game => game.winner === "opponent").length;
+    const gamesWon = ordered.reduce((total, game) => total + Number(game.game_wins ?? 0), 0);
+    const gamesLost = ordered.reduce((total, game) => total + Number(game.game_losses ?? 0), 0);
+    const gameType = ordered.find(game => game.game_type)?.game_type ?? null;
     const timestamp = new Date(latest?.completed_at ?? latest?.played_at ?? latest?.created_at ?? 0).getTime();
     entries.push({
       type: "dno",
@@ -205,6 +210,11 @@ export function groupPracticeHistoryEntries(games = [], dnoShares = new Map()) {
       progressionId,
       games: ordered,
       opponentName: latest?.opponent_name ?? ordered[0]?.opponent_name ?? "Opponent",
+      gameType,
+      setsWon,
+      setsLost,
+      gamesWon,
+      gamesLost,
       settled,
       finalAmount,
       runningStatus: latestStatus,
