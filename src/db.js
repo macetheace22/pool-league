@@ -3621,6 +3621,15 @@ export async function listMyPracticeGames(profileId) {
   sharedGamesWithOwners.forEach(game => byId.set(game.id, game));
   const allGames = [...byId.values()];
   const practiceGameIds = allGames.map(game => game.id).filter(Boolean);
+  const dnoProgressionOwnerById = new Map();
+  const orderedDnoGames = [...allGames]
+    .filter(game => game.bet_mode === "double_or_nothing" && game.dno_progression_id)
+    .sort((a, b) => new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime()
+      - new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime());
+  for (const game of orderedDnoGames) {
+    const id = String(game.dno_progression_id);
+    if (!dnoProgressionOwnerById.has(id)) dnoProgressionOwnerById.set(id, game.created_by ?? null);
+  }
   const gameRecordById = new Map();
 
   if (practiceGameIds.length > 0) {
@@ -3645,6 +3654,8 @@ export async function listMyPracticeGames(profileId) {
 
   return allGames.map(game => ({
     ...game,
+    viewer_profile_id: profileId,
+    dno_progression_owner_profile_id: dnoProgressionOwnerById.get(game.dno_progression_id) ?? null,
     game_wins: gameRecordById.get(game.id)?.wins ?? 0,
     game_losses: gameRecordById.get(game.id)?.losses ?? 0,
   })).sort((a, b) =>

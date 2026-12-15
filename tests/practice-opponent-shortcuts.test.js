@@ -85,6 +85,16 @@ describe("practiceOpponentNet", () => {
     expect([...allocateDnoProgressionShares(history).values()]).toEqual([0, 0, 0]);
   });
 
+  it("signs DNO shares from the owner identity, even when the viewer created a later match", () => {
+    const history = [
+      { id: "jason-created", bet_mode: "double_or_nothing", dno_progression_id: "p-owner", dno_progression_result: 40, played_at: "2026-12-14T03:50:01Z", viewer_profile_id: "bill", dno_progression_owner_profile_id: "jason", viewer_perspective: "linked" },
+      { id: "bill-created", bet_mode: "double_or_nothing", dno_progression_id: "p-owner", dno_progression_result: 40, played_at: "2026-12-14T04:19:16Z", viewer_profile_id: "bill", dno_progression_owner_profile_id: "jason", viewer_perspective: "creator" },
+    ];
+    expect([...allocateDnoProgressionShares(history).values()]).toEqual([-20, -20]);
+    const jasonView = history.map(game => ({ ...game, viewer_profile_id: "jason" }));
+    expect([...allocateDnoProgressionShares(jasonView).values()]).toEqual([20, 20]);
+  });
+
   it("reverses allocated DNO shares for the linked opponent", () => {
     const history = [
       { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 30, completed_at: "2026-11-01", viewer_perspective: "linked" },
@@ -138,6 +148,24 @@ describe("dnoProgressionHistoryStatus", () => {
     expect(dnoProgressionHistoryStatus({ bet_mode: "double_or_nothing", dno_wager_amount: 20, dno_earned_before: 0, dno_earned_after: 40, dno_match_outcome: "won", dno_progression_result: 0 })).toMatchObject({ label: "Up $40.00", color: "#5FCF9E", settled: true, amount: 40 });
     expect(dnoProgressionHistoryStatus({ bet_mode: "double_or_nothing", dno_wager_amount: 20, dno_earned_before: 0, dno_earned_after: 40, dno_match_outcome: "won", dno_progression_result: 0, viewer_perspective: "linked" })).toMatchObject({ label: "Down $40.00", color: "#F87171", settled: true, amount: -40 });
   });
+  it("signs each running match from the progression owner's identity, even when the viewer created that match", async () => {
+    const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
+    const ownerPerspective = {
+      bet_mode: "double_or_nothing",
+      dno_wager_amount: 40,
+      dno_earned_before: 20,
+      dno_earned_after: 40,
+      dno_match_outcome: "won",
+      dno_progression_result: null,
+      dno_progression_owner_profile_id: "jason",
+    };
+    expect(dnoProgressionHistoryStatus({
+      ...ownerPerspective, viewer_profile_id: "bill", viewer_perspective: "creator",
+    })).toMatchObject({ label: "Down $40.00 · TBD", amount: -40 });
+    expect(dnoProgressionHistoryStatus({
+      ...ownerPerspective, viewer_profile_id: "jason", viewer_perspective: "linked",
+    })).toMatchObject({ label: "Up $40.00 · TBD", amount: 40 });
+  });
   it("does not invent an amount for an interrupted final match", async () => {
     const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
     expect(dnoProgressionHistoryStatus({ bet_mode: "double_or_nothing", dno_earned_before: 40, dno_earned_after: null, dno_match_outcome: "interrupted", dno_progression_result: 40 })).toBeNull();
@@ -155,9 +183,23 @@ describe("groupPracticeHistoryEntries", () => {
     ];
     const entries = groupPracticeHistoryEntries(games, new Map([["dno-1", 10], ["dno-2", 10], ["dno-other", 0]]));
     expect(entries.map(entry => entry.key)).toEqual(["game:ordinary", "dno:p1", "dno:p2"]);
-    expect(entries[1]).toMatchObject({ type: "dno", opponentName: "Jason", settled: true, finalAmount: 20 });
+    expect(entries[1]).toMatchObject({
+      type: "dno", opponentName: "Jason", settled: true, finalAmount: 20,
+      gameType: null, setsWon: 0, setsLost: 0, gamesWon: 0, gamesLost: 0,
+    });
     expect(entries[1].games.map(game => game.id)).toEqual(["dno-1", "dno-2"]);
     expect(entries[2]).toMatchObject({ type: "dno", opponentName: "Chuck", settled: true, finalAmount: 0 });
+  });
+
+  it("summarizes DNO progression game type, set wins/losses, and game wins/losses", () => {
+    const entries = groupPracticeHistoryEntries([
+      { id: "a", bet_mode: "double_or_nothing", dno_progression_id: "summary", opponent_name: "Jason", game_type: "8ball", winner: "me", game_wins: 3, game_losses: 1, played_at: "2026-12-01" },
+      { id: "b", bet_mode: "double_or_nothing", dno_progression_id: "summary", opponent_name: "Jason", game_type: "8ball", winner: "opponent", game_wins: 2, game_losses: 3, played_at: "2026-12-02" },
+      { id: "c", bet_mode: "double_or_nothing", dno_progression_id: "summary", opponent_name: "Jason", game_type: "8ball", winner: null, game_wins: 0, game_losses: 0, played_at: "2026-12-03" },
+    ]);
+    expect(entries[0]).toMatchObject({
+      gameType: "8ball", setsWon: 1, setsLost: 1, gamesWon: 5, gamesLost: 4,
+    });
   });
 
   it("keeps active progressions unsettled and uses their current running position", () => {

@@ -763,7 +763,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
             {game.scoring_method ? ` · ${scoringMethodLabel(game.scoring_method)}` : ""}
             {game.practice_type !== "skills_drills" ? ` · ${game.my_score}–${game.opponent_score}` : ""}
             {game.practice_type !== "skills_drills" ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
-            {inProgression && Number(game.dno_wager_amount) > 0 ? ` · Wager ${Number(game.dno_wager_amount).toFixed(2)}` : ""}
+
             {` · ${new Date(game.completed_at || game.played_at || game.created_at).toLocaleDateString()}`}
           </span>
         </span>
@@ -783,15 +783,24 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
     const resultColor = entry.settled
       ? entry.finalAmount > 0 ? "#5FCF9E" : entry.finalAmount < 0 ? "#F87171" : "#A3A3A3"
       : (entry.runningStatus?.color ?? "#A3A3A3");
+    const progressionOutcome = entry.settled
+      ? entry.finalAmount > 0 ? "Won" : entry.finalAmount < 0 ? "Lost" : "Even"
+      : null;
+    const progressionOutcomeColor = entry.finalAmount > 0 ? "#5FCF9E" : entry.finalAmount < 0 ? "#F87171" : "#A3A3A3";
     return (
       <section key={entry.key} style={{borderBottom:"1px solid #292929",paddingBottom:8,marginBottom:8}}>
         <button type="button" className="match-row practice-history-button" aria-expanded={expanded}
           onClick={() => setExpandedProgressionId(current => current === entry.progressionId ? null : entry.progressionId)}
           style={{width:"100%",display:"flex",alignItems:"center",gap:8,textAlign:"left"}}>
           <span style={{flex:1,minWidth:0}}>
-            <span className="match-row__opponent" style={{display:"block"}}>Double or Nothing vs {entry.opponentName}</span>
+            <span className="match-row__opponent" style={{display:"block"}}>
+              Double or Nothing vs {entry.opponentName}
+              {progressionOutcome && <span style={{color:progressionOutcomeColor,fontWeight:700,marginLeft:6}}>{progressionOutcome}</span>}
+            </span>
             <span className="match-row__meta" style={{display:"block"}}>
-              {entry.games.length} {entry.games.length === 1 ? "match" : "matches"} · {entry.settled ? "Completed" : "In progress"} · {new Date(entry.timestamp).toLocaleDateString()}
+              {entry.gameType ? gameTypeLabel(entry.gameType) : "Practice"}
+              {` · Sets ${entry.setsWon}–${entry.setsLost} · Games ${entry.gamesWon}–${entry.gamesLost}`}
+              {` · ${entry.games.length} ${entry.games.length === 1 ? "match" : "matches"} · ${entry.settled ? "Completed" : "In progress"} · ${new Date(entry.timestamp).toLocaleDateString()}`}
             </span>
           </span>
           <span style={{fontSize:12,fontWeight:800,color:resultColor,whiteSpace:"nowrap"}}>{resultLabel}</span>
@@ -799,7 +808,6 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
         </button>
         {expanded && (
           <div style={{marginLeft:12,paddingLeft:10,borderLeft:"2px solid #333"}}>
-            <div style={{fontSize:10.5,color:"#888",padding:"6px 0"}}>Progression · {entry.games.length} matches in chronological order</div>
             {entry.games.map((game,index) => renderGame(game,index,true))}
             <div style={{display:"flex",justifyContent:"space-between",gap:8,padding:"10px 4px 4px",fontSize:11,fontWeight:800}}>
               <span>Final progression result</span>

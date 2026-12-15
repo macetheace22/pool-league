@@ -82,11 +82,23 @@ export function allocateDnoProgressionShares(history = []) {
     const extraCents = cents % ordered.length;
     ordered.forEach((game, index) => {
       const amount = (baseCents + (index < extraCents ? 1 : 0)) / 100;
-      const sign = Math.sign(finalResult) * (game.viewer_perspective === "linked" ? -1 : 1);
+      const sign = Math.sign(finalResult) * dnoViewerPerspectiveSign(game);
       shares.set(game.id, sign * amount);
     });
   }
   return shares;
+}
+
+// DNO balances are stored from the progression owner's perspective, not
+// necessarily the creator's perspective for each individual match. A linked
+// participant can create a later match, so viewer_perspective alone is not
+// enough to decide which way the financial result should be displayed.
+function dnoViewerPerspectiveSign(game) {
+  const viewerId = game?.viewer_profile_id;
+  const ownerId = game?.dno_progression_owner_profile_id;
+  if (viewerId && ownerId) return String(viewerId) === String(ownerId) ? 1 : -1;
+  // Backward-compatible fallback for isolated/legacy rows without owner metadata.
+  return game?.viewer_perspective === "linked" ? -1 : 1;
 }
 
 // Display the running DNO position after an individual match. This is
@@ -106,7 +118,7 @@ export function dnoProgressionHistoryStatus(game) {
   const creatorAmount = game.dno_match_outcome === "lost"
     ? earnedBefore > 0 ? 0 : -wager
     : earnedAfter;
-  const amount = creatorAmount * (game.viewer_perspective === "linked" ? -1 : 1);
+  const amount = creatorAmount * dnoViewerPerspectiveSign(game);
   const label = amount > 0
     ? `Up $${Math.abs(amount).toFixed(2)}`
     : amount < 0
@@ -186,6 +198,11 @@ export function groupPracticeHistoryEntries(games = [], dnoShares = new Map()) {
       ? ordered.reduce((total, game) => total + Number(dnoShares.get(game.id) ?? 0), 0)
       : null;
     const latestStatus = dnoProgressionHistoryStatus(latest);
+    const setsWon = ordered.filter(game => game.winner === "me").length;
+    const setsLost = ordered.filter(game => game.winner === "opponent").length;
+    const gamesWon = ordered.reduce((total, game) => total + Number(game.game_wins ?? 0), 0);
+    const gamesLost = ordered.reduce((total, game) => total + Number(game.game_losses ?? 0), 0);
+    const gameType = ordered.find(game => game.game_type)?.game_type ?? null;
     const timestamp = new Date(latest?.completed_at ?? latest?.played_at ?? latest?.created_at ?? 0).getTime();
     entries.push({
       type: "dno",
@@ -193,6 +210,11 @@ export function groupPracticeHistoryEntries(games = [], dnoShares = new Map()) {
       progressionId,
       games: ordered,
       opponentName: latest?.opponent_name ?? ordered[0]?.opponent_name ?? "Opponent",
+      gameType,
+      setsWon,
+      setsLost,
+      gamesWon,
+      gamesLost,
       settled,
       finalAmount,
       runningStatus: latestStatus,
