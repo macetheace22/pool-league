@@ -183,9 +183,23 @@ describe("groupPracticeHistoryEntries", () => {
     ];
     const entries = groupPracticeHistoryEntries(games, new Map([["dno-1", 10], ["dno-2", 10], ["dno-other", 0]]));
     expect(entries.map(entry => entry.key)).toEqual(["game:ordinary", "dno:p1", "dno:p2"]);
-    expect(entries[1]).toMatchObject({ type: "dno", opponentName: "Jason", settled: true, finalAmount: 20 });
+    expect(entries[1]).toMatchObject({
+      type: "dno", opponentName: "Jason", settled: true, finalAmount: 20,
+      gameType: null, setsWon: 0, setsLost: 0, gamesWon: 0, gamesLost: 0,
+    });
     expect(entries[1].games.map(game => game.id)).toEqual(["dno-1", "dno-2"]);
     expect(entries[2]).toMatchObject({ type: "dno", opponentName: "Chuck", settled: true, finalAmount: 0 });
+  });
+
+  it("summarizes DNO progression game type, set wins/losses, and game wins/losses", () => {
+    const entries = groupPracticeHistoryEntries([
+      { id: "a", bet_mode: "double_or_nothing", dno_progression_id: "summary", opponent_name: "Jason", game_type: "8ball", winner: "me", game_wins: 3, game_losses: 1, played_at: "2026-12-01" },
+      { id: "b", bet_mode: "double_or_nothing", dno_progression_id: "summary", opponent_name: "Jason", game_type: "8ball", winner: "opponent", game_wins: 2, game_losses: 3, played_at: "2026-12-02" },
+      { id: "c", bet_mode: "double_or_nothing", dno_progression_id: "summary", opponent_name: "Jason", game_type: "8ball", winner: null, game_wins: 0, game_losses: 0, played_at: "2026-12-03" },
+    ]);
+    expect(entries[0]).toMatchObject({
+      gameType: "8ball", setsWon: 1, setsLost: 1, gamesWon: 5, gamesLost: 4,
+    });
   });
 
   it("keeps active progressions unsettled and uses their current running position", () => {
