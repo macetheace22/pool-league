@@ -1786,6 +1786,36 @@ create policy practice_games_select_participant
 -- RPCs must be migrated before the legacy write policy and columns are removed.
 
 
+
+-- Retire the legacy, split Practice identity-link workflow. Account Code
+-- connections are now the only way to attach two app profiles and authorize
+-- sharing. These triggers would otherwise block the unified history RPC or
+-- silently share history as a side effect of an IBA player-number claim.
+drop trigger if exists validate_practice_opponent_link_names on public.practice_opponents;
+drop function if exists public.validate_practice_opponent_link_names();
+
+drop trigger if exists protect_practice_game_shared_participant on public.practice_games;
+drop function if exists public.protect_practice_game_shared_participant();
+
+drop trigger if exists share_practice_history_after_player_link on public.profiles;
+drop function if exists public.share_practice_history_after_player_link();
+
+drop trigger if exists set_practice_game_shared_participant on public.practice_games;
+drop function if exists public.set_practice_game_shared_participant();
+
+drop function if exists public.request_practice_opponent_link(uuid, uuid, text);
+drop function if exists public.list_practice_opponent_link_requests();
+drop function if exists public.list_practice_opponent_link_requests_with_names();
+drop function if exists public.respond_practice_opponent_link(uuid, boolean);
+drop function if exists public.cancel_practice_opponent_link_request(uuid);
+drop function if exists public.create_practice_opponent_claim_code(uuid);
+drop function if exists public.redeem_practice_opponent_claim_code(uuid);
+drop function if exists public.search_profiles_for_practice_link(text);
+drop function if exists public.create_practice_player_invite_code(text);
+
+drop table if exists public.practice_opponent_claim_codes cascade;
+drop table if exists public.practice_opponent_link_requests cascade;
+
 -- One atomic submission for account connection and optional IBA identity claim.
 -- The roster invite remains the proof of league identity; this wrapper ensures
 -- the identity claim and account request either both succeed or both roll back.
