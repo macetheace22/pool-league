@@ -765,11 +765,10 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
         style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"0px 4px 12px",minHeight:62,boxSizing:"border-box"}}>
         <span style={{flex:1,minWidth:0,textAlign:"left"}}>
           <span className="match-row__opponent" style={{display:"block"}}>
-            {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
+            {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `${game.scoring_method ? `${scoringMethodLabel(game.scoring_method)} ` : ""}vs ${game.opponent_name}`}
           </span>
           <span className="match-row__meta" style={{display:"block",marginTop:3,minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
             {formatPracticeHistoryDate(game.completed_at || game.played_at || game.created_at)}
-            {game.scoring_method ? ` · ${scoringMethodLabel(game.scoring_method)}` : ""}
             {game.practice_type !== "skills_drills" ? ` · ${game.my_score}–${game.opponent_score}` : ""}
             {game.practice_type !== "skills_drills" && shouldShowSeparateGameRecord(game.scoring_method) ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
             {` · ${gameTypeLabel(game.game_type)}`}
