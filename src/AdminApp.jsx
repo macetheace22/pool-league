@@ -4351,6 +4351,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [linkCodeBusy, setLinkCodeBusy] = useState(false);
   const [linkCodeMessage, setLinkCodeMessage] = useState("");
   const [accountCodeInput, setAccountCodeInput] = useState("");
+  const [identityConnectionsOpen, setIdentityConnectionsOpen] = useState(false);
+  const [accountCodeCopied, setAccountCodeCopied] = useState(false);
   const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
   const [accountCodeBusy, setAccountCodeBusy] = useState(false);
   const [accountCodeMessage, setAccountCodeMessage] = useState("");
@@ -4654,6 +4656,16 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setError(""); setSuccess("Your IBA player identity is connected. Your current roster memberships have been added."); setTimeout(()=>setSuccess(""),3500);
     if (onProfileRefresh) await onProfileRefresh();
   };
+  const copyAccountCode = async () => {
+    if (!profile.account_code) return;
+    try {
+      await navigator.clipboard.writeText(profile.account_code);
+      setAccountCodeCopied(true);
+      window.setTimeout(() => setAccountCodeCopied(false), 2200);
+    } catch {
+      setAccountCodeMessage("Could not copy the Account Code. Please select and copy it manually.");
+    }
+  };
   const savePassword = async () => {
     if (newPassword.length < 6) { setError("New password must be 6+ characters."); return; }
     if (newPassword !== newPassword2) { setError("Passwords don't match."); return; }
@@ -4663,59 +4675,24 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setError(""); setSuccess("Password updated."); setTimeout(()=>setSuccess(""),2500);
   };
 
-  return (
-    <>
-      <div className="settings-who"><RolePill role={profile.role}/><span className="settings-username">{profile.username}</span></div>
-      <div className="card">
-        <div className="card__title">Track-a-Rack Defaults</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-          Choose how much shot detail Track-a-Rack should capture by default in League and Practice. League tracking remains limited to your own stats. Practice opponent tracking is still a separate, explicit session opt-in.
+  if (identityConnectionsOpen) {
+    return (
+      <div className="settings-page">
+        <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+          <button type="button" className="btn-icon" onClick={() => setIdentityConnectionsOpen(false)} aria-label="Back to Profile"><ArrowLeftRight size={17}/></button>
+          <div style={{fontSize:18,fontWeight:800,color:"#F0F0F0"}}>Identity &amp; Connections</div>
         </div>
-        {trackRackPreferencesLoading ? <div className="dash-empty">Loading your tracking preferences…</div> : <>
-          <div className="seg-control" role="group" aria-label="Track-a-Rack tracking profile">
-            {Object.entries(TRACK_A_RACK_PRESETS).map(([key,preset]) => (
-              <button type="button" key={key} className={`seg-btn ${trackRackPreferences.trackingProfile===key?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset(key)}>{preset.label}</button>
-            ))}
-            <button type="button" className={`seg-btn ${trackRackPreferences.trackingProfile==="custom"?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset("custom")}>Custom</button>
-          </div>
-          <div style={{fontSize:11,color:"#8A8A8A",lineHeight:1.45}}>
-            {TRACK_A_RACK_PRESETS[trackRackPreferences.trackingProfile]?.description ?? "Choose exactly which optional details you want to record."}
-          </div>
-          {trackRackPreferences.trackingProfile === "custom" && <div style={{display:"grid",gridTemplateColumns:"1fr",gap:9,marginTop:4}}>
-            {TRACK_A_RACK_CUSTOM_FIELDS.map(([field,label]) => (
-              <label key={field} style={{display:"flex",alignItems:"center",gap:9,fontSize:12,color:"#D0D0D0"}}>
-                <input type="checkbox" checked={!!trackRackPreferences.settings[field]} onChange={event => toggleTrackRackField(field,event.target.checked)} />
-                {label}
-              </label>
-            ))}
-          </div>}
-          <button type="button" className="btn-primary" onClick={saveTrackRackProfilePreferences} disabled={trackRackPreferencesSaving}>{trackRackPreferencesSaving?"Saving…":"Save Track-a-Rack Defaults"}</button>
-          {trackRackPreferencesMessage && <div className="success-msg" role="status">{trackRackPreferencesMessage}</div>}
-          {trackRackPreferencesError && <ErrorMsg>{trackRackPreferencesError}</ErrorMsg>}
-        </>}
-        <div style={{fontSize:10.5,color:"#777",lineHeight:1.45}}>
-          These are profile defaults. Applying them automatically to new racks and preserving each rack's effective settings snapshot is the next implementation step.
-        </div>
-      </div>
-      <div className="card">
-        <div className="card__title">Full Name</div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-          <div className="field"><Label>First Name</Label><input className="input" value={firstName} onChange={e=>setFirstName(e.target.value)} autoComplete="given-name" /></div>
-          <div className="field"><Label>Last Name</Label><input className="input" value={lastName} onChange={e=>setLastName(e.target.value)} autoComplete="family-name" /></div>
-        </div>
-        <button className="btn-secondary" onClick={saveFullName} disabled={!firstName.trim() || !lastName.trim() || (firstName.trim()===profile.first_name && lastName.trim()===profile.last_name)}>Save Full Name</button>
-        <div style={{fontSize:10.5,color:"#777",marginTop:6}}>Your full name is used to verify your IBA player identity and identify participants in linked Practice history.</div>
-      </div>
-      <div className="card">
+              <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
           This is your one account connection area. Your Account Code connects you with another player's app account and Practice history. If you play in the IBA league, enter your own IBA Player ID below to connect your official player record to this account. Practice-only accounts do not need an IBA player identity.
         </div>
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your Account Code</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Enter the other player's Account Code to connect your app accounts. If you play in the IBA league, connect your own Player ID in the IBA section below. Practice-only accounts can skip that step.</div>
-        <div className="list-row" style={{alignItems:"center"}}>
-          <div className="list-row__name" style={{fontSize:16,letterSpacing:2}}>{profile.account_code || "Available after migration"}</div>
-          {profile.account_code && <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(profile.account_code)}>Copy code</button>}
+        <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"16px 12px",background:"#141414",textAlign:"center",marginBottom:12}}>
+          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:8}}>YOUR ACCOUNT CODE</div>
+          <div style={{fontSize:25,fontWeight:800,letterSpacing:3,color:"#F0F0F0",fontVariantNumeric:"tabular-nums",marginBottom:12}}>{profile.account_code || "Available after migration"}</div>
+          {profile.account_code && <button type="button" className="btn-secondary" style={{width:"100%"}} onClick={copyAccountCode} aria-live="polite">{accountCodeCopied ? <><Check size={15}/> Copied!</> : <><Copy size={15}/> Copy Account Code</>}</button>}
         </div>
         <div className="field" style={{marginTop:10}}>
           <Label>Other player's Account Code</Label>
@@ -4838,6 +4815,60 @@ function AccountSettings({ profile, onProfileRefresh }) {
             <button className="btn-secondary" onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
           </div>
         )}
+      </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="settings-who"><RolePill role={profile.role}/><span className="settings-username">{profile.username}</span></div>
+      <div className="card">
+        <div className="card__title">Track-a-Rack Defaults</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
+          Choose how much shot detail Track-a-Rack should capture by default in League and Practice. League tracking remains limited to your own stats. Practice opponent tracking is still a separate, explicit session opt-in.
+        </div>
+        {trackRackPreferencesLoading ? <div className="dash-empty">Loading your tracking preferences…</div> : <>
+          <div className="seg-control" role="group" aria-label="Track-a-Rack tracking profile">
+            {Object.entries(TRACK_A_RACK_PRESETS).map(([key,preset]) => (
+              <button type="button" key={key} className={`seg-btn ${trackRackPreferences.trackingProfile===key?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset(key)}>{preset.label}</button>
+            ))}
+            <button type="button" className={`seg-btn ${trackRackPreferences.trackingProfile==="custom"?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset("custom")}>Custom</button>
+          </div>
+          <div style={{fontSize:11,color:"#8A8A8A",lineHeight:1.45}}>
+            {TRACK_A_RACK_PRESETS[trackRackPreferences.trackingProfile]?.description ?? "Choose exactly which optional details you want to record."}
+          </div>
+          {trackRackPreferences.trackingProfile === "custom" && <div style={{display:"grid",gridTemplateColumns:"1fr",gap:9,marginTop:4}}>
+            {TRACK_A_RACK_CUSTOM_FIELDS.map(([field,label]) => (
+              <label key={field} style={{display:"flex",alignItems:"center",gap:9,fontSize:12,color:"#D0D0D0"}}>
+                <input type="checkbox" checked={!!trackRackPreferences.settings[field]} onChange={event => toggleTrackRackField(field,event.target.checked)} />
+                {label}
+              </label>
+            ))}
+          </div>}
+          <button type="button" className="btn-primary" onClick={saveTrackRackProfilePreferences} disabled={trackRackPreferencesSaving}>{trackRackPreferencesSaving?"Saving…":"Save Track-a-Rack Defaults"}</button>
+          {trackRackPreferencesMessage && <div className="success-msg" role="status">{trackRackPreferencesMessage}</div>}
+          {trackRackPreferencesError && <ErrorMsg>{trackRackPreferencesError}</ErrorMsg>}
+        </>}
+        <div style={{fontSize:10.5,color:"#777",lineHeight:1.45}}>
+          These are profile defaults. Applying them automatically to new racks and preserving each rack's effective settings snapshot is the next implementation step.
+        </div>
+      </div>
+      <div className="card">
+        <div className="card__title">Full Name</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+          <div className="field"><Label>First Name</Label><input className="input" value={firstName} onChange={e=>setFirstName(e.target.value)} autoComplete="given-name" /></div>
+          <div className="field"><Label>Last Name</Label><input className="input" value={lastName} onChange={e=>setLastName(e.target.value)} autoComplete="family-name" /></div>
+        </div>
+        <button className="btn-secondary" onClick={saveFullName} disabled={!firstName.trim() || !lastName.trim() || (firstName.trim()===profile.first_name && lastName.trim()===profile.last_name)}>Save Full Name</button>
+        <div style={{fontSize:10.5,color:"#777",marginTop:6}}>Your full name is used to verify your IBA player identity and identify participants in linked Practice history.</div>
+      </div>
+      <div className="card">
+        <div className="card__title">Identity &amp; Connections</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>Manage your Account Code, connected app accounts, Practice history sharing, and IBA player identity.</div>
+        <button type="button" className="btn-secondary" style={{width:"100%"}} onClick={() => setIdentityConnectionsOpen(true)}>
+          Manage Identity &amp; Connections <ChevronRight size={15}/>
+        </button>
       </div>
       <div className="card">
         <div className="card__title">Username</div>
