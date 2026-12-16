@@ -4345,7 +4345,9 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [showPw2, setShowPw2] = useState(false);
   const [error, setError]     = useState("");
   const [success, setSuccess] = useState("");
-  const [ibaPlayerNumInput, setIbaPlayerNumInput] = useState("");
+  const [linkCode, setLinkCode] = useState("");
+  const [linkCodeBusy, setLinkCodeBusy] = useState(false);
+  const [linkCodeMessage, setLinkCodeMessage] = useState("");
   const [accountCodeInput, setAccountCodeInput] = useState("");
   const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
   const [accountCodeBusy, setAccountCodeBusy] = useState(false);
@@ -4392,12 +4394,11 @@ function AccountSettings({ profile, onProfileRefresh }) {
   useEffect(() => { refreshAccountConnectionTasks(); }, [profile.id]);
 
   const connectAccountByCode = async () => {
-    if (!accountCodeInput.trim() && !ibaPlayerNumInput.trim()) return;
+    if (!accountCodeInput.trim()) return;
     setAccountCodeBusy(true);
     setAccountCodeMessage("");
     const result = await db.submitAccountConnection({
       accountCode: accountCodeInput,
-      ibaPlayerNum: ibaPlayerNumInput,
       hasExistingHistory: accountCodeHasHistory,
     });
     setAccountCodeBusy(false);
@@ -4406,32 +4407,38 @@ function AccountSettings({ profile, onProfileRefresh }) {
         ? "That Account Code wasn't found. Check the code and try again."
         : result.error.includes("CANNOT_CONNECT_SELF")
           ? "You can't connect your own account."
-          : result.error.includes("PLAYER_ALREADY_CLAIMED")
-            ? "That IBA player identity is already linked to another account. Ask the league manager to resolve an incorrect existing link."
-            : result.error.includes("PLAYER_NAME_MISMATCH")
-              ? "Your profile name must match the official IBA player record for that verification code."
-              : result.error.includes("PROFILE_FULL_NAME_REQUIRED")
-                ? "Add your first and last name before verifying your IBA identity."
-                : result.error;
+          : result.error;
       setAccountCodeMessage(message);
       return;
     }
     setAccountCodeInput("");
-    setIbaPlayerNumInput("");
     setAccountCodeHasHistory(false);
     const connectionMessage = result.connection_status === "connected"
-      ? "Accounts connected."
+      ? (result.history_match_count > 0 ? "Accounts connected and prior Practice history shared." : "Accounts connected.")
       : result.connection_id
         ? (result.history_match_count > 0
-          ? `Connection request sent with ${result.history_match_count} possible prior match(es) for review.`
+          ? `Connection request sent with ${result.history_match_count} possible prior match(es) grouped for review.`
           : "Connection request sent. The other person must approve it.")
         : "";
-    const identityMessage = result.player_num
-      ? `IBA player identity ${result.player_num} verified.`
-      : "";
-    setAccountCodeMessage([identityMessage, connectionMessage].filter(Boolean).join(" "));
+    setAccountCodeMessage(connectionMessage);
     await refreshAccountConnectionTasks();
-    if (result.player_num && onProfileRefresh) await onProfileRefresh();
+  };
+
+  const redeemIbaInviteCode = async () => {
+    if (!linkCode.trim()) return;
+    setLinkCodeBusy(true);
+    setLinkCodeMessage("");
+    const result = await db.claimInviteCode(linkCode.trim());
+    setLinkCodeBusy(false);
+    if (result.error) {
+      setLinkCodeMessage(result.error);
+      return;
+    }
+    setLinkCode("");
+    setLinkCodeMessage(result.player_num
+      ? `Official IBA player identity ${result.player_num} verified.`
+      : "IBA invite code redeemed.");
+    if (onProfileRefresh) await onProfileRefresh();
   };
 
   const respondToAccountTask = async (task) => {
@@ -4607,12 +4614,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
           <Label>Other player's Account Code</Label>
           <input className="input input--code" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
         </div>
-        <div className="field" style={{marginTop:8}}>
-          <Label>Your official IBA player number (optional)</Label>
-          <input className="input input--code" value={ibaPlayerNumInput} onChange={e=>setIbaPlayerNumInput(e.target.value.trim())} placeholder="Enter IBA player number" inputMode="numeric" />
-        </div>
-        <button className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={connectAccountByCode} disabled={(!accountCodeInput.trim()&&!ibaPlayerNumInput.trim())||accountCodeBusy}>
-          {accountCodeBusy?"Submitting…":"Submit Account & Identity"}
+        <button className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={connectAccountByCode} disabled={!accountCodeInput.trim()||accountCodeBusy}>
+          {accountCodeBusy?"Submitting…":"Connect Account"}
         </button>
         <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
           <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
@@ -4650,6 +4653,14 @@ function AccountSettings({ profile, onProfileRefresh }) {
         </div>}
         <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>IBA league identity</div>
+        {!profile.player_num && <div className="field" style={{marginTop:8}}>
+          <Label>Captain-issued IBA player linking code</Label>
+          <div style={{display:"flex",gap:8}}>
+            <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value.toUpperCase())} placeholder="Enter IBA invite code" autoCapitalize="characters" />
+            <button className="btn-secondary" onClick={redeemIbaInviteCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Redeem"}</button>
+          </div>
+          {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
+        </div>}
         {profile.player_num ? (
           <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
             <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · Official IBA player number <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity, including when you play on multiple teams.
