@@ -1360,6 +1360,7 @@ begin
       select 1 from public.practice_match_participants mp
       where mp.practice_game_id = practice_games.id
         and mp.profile_id = (select auth.uid())
+        and (practice_games.created_by = (select auth.uid()) or mp.history_shared_at is not null)
     )
   for update;
 
@@ -1510,7 +1511,9 @@ begin
     and pg.practice_type = 'opponent'
     and exists (
       select 1 from public.practice_match_participants mp
-      where mp.practice_game_id = pg.id and mp.profile_id = v_caller
+      where mp.practice_game_id = pg.id
+        and mp.profile_id = v_caller
+        and (pg.created_by = v_caller or mp.history_shared_at is not null)
     );
 
   if not found then
