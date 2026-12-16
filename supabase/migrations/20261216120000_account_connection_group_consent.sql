@@ -468,11 +468,19 @@ begin
     from public.practice_opponents o
     where (
       (o.created_by = v_me and
-        lower(regexp_replace(trim(o.name), '\s+', ' ', 'g')) =
+        lower(regexp_replace(trim(coalesce(
+        nullif(trim(o.name), ''),
+        nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+        nullif(trim(o.display_name), '')
+      )), '\s+', ' ', 'g')) =
         lower(regexp_replace(trim(v_other_name), '\s+', ' ', 'g')))
       or
       (o.created_by = v_other and
-        lower(regexp_replace(trim(o.name), '\s+', ' ', 'g')) =
+        lower(regexp_replace(trim(coalesce(
+        nullif(trim(o.name), ''),
+        nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+        nullif(trim(o.display_name), '')
+      )), '\s+', ' ', 'g')) =
         lower(regexp_replace(trim(v_me_name), '\s+', ' ', 'g')))
     )
       and (o.linked_profile_id is null or o.linked_profile_id in (v_me, v_other));
