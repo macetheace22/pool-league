@@ -4239,12 +4239,12 @@ export async function updateTrackRack(rackId, updates) {
  */
 export async function submitAccountConnection({
   accountCode = "",
-  ibaInviteCode = "",
+  ibaPlayerNum = "",
   hasExistingHistory = false,
 } = {}) {
   const { data, error } = await supabase.rpc("submit_account_connection", {
     p_account_code: String(accountCode ?? "").trim().toUpperCase() || null,
-    p_iba_invite_code: String(ibaInviteCode ?? "").trim() || null,
+    p_iba_player_num: String(ibaPlayerNum ?? "").trim() || null,
     p_has_existing_history: !!hasExistingHistory,
   });
   if (error) return { error: error.message || "CONNECTION_SUBMISSION_FAILED" };
