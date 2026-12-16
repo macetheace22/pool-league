@@ -4355,6 +4355,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [accountHistoryPreview, setAccountHistoryPreview] = useState(null);
   const [accountConnectionTasks, setAccountConnectionTasks] = useState([]);
   const [shareHistoryChoices, setShareHistoryChoices] = useState({});
+  const [requestHistoryGroupChoices, setRequestHistoryGroupChoices] = useState([]);
   const [linkingLeaguePlayers, setLinkingLeaguePlayers] = useState([]);
   const [generatedLinkCodes, setGeneratedLinkCodes] = useState({});
   const [generatingLinkCode, setGeneratingLinkCode] = useState("");
@@ -4449,6 +4450,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         return;
       }
       setAccountHistoryPreview(preview);
+      setRequestHistoryGroupChoices((preview.groups ?? []).map(group => group.identity_key));
       setAccountCodeBusy(false);
       return;
     }
@@ -4472,9 +4474,22 @@ function AccountSettings({ profile, onProfileRefresh }) {
       setAccountCodeMessage(message);
       return;
     }
+    if (includeHistory && result.connection_id) {
+      const consent = await db.approveAccountConnectionHistoryGroups(
+        result.connection_id,
+        requestHistoryGroupChoices
+      );
+      if (consent.error) {
+        setAccountCodeBusy(false);
+        setAccountCodeMessage("The account connection was created, but history-group consent could not be saved. Please retry from the pending connection task.");
+        await refreshAccountConnectionTasks();
+        return;
+      }
+    }
     setAccountCodeInput("");
     setAccountCodeHasHistory(false);
     setAccountHistoryPreview(null);
+    setRequestHistoryGroupChoices([]);
     const connectionMessage = result.connection_status === "connected"
       ? (result.history_match_count > 0 ? "Accounts connected and prior Practice history shared." : "Accounts connected.")
       : result.connection_id
@@ -4504,12 +4519,18 @@ function AccountSettings({ profile, onProfileRefresh }) {
   };
 
   const respondToAccountTask = async (task) => {
-    const shareHistory = !!shareHistoryChoices[task.connection_id];
-    const result = await db.respondAccountConnection(task.connection_id, true, shareHistory);
-    if (result.error) setAccountCodeMessage("That connection request could not be approved.");
-    else setAccountCodeMessage(result.status === "connected_and_shared"
-      ? `Accounts connected and ${task.match_count} prior match(es) were shared.`
-      : "Accounts connected. Prior history was not shared.");
+    const result = await db.respondAccountConnection(task.connection_id, true, false);
+    if (result.error) {
+      setAccountCodeMessage("That connection request could not be approved.");
+    } else {
+      const selectedKeys = shareHistoryChoices[task.connection_id] ?? [];
+      const consent = await db.approveAccountConnectionHistoryGroups(task.connection_id, selectedKeys);
+      setAccountCodeMessage(consent.error
+        ? "Accounts connected, but history-group consent could not be saved. Please retry."
+        : consent.shared_group_count > 0
+          ? `Accounts connected. ${consent.shared_group_count} mutually approved identity group(s) were shared.`
+          : "Accounts connected. No prior history was shared yet."); 
+    }
     setShareHistoryChoices(current => {
       const next = { ...current };
       delete next[task.connection_id];
@@ -4689,14 +4710,15 @@ function AccountSettings({ profile, onProfileRefresh }) {
           {(accountHistoryPreview.groups ?? []).length === 0
             ? <div style={{fontSize:11,color:"#9A9A9A",marginTop:7}}>No likely prior Practice history was found. You can still connect the accounts.</div>
             : (accountHistoryPreview.groups ?? []).map(group => <div key={group.identity_key} style={{padding:"7px 0",borderTop:"1px solid #292929",marginTop:6}}>
-                <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:11,color:"#D0D0D0"}}><strong>{group.identity_name}</strong><span>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span></div>
+                <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#D0D0D0"}}><input type="checkbox" checked={requestHistoryGroupChoices.includes(group.identity_key)} onChange={e=>setRequestHistoryGroupChoices(current=>e.target.checked?[...current,group.identity_key]:current.filter(key=>key!==group.identity_key))} /><strong>{group.identity_name}</strong><span style={{marginLeft:"auto"}}>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span></label>
                 {(group.examples ?? []).map(example => <div key={example.practice_game_id} style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#888",paddingTop:3}}>
                   <span>{example.played_at ? new Date(example.played_at).toLocaleDateString() : "Date unavailable"}</span><span>{example.my_score ?? 0}–{example.opponent_score ?? 0}</span>
                 </div>)}
               </div>)}
+          <div style={{fontSize:10.5,color:"#9A9A9A",marginTop:7}}>Select only the identity groups you approve sharing. The other account must independently approve each same group. You can continue without selecting any.</div>
           <div style={{display:"flex",gap:7,marginTop:9}}>
             <button className="btn-secondary" style={{flex:1}} onClick={() => { setAccountHistoryPreview(null); setAccountCodeHasHistory(false); }}>Back</button>
-            <button className="btn-primary" style={{flex:1}} onClick={() => submitAccountCodeConnection(true)} disabled={accountCodeBusy}>Continue with these groups</button>
+            <button className="btn-primary" style={{flex:1}} onClick={() => submitAccountCodeConnection(true)} disabled={accountCodeBusy}>Continue</button>
           </div>
         </div>}
         {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
@@ -4713,20 +4735,18 @@ function AccountSettings({ profile, onProfileRefresh }) {
                   <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible prior player identities</div>
                   <div style={{fontSize:10,color:"#888",lineHeight:1.4,marginBottom:6}}>Matches are grouped by the saved opponent identity. Review these groups rather than approving games one at a time.</div>
                   {(task.history_preview ?? []).map(group => <div key={group.identity_key} style={{padding:"6px 0",borderTop:"1px solid #292929"}}>
-                    <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:11,color:"#D0D0D0"}}>
+                    <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#D0D0D0"}}>
+                      <input type="checkbox" checked={(shareHistoryChoices[task.connection_id] ?? []).includes(group.identity_key)} onChange={e=>setShareHistoryChoices(current=>({...current,[task.connection_id]:e.target.checked?[...(current[task.connection_id] ?? []),group.identity_key]:(current[task.connection_id] ?? []).filter(key=>key!==group.identity_key)}))} />
                       <strong>{group.identity_name || "Practice opponent"}</strong>
-                      <span style={{flexShrink:0,color:"#A8A8A8"}}>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span>
-                    </div>
+                      <span style={{marginLeft:"auto",flexShrink:0,color:"#A8A8A8"}}>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span>
+                    </label>
                     {(group.examples ?? []).map(example => <div key={example.practice_game_id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10,color:"#888",padding:"3px 0"}}>
                       <span>{example.played_at ? new Date(example.played_at).toLocaleDateString() : "Date unavailable"}{example.game_type ? ` · ${example.game_type}` : ""}</span>
                       <span style={{flexShrink:0,color:"#B8B8B8",fontVariantNumeric:"tabular-nums"}}>{example.my_score ?? 0}–{example.opponent_score ?? 0}</span>
                     </div>)}
                   </div>)}
                 </div>
-                <label style={{display:"flex",gap:7,alignItems:"center",fontSize:11,color:"#B8B8B8",marginTop:7}}>
-                  <input type="checkbox" checked={!!shareHistoryChoices[task.connection_id]} onChange={e=>setShareHistoryChoices(current=>({...current,[task.connection_id]:e.target.checked}))} />
-                  Confirm and share these prior identity groups
-                </label>
+                <div style={{fontSize:10.5,color:"#9A9A9A",marginTop:7}}>Only groups you select and the other account independently selects will be shared. You can connect without sharing prior history.</div>
               </>}
             </div>
             {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
