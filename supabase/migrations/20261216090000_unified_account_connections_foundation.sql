@@ -796,13 +796,6 @@ where d.opponent_player_num = p.player_num
   and p.id <> d.created_by
   and d.participant_low_id is null;
 
-create policy practice_dno_progressions_select_participant
-  on public.practice_dno_progressions for select to authenticated
-  using (
-    participant_low_id = (select auth.uid())
-    or participant_high_id = (select auth.uid())
-  );
-
 -- Writes and deletes continue through the existing owner policy or the
 -- participant-validating security-definer RPCs; do not grant broad row writes
 -- to the second participant merely because they can see the progression.
