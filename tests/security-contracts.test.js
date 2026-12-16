@@ -575,7 +575,7 @@ describe("league player identity claim onboarding", () => {
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).toContain("Identity &amp; Connections");
     expect(accountSettings).toContain("Other player's Account Code");
-    expect(accountSettings).toContain("Captain-issued IBA player linking code");
+    expect(accountSettings).toContain("Your IBA Player ID");
     expect(accountSettings).toContain("Connect Account");
     expect(accountSettings).not.toContain("Redeem a Linking Code");
     expect(accountSettings).not.toContain("Create Linking Codes");
@@ -590,7 +590,7 @@ describe("league player identity claim onboarding", () => {
     expect(db).toContain('rpc("submit_account_connection"');
     expect(db).toContain("claimInviteCode");
     expect(admin).toContain("Your Account Code");
-    expect(admin).toContain("Captain-issued IBA player linking code");
+    expect(admin).toContain("Your IBA Player ID");
     expect(admin).toContain("same account");
     expect(migration).toContain("public.preview_account_connection_history");
     expect(db).toContain("PLAYER_NAME_MISMATCH");
@@ -605,7 +605,7 @@ describe("unified Account Code connection workflow", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
     expect(admin).toContain("Other player's Account Code");
-    expect(admin).toContain("Captain-issued IBA player linking code");
+    expect(admin).toContain("Your IBA Player ID");
     expect(admin).toContain("Connect Account");
     expect(migration).toContain("public.submit_account_connection");
     expect(migration).toContain("public.preview_account_connection_history");
@@ -742,7 +742,7 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(practice).not.toContain("Claim a Practice Identity");
     expect(admin).toContain("Identity &amp; Connections");
     expect(admin).toContain("Other player's Account Code");
-    expect(admin).toContain("Captain-issued IBA player linking code");
+    expect(admin).toContain("Your IBA Player ID");
     expect(admin).toContain("Practice-only users can leave this blank.");
     expect(admin).not.toContain("Create Linking Codes");
     expect(admin).not.toContain("Redeem a Linking Code");
@@ -1470,7 +1470,7 @@ describe("IBA identity verification in Account Code flow", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
     expect(db).toContain("claimInviteCode");
-    expect(admin).toContain("Captain-issued IBA player linking code");
+    expect(admin).toContain("Your IBA Player ID");
     expect(migration).toContain("public.preview_account_connection_history");
     expect(migration).toContain("public.preview_account_connection_history");
     expect(db).toContain("PLAYER_ALREADY_CLAIMED");
@@ -1483,7 +1483,7 @@ describe("unified Account Code profile workflow", () => {
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
     expect(admin).toContain("Other player's Account Code");
-    expect(admin).toContain("Captain-issued IBA player linking code");
+    expect(admin).toContain("Your IBA Player ID");
     expect(admin).toContain("Connect Account");
     expect(db).toContain('rpc("submit_account_connection"');
   });
@@ -2003,7 +2003,7 @@ describe("unified account and practice participant contracts", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
     expect(admin).toContain("Your Account Code");
-    expect(admin).toContain("Captain-issued IBA player linking code");
+    expect(admin).toContain("Your IBA Player ID");
     expect(admin).toContain("Connect Account");
     expect(migration).toContain("public.submit_account_connection");
     expect(migration).toContain("public.preview_account_connection_history");
