@@ -940,23 +940,10 @@ as $$
     coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
     p.username, c.history_match_count,
     coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'identity_key', grouped.identity_key,
-        'identity_name', grouped.identity_name,
-        'match_count', grouped.match_count,
-        'latest_played_at', grouped.latest_played_at,
-        'examples', grouped.examples
-      ) order by grouped.latest_played_at desc, grouped.identity_name)
-      from (
+      with candidates as (
         select
-          case
-            when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
-            when coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')) is not null
-              then 'name:' || lower(regexp_replace(trim(coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')), '\\s+', ' ', 'g'))
-            else 'game:' || g.id::text
-          end as identity_key,
-          g.opponent_id,
-          g.opponent_player_num,
+          g.id, g.created_by, g.opponent_id, g.opponent_player_num,
+          g.completed_at, g.created_at, g.game_type, g.my_score, g.opponent_score,
           coalesce(
             nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
             nullif(trim(o.display_name), ''),
@@ -965,53 +952,12 @@ as $$
               then 'IBA player #' || g.opponent_player_num
               else 'Practice opponent' end
           ) as identity_name,
-          count(distinct g.id)::integer as match_count,
-          max(coalesce(g.completed_at, g.created_at)) as latest_played_at,
-          (
-            select jsonb_agg(jsonb_build_object(
-              'practice_game_id', sample.id,
-              'played_at', coalesce(sample.completed_at, sample.created_at),
-              'game_type', sample.game_type,
-              'my_score', sample.my_score,
-              'opponent_score', sample.opponent_score
-            ) order by coalesce(sample.completed_at, sample.created_at) desc, sample.id)
-            from (
-              select g2.id, g2.completed_at, g2.created_at, g2.game_type,
-                g2.my_score, g2.opponent_score
-              from public.practice_games g2
-              where g2.practice_type = 'opponent'
-                and g2.created_by in (c.profile_low_id, c.profile_high_id)
-                and (
-                  (g.opponent_player_num is not null and g2.opponent_player_num = g.opponent_player_num)
-                  or (
-                    g.opponent_player_num is null
-                    and g2.opponent_player_num is null
-                    and lower(regexp_replace(trim(coalesce(
-                      nullif(trim(concat_ws(' ', (
-                        select o2.first_name from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by
-                      ), (
-                        select o2.last_name from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by
-                      )), '')),
-                      (select nullif(trim(o2.display_name), '') from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by),
-                      (select nullif(trim(o2.name), '') from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by),
-                      ''
-                    )), '\\s+', ' ', 'g')) =
-                    lower(regexp_replace(trim(coalesce(
-                      nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-                      nullif(trim(o.display_name), ''),
-                      nullif(trim(o.name), ''),
-                      ''
-                    )), '\\s+', ' ', 'g'))
-                  )
-                )
-                and (
-                  g2.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
-                  or g2.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}'::uuid[]))
-                )
-              order by coalesce(g2.completed_at, g2.created_at) desc, g2.id
-              limit 3
-            ) sample
-          ) as examples
+          case
+            when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
+            when coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')) is not null
+              then 'name:' || lower(regexp_replace(trim(coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')), '\\s+', ' ', 'g'))
+            else 'game:' || g.id::text
+          end as identity_key
         from public.practice_games g
         left join public.practice_opponents o
           on o.id = g.opponent_id and o.created_by = g.created_by
@@ -1021,9 +967,40 @@ as $$
             g.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
             or g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}'::uuid[]))
           )
-        group by g.opponent_id, g.opponent_player_num,
-          o.first_name, o.last_name, o.display_name, o.name
-      ) grouped
+      ),
+      grouped as (
+        select
+          candidate.identity_key,
+          min(candidate.identity_name) as identity_name,
+          count(distinct candidate.id)::integer as match_count,
+          max(coalesce(candidate.completed_at, candidate.created_at)) as latest_played_at
+        from candidates candidate
+        group by candidate.identity_key
+      )
+      select jsonb_agg(jsonb_build_object(
+        'identity_key', grouped.identity_key,
+        'identity_name', grouped.identity_name,
+        'match_count', grouped.match_count,
+        'latest_played_at', grouped.latest_played_at,
+        'examples', (
+          select jsonb_agg(jsonb_build_object(
+            'practice_game_id', sample.id,
+            'played_at', coalesce(sample.completed_at, sample.created_at),
+            'game_type', sample.game_type,
+            'my_score', sample.my_score,
+            'opponent_score', sample.opponent_score
+          ) order by coalesce(sample.completed_at, sample.created_at) desc, sample.id)
+          from (
+            select candidate.id, candidate.completed_at, candidate.created_at,
+              candidate.game_type, candidate.my_score, candidate.opponent_score
+            from candidates candidate
+            where candidate.identity_key = grouped.identity_key
+            order by coalesce(candidate.completed_at, candidate.created_at) desc, candidate.id
+            limit 3
+          ) sample
+        )
+      ) order by grouped.latest_played_at desc, grouped.identity_name)
+      from grouped
     ), '[]'::jsonb),
     case when c.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
     c.created_at
