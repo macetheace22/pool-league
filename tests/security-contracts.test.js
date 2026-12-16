@@ -1951,6 +1951,18 @@ describe("League Track-a-Rack privacy boundary", () => {
 
 
 describe("unified account and practice participant contracts", () => {
+  it("preserves existing shared and explicitly linked practice participants without name guessing", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("select g.id, g.created_by, 'creator_side'");
+    expect(migration).toContain("select g.id, g.shared_with_profile_id, 'opponent_side'");
+    expect(migration).toContain("o.linked_profile_id is not null");
+    expect(migration).toContain("and o.linked_profile_id <> g.created_by");
+    expect(migration).toContain("Never infer identity from a display name or player number.");
+    expect(migration).toContain("participant_low_id = least(d.created_by");
+    expect(migration).toContain("participant_high_id = greatest(d.created_by");
+  });
+
+
   it("uses stable account codes independently of IBA player identity", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(migration).toContain("profiles_account_code_key");
