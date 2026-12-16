@@ -4338,6 +4338,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [username, setUsername] = useState(profile.username);
   const [phone, setPhone]       = useState(profile.phone_number ?? "");
   const [playerNum, setPlayerNum] = useState(profile.player_num ?? "");
+  const [editingPlayerNum, setEditingPlayerNum] = useState(false);
   const [savingPlayerNum, setSavingPlayerNum] = useState(false);
   const [ibaPlayerNum, setIbaPlayerNum] = useState("");
   const [claimingIbaPlayerNum, setClaimingIbaPlayerNum] = useState(false);
@@ -4637,6 +4638,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
       return;
     }
     setError(""); setSuccess("Player number updated."); setTimeout(()=>setSuccess(""),2500);
+    setEditingPlayerNum(false);
     if (onProfileRefresh) await onProfileRefresh();
   };
   const claimIbaPlayerNumber = async () => {
@@ -4818,8 +4820,11 @@ function AccountSettings({ profile, onProfileRefresh }) {
             <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
               <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>Manager-only correction for your own player-number link.</div>
               <div style={{display:"flex",flexDirection:"column",gap:9,alignItems:"stretch"}}>
-                <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={playerNum} onChange={e=>setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Your league player number" style={{textAlign:"center"}}/>
-                <button className="btn-secondary" style={{width:"100%"}} onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+                <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={playerNum} onFocus={()=>setEditingPlayerNum(true)} onChange={e=>setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Your league player number" style={{textAlign:"center"}}/>
+                {editingPlayerNum && <div style={{display:"flex",gap:8}}>
+                  <button className="btn-secondary" style={{flex:1}} onClick={()=>{setPlayerNum(profile.player_num ?? "");setEditingPlayerNum(false);}} disabled={savingPlayerNum}>Cancel</button>
+                  <button className="btn-secondary" style={{flex:1}} onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+                </div>}
               </div>
             </div>
           </div>
