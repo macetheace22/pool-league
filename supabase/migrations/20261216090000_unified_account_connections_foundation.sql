@@ -1784,3 +1784,61 @@ create policy practice_games_select_participant
 
 -- Creator-write compatibility is temporary; scoring, editing, wager, and delete
 -- RPCs must be migrated before the legacy write policy and columns are removed.
+
+
+-- One atomic submission for account connection and optional IBA identity claim.
+-- The roster invite remains the proof of league identity; this wrapper ensures
+-- the identity claim and account request either both succeed or both roll back.
+create or replace function public.submit_account_connection(
+  p_account_code text default null,
+  p_iba_invite_code text default null,
+  p_has_existing_history boolean default false
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_claim_role text := null;
+  v_claim_team_id uuid := null;
+  v_player_num text := null;
+  v_connection record;
+begin
+  if v_me is null then raise exception 'Authentication required'; end if;
+  if nullif(trim(p_account_code), '') is null
+     and nullif(trim(p_iba_invite_code), '') is null then
+    raise exception 'ACCOUNT_CODE_OR_IBA_CODE_REQUIRED';
+  end if;
+
+  if nullif(trim(p_iba_invite_code), '') is not null then
+    select claimed.role, claimed.team_id
+      into v_claim_role, v_claim_team_id
+    from public.claim_invite_code(trim(p_iba_invite_code)) claimed;
+
+    select p.player_num into v_player_num
+    from public.profiles p where p.id = v_me;
+  end if;
+
+  if nullif(trim(p_account_code), '') is not null then
+    select * into v_connection
+    from public.request_account_connection(
+      p_account_code,
+      coalesce(p_has_existing_history, false)
+    );
+  end if;
+
+  return jsonb_build_object(
+    'player_num', v_player_num,
+    'role', v_claim_role,
+    'team_id', v_claim_team_id,
+    'connection_id', case when nullif(trim(p_account_code), '') is null then null else v_connection.connection_id end,
+    'connection_status', case when nullif(trim(p_account_code), '') is null then null else v_connection.connection_status end,
+    'history_match_count', case when nullif(trim(p_account_code), '') is null then 0 else v_connection.match_count end
+  );
+end;
+$$;
+
+revoke all on function public.submit_account_connection(text, text, boolean) from public, anon;
+grant execute on function public.submit_account_connection(text, text, boolean) to authenticated;
