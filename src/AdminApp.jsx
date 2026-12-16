@@ -4519,8 +4519,11 @@ function AccountSettings({ profile, onProfileRefresh }) {
   };
 
   const respondToAccountTask = async (task) => {
-    const result = await db.respondAccountConnection(task.connection_id, true, false);
-    if (result.error) {
+    const alreadyConnected = task.task_status === "history_consent";
+    const connection = alreadyConnected
+      ? { error: null }
+      : await db.respondAccountConnection(task.connection_id, true, false);
+    if (connection.error) {
       setAccountCodeMessage("That connection request could not be approved.");
     } else {
       const selectedKeys = shareHistoryChoices[task.connection_id] ?? [];
@@ -4528,8 +4531,10 @@ function AccountSettings({ profile, onProfileRefresh }) {
       setAccountCodeMessage(consent.error
         ? "Accounts connected, but history-group consent could not be saved. Please retry."
         : consent.shared_group_count > 0
-          ? `Accounts connected. ${consent.shared_group_count} mutually approved identity group(s) were shared.`
-          : "Accounts connected. No prior history was shared yet."); 
+          ? `${alreadyConnected ? "History updated." : "Accounts connected."} ${consent.shared_group_count} mutually approved identity group(s) shared.`
+          : alreadyConnected
+            ? "Your history choices were saved. No additional history was shared."
+            : "Accounts connected. No prior history was shared yet.");
     }
     setShareHistoryChoices(current => {
       const next = { ...current };
@@ -4750,8 +4755,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
               </>}
             </div>
             {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
-              <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label="Approve account connection">Connect</button>
-              <button className="btn-icon" onClick={() => declineAccountTask(task)}>Decline</button>
+              <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label={task.task_status === "history_consent" ? "Save history choices" : "Approve account connection"}>{task.task_status === "history_consent" ? "Save" : "Connect"}</button>
+              {task.task_status !== "history_consent" && <button className="btn-icon" onClick={() => declineAccountTask(task)}>Decline</button>}
             </div> : <span className="list-row__sub">Pending</span>}
           </div>)}
         </div>}
