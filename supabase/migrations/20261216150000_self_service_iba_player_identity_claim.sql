@@ -71,7 +71,7 @@ begin
   select auth.uid(), roster.team_id
   from public.rosters roster
   where roster.player_num = v_num
-  on conflict (profile_id, team_id) where ended_at is null do nothing;
+  on conflict do nothing;
 
   return true;
 end;
