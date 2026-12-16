@@ -652,6 +652,11 @@ begin
         )
     where c.id = v_existing.id
     returning * into v_existing;
+  elsif v_existing.status = 'pending' and v_existing.requested_by = v_me and not p_has_existing_history then
+    update public.account_connections
+    set legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}', history_match_count = 0
+    where id = v_existing.id
+    returning * into v_existing;
   elsif v_existing.status = 'connected' and p_has_existing_history
     and (v_existing.history_pending_for is null or v_existing.history_pending_for = v_me) then
     update public.account_connections c
@@ -764,7 +769,12 @@ as $$
     case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
     coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
     p.username, c.history_match_count,
-    case when c.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
+    case
+      when c.status = 'connected' then
+        case when c.history_requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end
+      when c.requested_by = (select auth.uid()) then 'outgoing'
+      else 'incoming'
+    end,
     c.created_at
   from public.account_connections c
   join public.profiles p on p.id = case
