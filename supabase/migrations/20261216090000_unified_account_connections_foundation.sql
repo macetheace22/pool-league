@@ -1015,6 +1015,149 @@ $$;
 revoke all on function public.list_account_connection_tasks() from public, anon;
 grant execute on function public.list_account_connection_tasks() to authenticated;
 
+-- Preview the exact legacy identity groups before an Account Code exchange.
+-- This is read-only: names and IBA numbers discover candidates, never grant access.
+create or replace function public.preview_account_connection_history(p_account_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_me uuid := auth.uid();
+  v_other uuid;
+  v_me_name text;
+  v_other_name text;
+  v_me_num text;
+  v_other_num text;
+  v_result jsonb;
+begin
+  if v_me is null then raise exception 'Authentication required'; end if;
+  select p.id, nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.player_num
+    into v_other, v_other_name, v_other_num
+  from public.profiles p
+  where upper(trim(p.account_code)) = upper(trim(p_account_code))
+    and p.is_active is true;
+  if v_other is null then raise exception 'ACCOUNT_CODE_NOT_FOUND'; end if;
+  if v_other = v_me then raise exception 'CANNOT_CONNECT_SELF'; end if;
+  select nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.player_num
+    into v_me_name, v_me_num
+  from public.profiles p where p.id = v_me;
+
+  with opponent_candidates as (
+    select o.id
+    from public.practice_opponents o
+    where (
+      (o.created_by = v_me and lower(regexp_replace(trim(coalesce(
+        nullif(trim(o.name), ''),
+        nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+        nullif(trim(o.display_name), '')
+      )), '\s+', ' ', 'g')) = lower(regexp_replace(trim(v_other_name), '\s+', ' ', 'g')))
+      or
+      (o.created_by = v_other and lower(regexp_replace(trim(coalesce(
+        nullif(trim(o.name), ''),
+        nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+        nullif(trim(o.display_name), '')
+      )), '\s+', ' ', 'g')) = lower(regexp_replace(trim(v_me_name), '\s+', ' ', 'g')))
+    )
+      and (o.linked_profile_id is null or o.linked_profile_id in (v_me, v_other))
+  ),
+  candidates as (
+    select
+      g.id, g.completed_at, g.created_at, g.game_type, g.my_score, g.opponent_score,
+      coalesce(
+        nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+        nullif(trim(o.display_name), ''),
+        nullif(trim(o.name), ''),
+        nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), ''),
+        case when g.opponent_player_num is not null then 'IBA player #' || g.opponent_player_num
+             else 'Practice opponent' end
+      ) as identity_name,
+      case
+        when coalesce(
+          nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+          nullif(trim(o.display_name), ''),
+          nullif(trim(o.name), ''),
+          nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), '')
+        ) is not null
+        then 'name:' || lower(regexp_replace(trim(coalesce(
+          nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+          nullif(trim(o.display_name), ''),
+          nullif(trim(o.name), ''),
+          nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), '')
+        )), '\s+', ' ', 'g'))
+        when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
+        else 'game:' || g.id::text
+      end as identity_key
+    from public.practice_games g
+    left join public.practice_opponents o
+      on o.id = g.opponent_id and o.created_by = g.created_by
+    left join public.profiles player_profile
+      on player_profile.player_num = g.opponent_player_num
+      and player_profile.is_active is true
+      and (select count(*) from public.profiles p2
+           where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1
+    where g.practice_type = 'opponent'
+      and g.created_by in (v_me, v_other)
+      and (
+        g.opponent_id in (select id from opponent_candidates)
+        or (
+          g.opponent_player_num is not null
+          and (
+            (g.created_by = v_me and v_other_num is not null and g.opponent_player_num = v_other_num)
+            or (g.created_by = v_other and v_me_num is not null and g.opponent_player_num = v_me_num)
+          )
+          and (select count(*) from public.profiles p2
+               where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1
+        )
+      )
+      and (g.shared_with_profile_id is null or g.shared_with_profile_id =
+        case when g.created_by = v_me then v_other else v_me end)
+  ),
+  grouped as (
+    select identity_key, min(identity_name) as identity_name,
+      count(distinct id)::integer as match_count,
+      max(coalesce(completed_at, created_at)) as latest_played_at
+    from candidates
+    group by identity_key
+  )
+  select jsonb_build_object(
+    'other_profile_id', v_other,
+    'match_count', coalesce((select sum(match_count)::integer from grouped), 0),
+    'groups', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'identity_key', grouped.identity_key,
+        'identity_name', grouped.identity_name,
+        'match_count', grouped.match_count,
+        'latest_played_at', grouped.latest_played_at,
+        'examples', (
+          select jsonb_agg(jsonb_build_object(
+            'practice_game_id', sample.id,
+            'played_at', coalesce(sample.completed_at, sample.created_at),
+            'game_type', sample.game_type,
+            'my_score', sample.my_score,
+            'opponent_score', sample.opponent_score
+          ) order by coalesce(sample.completed_at, sample.created_at) desc, sample.id)
+          from (
+            select candidates.id, candidates.completed_at, candidates.created_at,
+              candidates.game_type, candidates.my_score, candidates.opponent_score
+            from candidates
+            where candidates.identity_key = grouped.identity_key
+            order by coalesce(candidates.completed_at, candidates.created_at) desc, candidates.id
+            limit 3
+          ) sample
+        )
+      ) order by grouped.latest_played_at desc, grouped.identity_name)
+      from grouped
+    ), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end;
+$;
+
+revoke all on function public.preview_account_connection_history(text) from public, anon;
+grant execute on function public.preview_account_connection_history(text) to authenticated;
+
 create or replace function public.list_my_connected_accounts()
 returns table(profile_id uuid, display_name text, username text, player_num text)
 language sql
