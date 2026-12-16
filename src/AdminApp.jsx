@@ -4818,7 +4818,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
             <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
               <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>Manager-only correction for your own player-number link.</div>
               <div style={{display:"flex",flexDirection:"column",gap:9,alignItems:"stretch"}}>
-                <input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number" style={{textAlign:"center"}}/>
+                <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={playerNum} onChange={e=>setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Your league player number" style={{textAlign:"center"}}/>
                 <button className="btn-secondary" style={{width:"100%"}} onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
               </div>
             </div>
