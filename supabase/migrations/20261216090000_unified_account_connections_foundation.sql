@@ -235,11 +235,16 @@ set history_shared_at = coalesce(mp.history_shared_at, now())
 from public.practice_games g
 where g.id = mp.practice_game_id
   and g.practice_type = 'opponent'
-  and (g.shared_with_profile_id = mp.profile_id or
-       (g.created_by = mp.profile_id and exists (
-         select 1 from public.practice_match_participants other_mp
-         where other_mp.practice_game_id = g.id and other_mp.profile_id <> mp.profile_id
-       )));
+  and (
+    g.shared_with_profile_id = mp.profile_id
+    or exists (
+      select 1
+      from public.practice_opponents o
+      where o.id = g.opponent_id
+        and o.created_by = g.created_by
+        and o.linked_profile_id = mp.profile_id
+    )
+  );
 
 -- Maintain the participant ledger for all newly-created sessions and for
 -- existing sessions when an explicit legacy opponent link is approved.
@@ -1435,11 +1440,13 @@ create policy practice_games_update_participant
     select 1 from public.practice_match_participants p
     where p.practice_game_id = practice_games.id
       and p.profile_id = (select auth.uid())
+      and (practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null)
   ))
   with check (exists (
     select 1 from public.practice_match_participants p
     where p.practice_game_id = practice_games.id
       and p.profile_id = (select auth.uid())
+      and (practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null)
   ));
 create policy practice_games_delete_participant
   on public.practice_games for delete to authenticated
@@ -1447,6 +1454,7 @@ create policy practice_games_delete_participant
     select 1 from public.practice_match_participants p
     where p.practice_game_id = practice_games.id
       and p.profile_id = (select auth.uid())
+      and (practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null)
   ));
 
 drop policy if exists "read linked practice games" on public.practice_games;
