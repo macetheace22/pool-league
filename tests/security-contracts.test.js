@@ -1946,3 +1946,65 @@ describe("League Track-a-Rack privacy boundary", () => {
     expect(sql).not.toMatch(/context_type\s*=\s*'live_match'[\\s\\S]{0,500}current_role_name\(\)\s*=\s*'manager'/);
   });
 });
+
+
+describe("unified account and practice participant contracts", () => {
+  it("uses stable account codes independently of IBA player identity", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("profiles_account_code_key");
+    expect(migration).toContain("public.generate_account_code()");
+    expect(migration).toContain("public.request_account_connection");
+    expect(migration).toContain("public.respond_account_connection");
+    expect(migration).toContain("public.ensure_my_account_code");
+    expect(migration).not.toContain("drop column player_num");
+  });
+
+  it("requires a recipient approval or reciprocal code entry to connect accounts", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("v_existing.requested_by <> v_me");
+    expect(migration).toContain("set status = 'connected', connected_at = now()");
+    expect(migration).toContain("c.requested_by <> v_me");
+    expect(migration).toContain("public.respond_account_connection");
+  });
+
+  it("stores match participants separately from creator audit metadata", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("create table if not exists public.practice_match_participants");
+    expect(migration).toContain("unique (practice_game_id, profile_id)");
+    expect(migration).toContain("public.sync_practice_game_participants");
+    expect(migration).toContain("public.list_practice_match_participants");
+    expect(migration).toContain("where p.practice_game_id = practice_games.id");
+    expect(migration).toContain("and p.profile_id = (select auth.uid())");
+  });
+
+  it("loads completed and unfinished practice history by participant membership", () => {
+    const db = read("src/db.js");
+    const start = db.indexOf("async function listParticipantPracticeGames");
+    const end = db.indexOf("export async function getPracticeExportData", start);
+    const fn = db.slice(start, end);
+    expect(fn).toContain('from("practice_match_participants")');
+    expect(fn).toContain('.eq("profile_id", profileId)');
+    expect(fn).toContain('from("practice_games")');
+    expect(fn).toContain('rpc("list_practice_match_participants"');
+    expect(fn).not.toContain('.eq("created_by", profileId)');
+  });
+
+  it("keeps Account Code lookup separate from official IBA player-number verification", () => {
+    const db = read("src/db.js");
+    const admin = read("src/AdminApp.jsx");
+    expect(db).toContain('rpc("request_account_connection"');
+    expect(db).toContain('rpc("claim_invite_code"');
+    expect(admin).toContain("Your Account Code");
+    expect(admin).toContain("Save Player Number");
+    expect(admin).toContain("Connect using their Account Code");
+  });
+
+  it("does not expose the signed-in account code while viewing another profile", () => {
+    const db = read("src/db.js");
+    const start = db.indexOf("export async function getProfile(userId)");
+    const end = db.indexOf("\nexport ", start + 10);
+    const fn = db.slice(start, end);
+    expect(fn).toContain('supabase.auth.getUser()');
+    expect(fn).toContain("authData?.user?.id === userId");
+  });
+});
