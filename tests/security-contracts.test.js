@@ -574,7 +574,7 @@ describe("league player identity claim onboarding", () => {
     expect(admin).toContain("This is your league-wide player identity");
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).toContain("Identity &amp; Connections");
-    expect(accountSettings).toContain("Other player's Account Code");
+    expect(accountSettings).toContain("OTHER PLAYER'S ACCOUNT CODE");
     expect(accountSettings).toContain("YOUR IBA PLAYER ID");
     expect(accountSettings).toContain("Connect Account");
     expect(accountSettings).not.toContain("Redeem a Linking Code");
@@ -604,7 +604,7 @@ describe("unified Account Code connection workflow", () => {
     const admin = read("src/AdminApp.jsx");
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
-    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("OTHER PLAYER'S ACCOUNT CODE");
     expect(admin).toContain("YOUR IBA PLAYER ID");
     expect(admin).toContain("Connect Account");
     expect(migration).toContain("public.submit_account_connection");
@@ -741,7 +741,7 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(practice).not.toContain("Practice Identity Requests");
     expect(practice).not.toContain("Claim a Practice Identity");
     expect(admin).toContain("Identity &amp; Connections");
-    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("OTHER PLAYER'S ACCOUNT CODE");
     expect(admin).toContain("YOUR IBA PLAYER ID");
     expect(admin).toContain("Practice-only players can leave this blank.");
     expect(admin).not.toContain("Create Linking Codes");
@@ -1482,7 +1482,7 @@ describe("unified Account Code profile workflow", () => {
   it("keeps Account Code and IBA verification in the unified Profile area", () => {
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
-    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("OTHER PLAYER'S ACCOUNT CODE");
     expect(admin).toContain("YOUR IBA PLAYER ID");
     expect(admin).toContain("Connect Account");
     expect(db).toContain('rpc("submit_account_connection"');
