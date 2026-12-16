@@ -579,7 +579,7 @@ describe("league player identity claim onboarding", () => {
     expect(accountSettings).toContain("Connect Account");
     expect(accountSettings).not.toContain("Redeem a Linking Code");
     expect(accountSettings).not.toContain("Create Linking Codes");
-    expect(admin).toContain("Practice-only users can leave this blank.");
+    expect(admin).toContain("Practice-only players can leave this blank.");
     expect(db).toContain("submitAccountConnection");
   });
 
@@ -591,7 +591,7 @@ describe("league player identity claim onboarding", () => {
     expect(db).toContain("claimInviteCode");
     expect(admin).toContain("Your Account Code");
     expect(admin).toContain("Your IBA Player ID");
-    expect(admin).toContain("same account");
+    expect(admin).toContain("This does not connect two accounts or share Practice history by itself.");
     expect(migration).toContain("public.preview_account_connection_history");
     expect(db).toContain("PLAYER_NAME_MISMATCH");
     expect(db).toContain("PLAYER_ALREADY_CLAIMED");
@@ -743,7 +743,7 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(admin).toContain("Identity &amp; Connections");
     expect(admin).toContain("Other player's Account Code");
     expect(admin).toContain("Your IBA Player ID");
-    expect(admin).toContain("Practice-only users can leave this blank.");
+    expect(admin).toContain("Practice-only players can leave this blank.");
     expect(admin).not.toContain("Create Linking Codes");
     expect(admin).not.toContain("Redeem a Linking Code");
     expect(practice).not.toContain('> · Linked</span>');
