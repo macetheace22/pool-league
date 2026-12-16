@@ -4225,6 +4225,14 @@ export async function updateTrackRack(rackId, updates) {
  * matches are not shared until the connection is approved (or reciprocal
  * code exchange confirms the connection).
  */
+export async function previewAccountConnectionHistory(accountCode) {
+  const { data, error } = await supabase.rpc("preview_account_connection_history", {
+    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
+  });
+  if (error) return { error: error.message || "HISTORY_PREVIEW_FAILED" };
+  return data ?? { groups: [], match_count: 0 };
+}
+
 export async function submitAccountConnection({
   accountCode = "",
   hasExistingHistory = false,
