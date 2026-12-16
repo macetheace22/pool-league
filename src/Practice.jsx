@@ -12,6 +12,7 @@ import { isResumablePracticeSession } from "./activeSessionUtils";
 import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
 import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, groupPracticeHistoryEntries, practiceOpponentNet } from "./practiceOpponentShortcuts";
+import { formatPracticeHistoryDate, shouldShowSeparateGameRecord } from "./practiceHistory";
 import { nextDnoWagerAmount, prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
 
 const PRACTICE_TYPES = [
@@ -766,12 +767,12 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
           <span className="match-row__opponent" style={{display:"block"}}>
             {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
           </span>
-          <span className="match-row__meta" style={{display:"block",marginTop:3}}>
+          <span className="match-row__meta" style={{display:"block",marginTop:3,minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
             {gameTypeLabel(game.game_type)}
             {game.scoring_method ? ` · ${scoringMethodLabel(game.scoring_method)}` : ""}
             {game.practice_type !== "skills_drills" ? ` · ${game.my_score}–${game.opponent_score}` : ""}
-            {game.practice_type !== "skills_drills" ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
-            {` · ${new Date(game.completed_at || game.played_at || game.created_at).toLocaleDateString()}`}
+            {game.practice_type !== "skills_drills" && shouldShowSeparateGameRecord(game.scoring_method) ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
+            {` · ${formatPracticeHistoryDate(game.completed_at || game.played_at || game.created_at)}`}
           </span>
         </span>
         <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",minWidth:86,textAlign:"right",whiteSpace:"nowrap",fontSize:12,fontWeight:800,color:rightColor}}>{rightLabel}</span>
@@ -804,11 +805,11 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
             <span className="match-row__opponent" style={{display:"block"}}>
               Double or Nothing vs {entry.opponentName}
             </span>
-            <span className="match-row__meta" style={{display:"block"}}>
+            <span className="match-row__meta" style={{display:"block",minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
               {entry.gameType ? gameTypeLabel(entry.gameType) : "Practice"}
               {` · Sets ${entry.setsWon}–${entry.setsLost} · Games ${entry.gamesWon}–${entry.gamesLost}`}
               {entry.settled ? "" : " · In progress"}
-              {` · ${new Date(entry.timestamp).toLocaleDateString()}`}
+              {` · ${formatPracticeHistoryDate(entry.timestamp)}`}
             </span>
           </span>
           <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",minWidth:86,textAlign:"right",fontSize:12,fontWeight:800,color:resultColor,whiteSpace:"nowrap"}}>{progressionOutcome ? `${progressionOutcome} · ${resultLabel}` : resultLabel}</span>

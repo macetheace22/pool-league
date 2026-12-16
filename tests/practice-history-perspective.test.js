@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reversePracticeWinner, toLinkedPracticeGame, toPracticeResultPerspective } from "../src/practiceHistory";
+import { formatPracticeHistoryDate, reversePracticeWinner, shouldShowSeparateGameRecord, toLinkedPracticeGame, toPracticeResultPerspective } from "../src/practiceHistory";
 
 describe("linked practice history perspective", () => {
   it("reverses the session result and identifies the original creator as the opponent", () => {
@@ -22,5 +22,21 @@ describe("linked practice history perspective", () => {
     const source = { created_by: "owner-id", opponent_name: "Guest", my_score: 4, opponent_score: 2, winner: "me" };
     expect(toLinkedPracticeGame(source, {})).toMatchObject({ opponent_name: "Guest", my_score: 2, opponent_score: 4, winner: "opponent" });
     expect(source).toMatchObject({ my_score: 4, opponent_score: 2, winner: "me" });
+  });
+});
+
+
+describe("practice history compact metadata", () => {
+  it("formats history dates with a two-digit year", () => {
+    const formatted = formatPracticeHistoryDate("2026-12-15T12:00:00.000Z");
+    expect(formatted.split("/")).toHaveLength(3);
+    expect(formatted.split("/")[2]).toHaveLength(2);
+  });
+
+  it("does not repeat the game record for Race to Games", () => {
+    expect(shouldShowSeparateGameRecord("race_to_games")).toBe(false);
+    expect(shouldShowSeparateGameRecord("race_to_points")).toBe(true);
+    expect(shouldShowSeparateGameRecord("best_of_games")).toBe(true);
+    expect(shouldShowSeparateGameRecord(null)).toBe(true);
   });
 });
