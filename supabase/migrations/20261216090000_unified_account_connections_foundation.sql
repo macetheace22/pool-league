@@ -247,28 +247,59 @@ set search_path = ''
 as $$
 declare
   v_linked_profile_id uuid;
+  v_player_profile_id uuid;
+  v_player_match_count integer := 0;
 begin
-  if new.practice_type = 'opponent' and new.opponent_id is not null then
+  if new.practice_type <> 'opponent' then
+    return new;
+  end if;
+
+  -- A saved manual opponent may already point at a connected app account.
+  if new.opponent_id is not null then
     select o.linked_profile_id into v_linked_profile_id
     from public.practice_opponents o
     where o.id = new.opponent_id and o.created_by = new.created_by;
+  end if;
 
-    if v_linked_profile_id is not null and v_linked_profile_id <> new.created_by
-       and exists (
-         select 1 from public.account_connections c
-         where c.status = 'connected'
-           and new.created_by in (c.profile_low_id, c.profile_high_id)
-           and v_linked_profile_id in (c.profile_low_id, c.profile_high_id)
-       ) then
-      if new.shared_with_profile_id is null then
-        new.shared_with_profile_id := v_linked_profile_id;
-      elsif new.shared_with_profile_id <> v_linked_profile_id then
-        raise exception 'PRACTICE_OPPONENT_PARTICIPANT_MISMATCH';
-      end if;
-    else
-      new.shared_with_profile_id := null;
+  -- An IBA roster selection may not have a practice_opponents row at all.
+  -- Resolve its official player number to an account only when that number
+  -- identifies exactly one active profile; never infer from a display name.
+  if nullif(trim(new.opponent_player_num), '') is not null then
+    select count(*)::integer, (array_agg(p.id))[1]
+      into v_player_match_count, v_player_profile_id
+    from public.profiles p
+    where p.player_num = trim(new.opponent_player_num)
+      and p.is_active is true
+      and p.id <> new.created_by;
+    if v_player_match_count <> 1 then
+      v_player_profile_id := null;
     end if;
   end if;
+
+  if v_linked_profile_id is not null
+     and v_player_profile_id is not null
+     and v_linked_profile_id <> v_player_profile_id then
+    raise exception 'PRACTICE_OPPONENT_PARTICIPANT_MISMATCH';
+  end if;
+
+  v_linked_profile_id := coalesce(v_linked_profile_id, v_player_profile_id);
+
+  if v_linked_profile_id is not null
+     and exists (
+       select 1 from public.account_connections c
+       where c.status = 'connected'
+         and new.created_by in (c.profile_low_id, c.profile_high_id)
+         and v_linked_profile_id in (c.profile_low_id, c.profile_high_id)
+     ) then
+    if new.shared_with_profile_id is null then
+      new.shared_with_profile_id := v_linked_profile_id;
+    elsif new.shared_with_profile_id <> v_linked_profile_id then
+      raise exception 'PRACTICE_OPPONENT_PARTICIPANT_MISMATCH';
+    end if;
+  else
+    new.shared_with_profile_id := null;
+  end if;
+
   return new;
 end;
 $$;
@@ -277,7 +308,6 @@ drop trigger if exists practice_game_attach_connected_opponent on public.practic
 create trigger practice_game_attach_connected_opponent
 before insert on public.practice_games
 for each row execute function public.attach_connected_practice_opponent();
-
 
 -- Legacy sharing columns remain for current app readers, but they are no
 -- longer a user-controlled permission switch. New matches are shared only
@@ -911,15 +941,29 @@ as $$
     p.username, c.history_match_count,
     coalesce((
       select jsonb_agg(jsonb_build_object(
+        'identity_key', grouped.identity_key,
         'identity_name', grouped.identity_name,
         'match_count', grouped.match_count,
         'latest_played_at', grouped.latest_played_at,
         'examples', grouped.examples
-      ))
+      ) order by grouped.latest_played_at desc, grouped.identity_name)
       from (
         select
-          coalesce(nullif(trim(concat_ws(' ', other_profile.first_name, other_profile.last_name)), ''),
-            other_profile.username, 'Practice opponent') as identity_name,
+          case
+            when g.opponent_id is not null then 'opponent:' || g.opponent_id::text
+            when g.opponent_player_num is not null then 'player:' || g.opponent_player_num
+            else 'game:' || g.id::text
+          end as identity_key,
+          g.opponent_id,
+          g.opponent_player_num,
+          coalesce(
+            nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+            nullif(trim(o.display_name), ''),
+            nullif(trim(o.name), ''),
+            case when g.opponent_player_num is not null
+              then 'IBA player #' || g.opponent_player_num
+              else 'Practice opponent' end
+          ) as identity_name,
           count(distinct g.id)::integer as match_count,
           max(coalesce(g.completed_at, g.created_at)) as latest_played_at,
           (
@@ -937,6 +981,10 @@ as $$
               where g2.practice_type = 'opponent'
                 and g2.created_by in (c.profile_low_id, c.profile_high_id)
                 and (
+                  (g.opponent_id is not null and g2.opponent_id = g.opponent_id)
+                  or (g.opponent_id is null and g.opponent_player_num is not distinct from g2.opponent_player_num)
+                )
+                and (
                   g2.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
                   or g2.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}'::uuid[]))
                 )
@@ -945,15 +993,16 @@ as $$
             ) sample
           ) as examples
         from public.practice_games g
-        join public.profiles other_profile on other_profile.id =
-          case when g.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end
+        left join public.practice_opponents o
+          on o.id = g.opponent_id and o.created_by = g.created_by
         where g.practice_type = 'opponent'
           and g.created_by in (c.profile_low_id, c.profile_high_id)
           and (
             g.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
             or g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}'::uuid[]))
           )
-        group by other_profile.id, other_profile.first_name, other_profile.last_name, other_profile.username
+        group by g.opponent_id, g.opponent_player_num,
+          o.first_name, o.last_name, o.display_name, o.name
       ) grouped
     ), '[]'::jsonb),
     case when c.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
