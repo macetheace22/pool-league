@@ -3205,17 +3205,6 @@ export async function redeemAccountLinkCode(code) {
   if (result.error) return { error: result.error };
   return { type: "league", ...result };
 }
-export async function respondPracticeOpponentLink(requestId, accept) {
-  const { data, error } = await supabase.rpc("respond_practice_opponent_link", { p_request_id: requestId, p_accept: accept });
-  if (error?.message?.includes("PRACTICE_LINK_FULL_NAME_REQUIRED")) return "FULL_NAME_REQUIRED";
-  if (error?.message?.includes("PRACTICE_LINK_CONFIRMATION_REQUIRED")) return "CONFIRMATION_REQUIRED";
-  return error ? "ERROR" : data;
-}
-export async function cancelPracticeOpponentLinkRequest(requestId) {
-  const { data, error } = await supabase.rpc("cancel_practice_opponent_link_request", { p_request_id: requestId });
-  return !error && data === true;
-}
-
 // Practice creates its parent row before shot logging begins. Its UUID is
 // shared with shot_events.context_id and survives active-session restoration.
 export async function createPracticeGame(row) {
