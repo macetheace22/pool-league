@@ -561,98 +561,65 @@ describe("league player identity claim onboarding", () => {
     expect(db).toContain("league manager will need to resolve that exceptional conflict");
   });
 
-  it("keeps player identity claiming on the existing player-specific invite RPC", () => {
+  it("claims an official IBA identity through the combined Account Code submission", () => {
     const db = read("src/db.js");
-    expect(db).toContain('supabase.rpc("claim_invite_code", { p_code: code })');
-    expect(db).toContain("PLAYER_ALREADY_CLAIMED");
-    expect(db).toContain("PLAYER_NUMBER_ALREADY_LINKED");
-    expect(db).toContain("player_num: data?.[0]?.player_num ?? null");
-    expect(db).toContain("export async function redeemAccountLinkCode(code)");
+    const admin = read("src/AdminApp.jsx");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
+    expect(db).toContain("p_iba_player_num");
+    expect(admin).toContain("Your official IBA player number (optional)");
+    expect(admin).toContain("Submit Account & Identity");
+    expect(migration).toContain("public.claim_own_iba_identity");
+    expect(migration).toContain("public.validate_profile_full_name");
+    expect(migration).toContain("PLAYER_ALREADY_CLAIMED");
   });
 });
 
-describe("Section 101 practice opponent identity confirmation", () => {
-  it("keeps practice opponent link requests private and requires recipient confirmation", () => {
-    const sql = read("supabase-schema-section-101-practice-opponent-link-requests.sql");
-    expect(sql).toContain("create table if not exists public.practice_opponent_link_requests");
-    expect(sql).toContain("alter table public.practice_opponent_link_requests enable row level security");
-    expect(sql).toContain("revoke all on public.practice_opponent_link_requests from public, anon, authenticated");
-    expect(sql).toContain("grant select on public.practice_opponent_link_requests to authenticated");
-    expect(sql).not.toContain("grant select, insert, update, delete on public.practice_opponent_link_requests");
-    expect(sql).toContain("if v_owner <> (select auth.uid()) then");
-    expect(sql).toContain("create unique index if not exists practice_opponent_link_requests_one_pending_per_opponent");
-    expect(sql).toContain("r.requested_by = (select auth.uid())");
-    expect(sql).toContain("r.target_profile_id = (select auth.uid())");
-    expect(sql).toContain("if v_request.target_profile_id <> (select auth.uid()) then");
-    expect(sql).toContain("set linked_profile_id = (select auth.uid())");
-    expect(sql).toContain("set status = 'accepted', responded_at = now()");
-    expect(sql).toContain("set status = 'declined', responded_at = now()");
-    expect(sql).toContain("set status = 'cancelled', responded_at = now()");
-    expect(sql).toContain("interval '30 days'");
-    for (const signature of [
-      "request_practice_opponent_link(uuid, uuid)",
-      "list_practice_opponent_link_requests()",
-      "respond_practice_opponent_link(uuid, boolean)",
-      "cancel_practice_opponent_link_request(uuid)",
-    ]) {
-      expect(sql).toContain(`revoke all on function public.${signature} from public, anon, authenticated`);
-      expect(sql).toContain(`grant execute on function public.${signature} to authenticated`);
-    }
+describe("unified Account Code connection workflow", () => {
+  it("uses one submission for account connection and optional IBA identity verification", () => {
+    const db = read("src/db.js");
+    const admin = read("src/AdminApp.jsx");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
+    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("Your official IBA player number (optional)");
+    expect(admin).toContain("Submit Account & Identity");
+    expect(migration).toContain("public.submit_account_connection");
+    expect(migration).toContain("public.claim_own_iba_identity");
   });
 
-  it("routes practice-history identity linking through the single Account Code workflow", () => {
+  it("retires the split Practice identity and claim-code workflow", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
-    expect(db).toContain('supabase.rpc("submit_account_connection"');
-    expect(db).toContain('supabase.rpc("respond_account_connection"');
-    expect(practice).not.toContain("LinkOpponentPanel");
-    expect(practice).not.toContain("PracticeLinkCodeEntry");
-    expect(admin).toContain("Connect using their Account Code");
-    expect(admin).not.toContain("Pending Practice Identity Requests");
-    expect(admin).not.toContain("Practice history confirmation");
-    expect(migration).not.toContain("practice_history_link_confirmations");
-  });
-});
-
-
-describe("Section 102 practice opponent claim codes", () => {
-  it("creates expiring one-time claim codes and requires owner approval", () => {
-    const sql = read("supabase-schema-section-102-practice-opponent-claim-codes.sql");
-    expect(sql).toContain("create table if not exists public.practice_opponent_claim_codes");
-    expect(sql).toContain("expires_at timestamptz not null default (now() + interval '7 days')");
-    expect(sql).toContain("redeemed_at timestamptz");
-    expect(sql).toContain("revoked_at timestamptz");
-    expect(sql).toContain("revoke all on public.practice_opponent_claim_codes from public, anon, authenticated");
-    expect(sql).toContain("grant select on public.practice_opponent_claim_codes to authenticated");
-    expect(sql).toContain("where c.code::text = lower(trim(p_code))");
-    expect(sql).toContain("set redeemed_at = now()");
-    expect(sql).toContain("values (\n    v_code.opponent_id, (select auth.uid()), v_owner, (select auth.uid())");
-    expect(sql).toContain("v_request.link_profile_id");
-    expect(sql).toContain("if v_request.target_profile_id <> (select auth.uid()) then");
-    expect(sql).toContain("case when r.link_profile_id = r.requested_by then 'claim' else 'link' end");    for (const signature of [
-      "create_practice_opponent_claim_code(uuid)",
-      "redeem_practice_opponent_claim_code(text)",
+    for (const obsolete of [
+      "requestPracticeOpponentLink", "listPracticeOpponentLinkRequests",
+      "createPracticeOpponentClaimCode", "redeemPracticeOpponentClaimCode",
+      "respondPracticeOpponentLink", "cancelPracticeOpponentLinkRequest",
+      "createPracticePlayerInviteCode", "redeemAccountLinkCode",
     ]) {
-      expect(sql).toContain(`revoke all on function public.${signature} from public, anon, authenticated`);
-      expect(sql).toContain(`grant execute on function public.${signature} to authenticated`);
+      expect(db).not.toContain(obsolete);
+      expect(practice).not.toContain(obsolete);
+      expect(admin).not.toContain(obsolete);
     }
+    expect(migration).toContain("drop table if exists public.practice_opponent_link_requests cascade");
+    expect(migration).toContain("drop table if exists public.practice_opponent_claim_codes cascade");
+    expect(migration).toContain("drop trigger if exists share_practice_history_after_player_link on public.profiles");
   });
 
-  it("keeps official IBA identity claim codes separate from practice account connections", () => {
-    const db = read("src/db.js");
-    const practice = read("src/Practice.jsx");
+  it("keeps the single grouped history decision inside the pending connection task", () => {
     const admin = read("src/AdminApp.jsx");
-    expect(db).toContain('supabase.rpc("claim_invite_code"');
-    expect(db).not.toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
-    expect(admin).toContain("Connect using their Account Code");
-    expect(admin).toContain("IBA roster players");
-    expect(admin).not.toContain("Practice opponents</div>");
-    expect(practice).not.toContain("PracticeLinkCodeEntry");
+    const db = read("src/db.js");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(admin).toContain("Also share these prior matches");
+    expect(admin).toContain("task.history_preview ?? []");
+    expect(db).toContain("respondAccountConnection(connectionId, accept, shareHistory = false)");
+    expect(migration).toContain("p_share_history boolean default false");
+    expect(migration).not.toContain("practice_history_link_confirmations");
+    expect(migration).not.toContain("history_pending_for");
   });
 });
-
 
 describe("Section 103 linked practice history read access", () => {
   it("adds read-only access for linked practice identities without expanding write ownership", () => {
@@ -680,15 +647,6 @@ describe("Section 103 linked practice history read access", () => {
 });
 
 
-  it("hides the IBA invite when the selected player number is already claimed", () => {
-    const practice = read("src/Practice.jsx");
-    const db = read("src/db.js");
-    expect(db).toContain('if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };');
-    expect(practice).toContain("result?.alreadyLinked");
-    expect(practice).toContain("opponentPlayerAccountLinked");
-    expect(practice).toContain("!playerInviteChecking");
-  });
-
 describe("Section 105 account full names and identity validation", () => {
   it("requires first and last name at signup and validates player invite names before account creation", () => {
     const auth = read("src/AuthContext.jsx");
@@ -711,23 +669,14 @@ describe("Section 105 account full names and identity validation", () => {
     expect(sql).toContain("revoke all on function public.validate_profile_full_name() from public, anon, authenticated");
   });
 
-  it("keeps practice identity mutual confirmation and requires both accounts to have full names", () => {
-    const sql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
-    const practice = read("src/Practice.jsx");
-    const admin = read("src/AdminApp.jsx");
-    expect(sql).toContain("public.validate_practice_opponent_link_names()");
-    expect(sql).toContain("PRACTICE_LINK_FULL_NAME_REQUIRED");
-    expect(sql).toContain("before insert or update of linked_profile_id");
-    expect(sql).toContain("request.target_profile_id = (select auth.uid())");
-    expect(sql).toContain("PRACTICE_LINK_CONFIRMATION_REQUIRED");
-    expect(sql).toContain("set status = 'accepted', responded_at = now()");
-    expect(sql).toContain("create or replace function public.search_profiles_for_practice_link(p_query text)");
-    expect(sql).toContain("public.list_practice_opponent_link_requests_with_names()");
-    expect(admin).toContain("request.requester_full_name");
-    expect(admin).toContain("request.target_full_name");
-    expect(admin).toContain("Both accounts must have first and last names saved in Profile");
-    expect(practice).toContain("p.full_name");
-    expect(practice).toContain("they must confirm before your practice history is linked.");
+  it("removes legacy Practice identity triggers while retaining official IBA name validation", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const identitySql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
+    expect(identitySql).toContain("PLAYER_NAME_MISMATCH");
+    expect(migration).toContain("drop trigger if exists validate_practice_opponent_link_names on public.practice_opponents");
+    expect(migration).toContain("drop function if exists public.validate_practice_opponent_link_names()");
+    expect(migration).toContain("public.claim_own_iba_identity");
+    expect(migration).not.toContain("practice_opponent_link_requests");
   });
 
   it("uses full names for both sides of linked practice history without rewriting saved games", () => {
@@ -764,22 +713,18 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(admin).toContain("{p.name}{p.nickname ? ` \"${p.nickname}\"` : \"\"}");
   });
 
-  it("places Practice identity claim and request management in My Profile", () => {
+  it("places account connection and optional IBA verification together in Profile", () => {
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
     expect(practice).not.toContain("Claim a Practice Identity");
     expect(practice).not.toContain("Practice Identity Requests");
     expect(practice).toContain('to="/me">My Profile</Link>');
     expect(admin).toContain("Identity &amp; Connections");
-    expect(admin).toContain("db.redeemAccountLinkCode(linkCode)");
-    expect(admin).toContain("db.respondPracticeOpponentLink(requestId, accept)");
-    expect(admin).toContain("db.cancelPracticeOpponentLinkRequest(requestId)");
-    expect(admin).toContain("Practice identity");
-    expect(admin).toContain("IBA league identity");
+    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("Your official IBA player number (optional)");
     expect(admin).toContain("Practice-only users can leave this blank.");
-    expect(admin).toContain("Redeem a Linking Code");
-    const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
-    expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
+    expect(admin).not.toContain("Create Linking Codes");
+    expect(admin).not.toContain("Redeem a Linking Code");
     expect(practice).not.toContain('> · Linked</span>');
   });
 
