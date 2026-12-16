@@ -752,8 +752,11 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
     const hasWager = game.bet_mode !== "double_or_nothing" && Number(game.bet_amount ?? 0) > 0;
     const amount = net !== 0 ? net : (outcome === "Won" ? Number(game.bet_amount ?? 0) : outcome === "Lost" ? -Number(game.bet_amount ?? 0) : 0);
     const status = game.bet_mode === "double_or_nothing" ? dnoProgressionHistoryStatus(game) : null;
+    const dnoStatusLabel = status
+      ? status.label.replace(" · TBD", "").replace(/(Up|Down|Even)\s*\$?(\d+(?:\.\d{2})?)/, (_, direction, value) => `${direction} $${value}`)
+      : null;
     const rightLabel = status
-      ? `${outcome} · ${status.label.replace(" · TBD", "").replace(/(Up|Down|Even)\s*\$?(\d+(?:\.\d{2})?)/, (_, direction, value) => `${direction} $${value}`)}`
+      ? `${outcome} · ${/^Even$/i.test(dnoStatusLabel) ? "Even $0.00" : dnoStatusLabel}`
       : game.practice_type === "skills_drills" ? null
       : game.winner == null ? `${outcome} · ${hasWager ? `Wager $${Number(game.bet_amount).toFixed(2)}` : "$0.00"}`
       : `${outcome} · ${money(hasWager ? amount : 0)}`;
@@ -817,9 +820,11 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
         {expanded && (
           <div style={{marginLeft:12,paddingLeft:10,paddingTop:6,borderLeft:"2px solid #333"}}>
             {entry.games.map((game,index) => renderGame(game,index,true))}
-            <div style={{display:"flex",justifyContent:"space-between",gap:8,padding:"10px 4px 4px",fontSize:11,fontWeight:800}}>
-              <span>Final progression result</span>
-              <span style={{color:resultColor}}>{entry.settled ? resultLabel : "Not yet settled"}</span>
+            <div style={{display:"flex",alignItems:"center",gap:10,minHeight:62,boxSizing:"border-box",padding:"0 4px",borderTop:"1px solid #242424",fontSize:12,fontWeight:800}}>
+              <span style={{flex:1,minWidth:0}}>Net result</span>
+              <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",flexShrink:0,minWidth:86,textAlign:"right",whiteSpace:"nowrap",color:resultColor}}>
+                {entry.settled ? `${progressionOutcome} · ${resultLabel}` : "Not yet settled"}
+              </span>
             </div>
           </div>
         )}
