@@ -4723,51 +4723,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
           </div>)}
         </div>}
         <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice identity</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>
-          {actionablePracticeLinkRequests.some(request => request.link_type === "claim" && request.direction === "outgoing")
-            ? "Practice identity claim awaiting approval."
-            : "Manual Practice history is linked after the opponent confirms your request."}
-        </div>
-        {practiceLinkMessage && <ErrorMsg>{practiceLinkMessage}</ErrorMsg>}
-        {actionablePracticeLinkRequests.length > 0 ? (
-          <div style={{marginTop:10}}>
-            <div className="form-label">Pending Practice Identity Requests</div>
-            {actionablePracticeLinkRequests.map(request => {
-              const incoming = request.direction === "incoming";
-              return (
-                <div key={request.request_id} className="list-row" style={{alignItems:"center",gap:8}}>
-                  <div className="list-row__body">
-                    <div className="list-row__name">
-                      {incoming
-                        ? (request.link_type === "claim"
-                          ? `${request.requester_full_name || "A player"} (@${request.requester_username || "player"}) wants to claim your ${request.opponent_name} entry`
-                          : `You were asked to link ${request.opponent_name} to ${request.requester_full_name || "a player"} (@${request.requester_username || "player"})`)
-                        : (request.link_type === "claim"
-                          ? `Your claim for ${request.opponent_name} is awaiting ${request.target_full_name || "the owner"} approval`
-                          : `Request to ${request.target_full_name || "a player"} (@${request.target_username || "player"}) for ${request.opponent_name}`)}
-                    </div>
-                    <div className="list-row__sub">
-                      {incoming ? "Confirm this is you to connect their practice history" : "Waiting for their confirmation"}
-                      <div style={{fontSize:10.5,color:"#9A9A9A",marginTop:3}}>Accounts: {request.requester_full_name || "Name unavailable"} ↔ {request.target_full_name || "Name unavailable"}</div>
-                    </div>
-                  </div>
-                  {incoming ? (
-                    <div style={{display:"flex",gap:5}}>
-                      <button className="btn-icon btn-icon--confirm" aria-label="Approve identity request" onClick={() => respondToPracticeLinkRequest(request.request_id,true)}><Check size={14}/></button>
-                      <button className="btn-icon" onClick={() => respondToPracticeLinkRequest(request.request_id,false)}>Decline</button>
-                    </div>
-                  ) : (
-                    <button className="btn-icon" onClick={() => cancelPracticeLinkRequest(request.request_id)}>Cancel</button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="dash-empty" style={{marginTop:8}}>No pending Practice identity requests.</div>
-        )}
-        <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>IBA league identity</div>
         {profile.player_num ? (
           <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
@@ -4792,20 +4747,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Create Linking Codes</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>
-          Generate codes here for people who need to connect existing Practice history or an IBA player identity. Only identities you own or are authorized to manage are shown.
+          Generate IBA player identity codes for roster players who need to claim their official league identity. Account Code connections handle all Practice history sharing.
         </div>
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice opponents</div>
-        {linkingPracticeOpponents.length === 0
-          ? <div className="dash-empty">No unlinked manual Practice opponents.</div>
-          : linkingPracticeOpponents.map(opponent => {
-            const key = `practice:${opponent.id}`;
-            return <div key={key} className="list-row">
-              <div className="list-row__body"><span className="list-row__name">{opponent.name}</span><span className="list-row__sub">Practice history</span></div>
-              {generatedLinkCodes[key]
-                ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
-                : <button className="btn-icon" onClick={() => createProfileLinkCode("practice", opponent)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
-            </div>;
-          })}
         {(profile.role === "manager" || profile.role === "captain") && <>
           <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",margin:"14px 0 6px"}}>IBA roster players</div>
           {linkingLeaguePlayers.length === 0
