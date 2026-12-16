@@ -4450,7 +4450,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         return;
       }
       setAccountHistoryPreview(preview);
-      setRequestHistoryGroupChoices((preview.groups ?? []).map(group => group.identity_key));
+      setRequestHistoryGroupChoices([]);
       setAccountCodeBusy(false);
       return;
     }
