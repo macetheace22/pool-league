@@ -73,6 +73,10 @@ create table if not exists public.practice_history_link_confirmations (
   resolved_at timestamptz
 );
 
+create unique index if not exists practice_history_link_confirmations_one_pending_per_connection
+  on public.practice_history_link_confirmations(connection_id, requested_by)
+  where status = 'pending';
+
 -- Canonical account participation for every practice session. Creator metadata
 -- remains on the source row for audit only; it is not participant identity.
 create table if not exists public.practice_match_participants (
@@ -309,6 +313,7 @@ begin
       insert into public.practice_history_link_confirmations
         (connection_id, requested_by, legacy_opponent_ids, match_count)
       values (v_connection_id, v_me, v_legacy_ids, v_match_count)
+      on conflict do nothing
       returning id into v_confirmation_id;
     end if;
   end if;
@@ -403,6 +408,7 @@ as $$
     when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end
   where (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
     and h.status = 'pending'
+    and c.status = 'connected'
   order by created_at desc;
 $$;
 
