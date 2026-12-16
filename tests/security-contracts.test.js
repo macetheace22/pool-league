@@ -1981,6 +1981,14 @@ describe("unified account and practice participant contracts", () => {
     expect(migration).toContain("public.respond_account_connection");
   });
 
+  it("authorizes existing-match edits and deletion by participant membership, not creator metadata", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("create policy practice_games_update_participant");
+    expect(migration).toContain("create policy practice_games_delete_participant");
+    expect(migration).toContain("p.profile_id = (select auth.uid())");
+    expect(migration).not.toContain("using (created_by = (select auth.uid()))");
+  });
+
   it("stores match participants separately from creator audit metadata", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(migration).toContain("create table if not exists public.practice_match_participants");
