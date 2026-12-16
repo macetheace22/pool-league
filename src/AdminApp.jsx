@@ -4348,12 +4348,9 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [linkCode, setLinkCode] = useState("");
   const [linkCodeBusy, setLinkCodeBusy] = useState(false);
   const [linkCodeMessage, setLinkCodeMessage] = useState("");
-  const [linkingPracticeOpponents, setLinkingPracticeOpponents] = useState([]);
   const [linkingLeaguePlayers, setLinkingLeaguePlayers] = useState([]);
   const [generatedLinkCodes, setGeneratedLinkCodes] = useState({});
   const [generatingLinkCode, setGeneratingLinkCode] = useState("");
-  const [practiceLinkRequests, setPracticeLinkRequests] = useState([]);
-  const [practiceLinkMessage, setPracticeLinkMessage] = useState("");
   const [accountCodeInput, setAccountCodeInput] = useState("");
   const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
   const [accountCodeBusy, setAccountCodeBusy] = useState(false);
@@ -4439,17 +4436,10 @@ function AccountSettings({ profile, onProfileRefresh }) {
     await refreshAccountConnectionTasks();
   };
 
-  const refreshPracticeLinkRequests = async () => {
-    try { setPracticeLinkRequests(await db.listPracticeOpponentLinkRequests()); }
-    catch { setPracticeLinkRequests([]); }
-  };
-  useEffect(() => { refreshPracticeLinkRequests(); }, [profile.id]);
-
   const captainTeamIds = getCaptainTeamIds(profile);
   useEffect(() => {
     let cancelled = false;
-    const loadLinkingTargets = async () => {
-      const manualPromise = db.listMyPracticeOpponents(profile.id).catch(() => []);
+    const loadLeaguePlayers = async () => {
       let leaguePlayers = [];
       if (profile.role === "manager" || profile.role === "captain") {
         const teams = await db.listAllTeamsWithContext().catch(() => []);
@@ -4467,36 +4457,21 @@ function AccountSettings({ profile, onProfileRefresh }) {
         }));
         leaguePlayers = [...byNumber.values()];
       }
-      const manualOpponents = await manualPromise;
-      if (!cancelled) {
-        setLinkingPracticeOpponents((manualOpponents ?? []).filter(opponent => !opponent.linked_profile_id));
-        setLinkingLeaguePlayers(leaguePlayers);
-      }
+      if (!cancelled) setLinkingLeaguePlayers(leaguePlayers);
     };
-    void loadLinkingTargets();
+    void loadLeaguePlayers();
     return () => { cancelled = true; };
   }, [profile.id, profile.role, captainTeamIds.join("|")]);
 
-  const createProfileLinkCode = async (kind, target) => {
-    const key = kind === "practice" ? `practice:${target.id}` : `league:${target.num}`;
+  const createProfileLinkCode = async (_kind, target) => {
+    const key = `league:${target.num}`;
     setGeneratingLinkCode(key);
     setLinkCodeMessage("");
-    let code = null;
-    if (kind === "practice") {
-      code = await db.createPracticeOpponentClaimCode(target.id);
-    } else {
-      const result = await db.createPracticePlayerInviteCode(target.num);
-      code = result?.code ?? null;
-      if (result?.error) setLinkCodeMessage(result.error);
-    }
+    const result = await db.createPracticePlayerInviteCode(target.num);
     setGeneratingLinkCode("");
-    if (code) setGeneratedLinkCodes(current => ({ ...current, [key]: code }));
-    else if (kind === "practice") setLinkCodeMessage("The linking code could not be created. Please try again.");
+    if (result?.code) setGeneratedLinkCodes(current => ({ ...current, [key]: result.code }));
+    else setLinkCodeMessage(result?.error || "The IBA player linking code could not be created. Please try again.");
   };
-
-  const actionablePracticeLinkRequests = practiceLinkRequests.filter(request =>
-    request.status === "pending" && new Date(request.expires_at).getTime() > Date.now()
-  );
   const redeemLinkCode = async () => {
     if (!linkCode.trim()) return;
     setLinkCodeBusy(true);
@@ -4519,25 +4494,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
       if (onProfileRefresh) await onProfileRefresh();
     }
   };
-  const respondToPracticeLinkRequest = async (requestId, accept) => {
-    const result = await db.respondPracticeOpponentLink(requestId, accept);
-    if (result === "ACCEPTED" || result === "DECLINED") {
-      setPracticeLinkMessage("");
-      await refreshPracticeLinkRequests();
-      return;
-    }
-    setPracticeLinkMessage(result === "FULL_NAME_REQUIRED"
-      ? "Both accounts must have first and last names saved in Profile before this practice identity can be linked. Ask the other person to complete their name, then try again."
-      : result === "CONFIRMATION_REQUIRED"
-        ? "This link needs a current confirmation request addressed to your account. Refresh the page and try again."
-        : "That identity request could not be completed. Refresh the page and check its status.");
-    await refreshPracticeLinkRequests();
-  };
-  const cancelPracticeLinkRequest = async (requestId) => {
-    await db.cancelPracticeOpponentLinkRequest(requestId);
-    await refreshPracticeLinkRequests();
-  };
-
   const [allTeamsForManager, setAllTeamsForManager] = useState(null);
   const [teamSearch, setTeamSearch] = useState("");
   const [savingTeam, setSavingTeam] = useState(false);
