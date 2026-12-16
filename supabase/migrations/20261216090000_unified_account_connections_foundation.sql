@@ -336,14 +336,25 @@ alter table public.practice_dno_progressions
 -- Backfill DNO pairs only where the old opponent identity is already tied to
 -- a real account (linked practice opponent or verified IBA player number).
 update public.practice_dno_progressions d
-set participant_low_id = least(d.created_by, coalesce(o.linked_profile_id, p.id)),
-    participant_high_id = greatest(d.created_by, coalesce(o.linked_profile_id, p.id))
+set participant_low_id = least(d.created_by, coalesce(
+      o.linked_profile_id,
+      (select p.id from public.profiles p
+       where p.player_num = d.opponent_player_num and p.is_active is true limit 1)
+    )),
+    participant_high_id = greatest(d.created_by, coalesce(
+      o.linked_profile_id,
+      (select p.id from public.profiles p
+       where p.player_num = d.opponent_player_num and p.is_active is true limit 1)
+    ))
 from public.practice_opponents o
-left join public.profiles p on p.player_num = d.opponent_player_num and p.is_active is true
 where d.opponent_id = o.id
   and o.created_by = d.created_by
-  and coalesce(o.linked_profile_id, p.id) is not null
-  and coalesce(o.linked_profile_id, p.id) <> d.created_by
+  and coalesce(o.linked_profile_id,
+      (select p.id from public.profiles p
+       where p.player_num = d.opponent_player_num and p.is_active is true limit 1)) is not null
+  and coalesce(o.linked_profile_id,
+      (select p.id from public.profiles p
+       where p.player_num = d.opponent_player_num and p.is_active is true limit 1)) <> d.created_by
   and (d.participant_low_id is null or d.participant_high_id is null);
 
 update public.practice_dno_progressions d
