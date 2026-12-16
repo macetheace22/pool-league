@@ -840,7 +840,7 @@ returns public.practice_dno_progressions
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_caller uuid := auth.uid();
   v_opponent_profile uuid;
@@ -908,7 +908,7 @@ begin
 
   return v_progression;
 end;
-$;
+$$;
 
 revoke all on function public.get_or_create_dno_progression(text, uuid, text, numeric) from public, anon;
 grant execute on function public.get_or_create_dno_progression(text, uuid, text, numeric) to authenticated;
@@ -918,7 +918,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_progression public.practice_dno_progressions%rowtype;
   v_user_id uuid := auth.uid();
@@ -955,7 +955,7 @@ begin
   delete from public.practice_dno_progressions
   where id = p_progression_id;
 end;
-$;
+$$;
 
 revoke all on function public.delete_dno_progression(uuid) from public, anon;
 grant execute on function public.delete_dno_progression(uuid) to authenticated;
