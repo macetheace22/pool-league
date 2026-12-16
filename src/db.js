@@ -4229,3 +4229,41 @@ export async function updateTrackRack(rackId, updates) {
   if (error) throw error;
   return data;
 }
+
+
+/**
+ * Account Code is the single account-connection entry point. The optional
+ * history flag asks the server to identify candidate legacy matches; the
+ * matches are not shared until the connection is approved (or reciprocal
+ * code exchange confirms the connection).
+ */
+export async function requestAccountConnection(accountCode, hasExistingHistory = false) {
+  const { data, error } = await supabase.rpc("request_account_connection", {
+    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
+    p_has_existing_history: !!hasExistingHistory,
+  });
+  if (error) return { error: error.message || "CONNECTION_REQUEST_FAILED" };
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return { error: "CONNECTION_REQUEST_FAILED" };
+  return {
+    connection_id: row.connection_id,
+    connection_status: row.connection_status,
+    other_profile_id: row.other_profile_id,
+    history_match_count: Number(row.match_count ?? 0),
+  };
+}
+
+export async function respondAccountConnection(connectionId, accept) {
+  const { data, error } = await supabase.rpc("respond_account_connection", {
+    p_connection_id: connectionId,
+    p_accept: !!accept,
+  });
+  return error ? { error: error.message || "CONNECTION_RESPONSE_FAILED" } : { status: data };
+}
+
+export async function listAccountConnectionTasks() {
+  const { data, error } = await supabase.rpc("list_account_connection_tasks");
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
