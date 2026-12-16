@@ -48,7 +48,7 @@ returns text
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_me uuid := auth.uid();
   v_code text;
@@ -66,7 +66,7 @@ begin
     end;
   end loop;
 end;
-$;
+$$;
 
 revoke all on function public.ensure_my_account_code() from public, anon;
 grant execute on function public.ensure_my_account_code() to authenticated;
@@ -205,7 +205,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_linked_profile_id uuid;
 begin
@@ -224,7 +224,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists practice_game_attach_connected_opponent on public.practice_games;
 create trigger practice_game_attach_connected_opponent
@@ -236,7 +236,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   insert into public.practice_match_participants(practice_game_id, profile_id, side)
   values (new.id, new.created_by, 'creator_side')
@@ -251,7 +251,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists practice_game_sync_participants on public.practice_games;
 create trigger practice_game_sync_participants
@@ -263,7 +263,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.linked_profile_id is not null
      and new.linked_profile_id <> new.created_by then
@@ -281,7 +281,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists practice_opponent_sync_participants on public.practice_opponents;
 create trigger practice_opponent_sync_participants
@@ -603,7 +603,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
     coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
     p.username, p.player_num
@@ -613,7 +613,7 @@ as $
   where c.status = 'connected'
     and (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
   order by lower(coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username));
-$;
+$$;
 
 revoke all on function public.list_my_connected_accounts() from public, anon;
 grant execute on function public.list_my_connected_accounts() to authenticated;
@@ -626,7 +626,7 @@ returns public.practice_opponents
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_me uuid := auth.uid();
   v_name text;
@@ -660,7 +660,7 @@ begin
   end if;
   return v_row;
 end;
-$;
+$$;
 
 revoke all on function public.get_or_create_connected_practice_opponent(uuid) from public, anon;
 grant execute on function public.get_or_create_connected_practice_opponent(uuid) to authenticated;
@@ -679,7 +679,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select mp.practice_game_id, mp.profile_id, mp.side,
     coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
     p.player_num
@@ -691,7 +691,7 @@ as $
       where mine.practice_game_id = mp.practice_game_id
         and mine.profile_id = (select auth.uid())
     );
-$;
+$$;
 
 revoke all on function public.list_practice_match_participants(uuid[]) from public, anon;
 grant execute on function public.list_practice_match_participants(uuid[]) to authenticated;
