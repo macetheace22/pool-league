@@ -14,13 +14,15 @@ set search_path = ''
 as $$
 declare
   v_code text;
+  v_bytes bytea;
+  v_alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 begin
   loop
-    -- Human-readable alphabet excludes visually ambiguous characters.
+    -- Cryptographically random, human-readable code; modulo bias is negligible.
+    v_bytes := gen_random_bytes(8);
     v_code := '';
-    for i in 1..8 loop
-      v_code := v_code || substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',
-        1 + floor(random() * 30)::integer, 1);
+    for i in 0..7 loop
+      v_code := v_code || substr(v_alphabet, 1 + (get_byte(v_bytes, i) % length(v_alphabet)), 1);
     end loop;
     exit when not exists (
       select 1 from public.profiles p where p.account_code = v_code
@@ -63,13 +65,12 @@ create table if not exists public.practice_history_link_confirmations (
   id uuid primary key default gen_random_uuid(),
   connection_id uuid not null references public.account_connections(id) on delete cascade,
   requested_by uuid not null references public.profiles(id) on delete cascade,
-  legacy_opponent_id uuid references public.practice_opponents(id) on delete set null,
+  legacy_opponent_ids uuid[] not null default '{}',
   status text not null default 'pending'
     check (status in ('pending', 'confirmed', 'declined')),
   match_count integer not null default 0 check (match_count >= 0),
   created_at timestamptz not null default now(),
-  resolved_at timestamptz,
-  unique (connection_id, legacy_opponent_id)
+  resolved_at timestamptz
 );
 
 -- Canonical account participation for every practice session. Creator metadata
@@ -160,8 +161,11 @@ create policy practice_match_participants_select_self
 
 -- The RPC is the only write path for connection requests. Entering the
 -- recipient's code creates a pending request; a reciprocal request confirms it.
-create or replace function public.request_account_connection(p_account_code text)
-returns table(connection_id uuid, connection_status text, other_profile_id uuid)
+create or replace function public.request_account_connection(
+  p_account_code text,
+  p_has_existing_history boolean default false
+)
+returns table(connection_id uuid, connection_status text, other_profile_id uuid, history_confirmation_id uuid)
 language plpgsql
 security definer
 set search_path = ''
@@ -172,8 +176,14 @@ declare
   v_low uuid;
   v_high uuid;
   v_existing public.account_connections%rowtype;
+  v_connection_id uuid;
+  v_status text;
+  v_legacy_ids uuid[] := '{}';
+  v_match_count integer := 0;
+  v_confirmation_id uuid;
 begin
   if v_me is null then raise exception 'Authentication required'; end if;
+  if nullif(trim(p_account_code), '') is null then raise exception 'ACCOUNT_CODE_REQUIRED'; end if;
 
   select p.id into v_other
   from public.profiles p
@@ -186,36 +196,57 @@ begin
   v_low := least(v_me, v_other);
   v_high := greatest(v_me, v_other);
 
+  insert into public.account_connections
+    (profile_low_id, profile_high_id, requested_by, status)
+  values (v_low, v_high, v_me, 'pending')
+  on conflict (profile_low_id, profile_high_id) do nothing;
+
   select * into v_existing
   from public.account_connections c
   where c.profile_low_id = v_low and c.profile_high_id = v_high
   for update;
 
-  if found then
-    if v_existing.status = 'connected' then
-      return query select v_existing.id, v_existing.status, v_other;
-      return;
-    end if;
-
-    if v_existing.requested_by <> v_me then
-      update public.account_connections c
-      set status = 'connected', connected_at = now()
-      where c.id = v_existing.id
-      returning * into v_existing;
-    end if;
-  else
-    insert into public.account_connections
-      (profile_low_id, profile_high_id, requested_by, status)
-    values (v_low, v_high, v_me, 'pending')
+  -- A reciprocal code entry confirms the outstanding request automatically.
+  if v_existing.status = 'pending' and v_existing.requested_by <> v_me then
+    update public.account_connections c
+    set status = 'connected', connected_at = now()
+    where c.id = v_existing.id
     returning * into v_existing;
   end if;
 
-  return query select v_existing.id, v_existing.status, v_other;
+  v_connection_id := v_existing.id;
+  v_status := v_existing.status;
+
+  -- Existing unlinked opponent entries owned by the requester are grouped
+  -- into one confirmation, rather than presenting one task per match.
+  if p_has_existing_history is true then
+    select coalesce(array_agg(o.id order by o.created_at, o.id), '{}'),
+           coalesce(sum(games.match_count), 0)::integer
+      into v_legacy_ids, v_match_count
+    from public.practice_opponents o
+    join lateral (
+      select count(*)::integer as match_count
+      from public.practice_games g
+      where g.opponent_id = o.id and g.created_by = v_me
+        and g.practice_type = 'opponent'
+    ) games on games.match_count > 0
+    where o.created_by = v_me
+      and o.linked_profile_id is null;
+
+    if cardinality(v_legacy_ids) > 0 then
+      insert into public.practice_history_link_confirmations
+        (connection_id, requested_by, legacy_opponent_ids, match_count)
+      values (v_connection_id, v_me, v_legacy_ids, v_match_count)
+      returning id into v_confirmation_id;
+    end if;
+  end if;
+
+  return query select v_connection_id, v_status, v_other, v_confirmation_id;
 end;
 $$;
 
-revoke all on function public.request_account_connection(text) from public, anon;
-grant execute on function public.request_account_connection(text) to authenticated;
+revoke all on function public.request_account_connection(text, boolean) from public, anon;
+grant execute on function public.request_account_connection(text, boolean) to authenticated;
 
 create or replace function public.respond_account_connection(
   p_connection_id uuid,
@@ -256,3 +287,160 @@ $$;
 
 revoke all on function public.respond_account_connection(uuid, boolean) from public, anon;
 grant execute on function public.respond_account_connection(uuid, boolean) to authenticated;
+
+create or replace function public.list_account_connection_tasks()
+returns table(
+  task_id uuid,
+  task_type text,
+  task_status text,
+  connection_id uuid,
+  requested_by uuid,
+  other_profile_id uuid,
+  other_name text,
+  other_username text,
+  match_count integer,
+  direction text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, 'connection'::text, c.status, c.id, c.requested_by,
+    case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
+    coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
+    p.username, 0,
+    case when c.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
+    c.created_at
+  from public.account_connections c
+  join public.profiles p on p.id = case
+    when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end
+  where (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+    and c.status = 'pending'
+  union all
+  select h.id, 'history'::text, h.status, h.connection_id, h.requested_by,
+    case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
+    coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
+    p.username, h.match_count,
+    case when h.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
+    h.created_at
+  from public.practice_history_link_confirmations h
+  join public.account_connections c on c.id = h.connection_id
+  join public.profiles p on p.id = case
+    when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end
+  where (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+    and h.status = 'pending'
+  order by created_at desc;
+$$;
+
+revoke all on function public.list_account_connection_tasks() from public, anon;
+grant execute on function public.list_account_connection_tasks() to authenticated;
+
+create or replace function public.respond_practice_history_link_confirmation(
+  p_confirmation_id uuid,
+  p_accept boolean
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_confirmation public.practice_history_link_confirmations%rowtype;
+  v_connection public.account_connections%rowtype;
+  v_other uuid;
+  v_opponent_id uuid;
+begin
+  if v_me is null then raise exception 'Authentication required'; end if;
+
+  select h.* into v_confirmation
+  from public.practice_history_link_confirmations h
+  where h.id = p_confirmation_id and h.status = 'pending'
+  for update;
+  if not found then raise exception 'HISTORY_CONFIRMATION_NOT_FOUND'; end if;
+
+  select c.* into v_connection
+  from public.account_connections c
+  where c.id = v_confirmation.connection_id
+    and c.status = 'connected'
+    and v_me in (c.profile_low_id, c.profile_high_id)
+    and v_confirmation.requested_by <> v_me
+  for update;
+  if not found then raise exception 'HISTORY_CONFIRMATION_NOT_AUTHORIZED'; end if;
+
+  if not p_accept then
+    update public.practice_history_link_confirmations
+    set status = 'declined', resolved_at = now()
+    where id = p_confirmation_id;
+    return 'declined';
+  end if;
+
+  v_other := v_confirmation.requested_by;
+
+  foreach v_opponent_id in array v_confirmation.legacy_opponent_ids loop
+    -- The legacy identity must still belong to the requesting account and
+    -- remain unclaimed. Names are deliberately not used as matching evidence.
+    update public.practice_opponents o
+    set linked_profile_id = v_me
+    where o.id = v_opponent_id
+      and o.created_by = v_other
+      and o.linked_profile_id is null;
+
+    if found then
+      update public.practice_games g
+      set shared_with_profile_id = v_me
+      where g.created_by = v_other
+        and g.opponent_id = v_opponent_id
+        and g.practice_type = 'opponent'
+        and (g.shared_with_profile_id is null or g.shared_with_profile_id = v_me);
+
+      insert into public.practice_match_participants(practice_game_id, profile_id, side)
+      select g.id, g.created_by, 'creator_side'
+      from public.practice_games g
+      where g.created_by = v_other and g.opponent_id = v_opponent_id
+        and g.practice_type = 'opponent'
+      on conflict do nothing;
+
+      insert into public.practice_match_participants(practice_game_id, profile_id, side)
+      select g.id, v_me, 'opponent_side'
+      from public.practice_games g
+      where g.created_by = v_other and g.opponent_id = v_opponent_id
+        and g.practice_type = 'opponent'
+      on conflict do nothing;
+    end if;
+  end loop;
+
+  update public.practice_history_link_confirmations
+  set status = 'confirmed', resolved_at = now()
+  where id = p_confirmation_id;
+
+  return 'confirmed';
+end;
+$$;
+
+revoke all on function public.respond_practice_history_link_confirmation(uuid, boolean) from public, anon;
+grant execute on function public.respond_practice_history_link_confirmation(uuid, boolean) to authenticated;
+
+-- Participant-based visibility is added before legacy policies are removed.
+-- The creator can still manage their own row; the second participant can read
+-- all active and completed sessions after a confirmed connection.
+drop policy if exists read practice games on public.practice_games;
+drop policy if exists read linked practice games on public.practice_games;
+drop policy if exists read shared practice games on public.practice_games;
+drop policy if exists practice_games_select_participant on public.practice_games;
+create policy practice_games_select_participant
+  on public.practice_games for select to authenticated
+  using (
+    created_by = (select auth.uid())
+    or exists (
+      select 1 from public.practice_match_participants p
+      where p.practice_game_id = practice_games.id
+        and p.profile_id = (select auth.uid())
+    )
+    or shared_with_profile_id = (select auth.uid())
+  );
+
+-- Legacy shared-session compatibility remains until DNO, Track-a-Rack,
+-- history edits, and all permission RPCs are converted in the follow-up.
