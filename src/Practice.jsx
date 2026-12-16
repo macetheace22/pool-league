@@ -762,7 +762,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
     <div key={game.id} style={{borderBottom:"1px solid #242424",minHeight:62,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
       <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
         onClick={() => setSelectedGameId(current => current === game.id ? null : game.id)}
-        style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"6px 4px",minHeight:62,boxSizing:"border-box"}}>
+        style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"0px 4px 12px",minHeight:62,boxSizing:"border-box"}}>
         <span style={{flex:1,minWidth:0,textAlign:"left"}}>
           <span className="match-row__opponent" style={{display:"block"}}>
             {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
@@ -800,7 +800,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       <section key={entry.key} style={{borderBottom:"1px solid #292929",margin:0,minHeight:62,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
         <button type="button" className="match-row practice-history-button" aria-expanded={expanded}
           onClick={() => setExpandedProgressionId(current => current === entry.progressionId ? null : entry.progressionId)}
-          style={{width:"100%",display:"flex",alignItems:"center",minHeight:62,boxSizing:"border-box",gap:10,textAlign:"left",padding:"6px 4px"}}>
+          style={{width:"100%",display:"flex",alignItems:"center",minHeight:62,boxSizing:"border-box",gap:10,textAlign:"left",padding:"0px 4px 12px"}}>
           <span style={{flex:1,minWidth:0}}>
             <span className="match-row__opponent" style={{display:"block"}}>
               Double or Nothing vs {entry.opponentName}
