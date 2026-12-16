@@ -4354,6 +4354,12 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [generatingLinkCode, setGeneratingLinkCode] = useState("");
   const [practiceLinkRequests, setPracticeLinkRequests] = useState([]);
   const [practiceLinkMessage, setPracticeLinkMessage] = useState("");
+  const [accountCodeInput, setAccountCodeInput] = useState("");
+  const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
+  const [accountCodeBusy, setAccountCodeBusy] = useState(false);
+  const [accountCodeMessage, setAccountCodeMessage] = useState("");
+  const [accountConnectionTasks, setAccountConnectionTasks] = useState([]);
+
   const [trackRackPreferences, setTrackRackPreferences] = useState({ trackingProfile: "standard", settings: getTrackARackPresetSettings("standard") });
   const [trackRackPreferencesLoading, setTrackRackPreferencesLoading] = useState(true);
   const [trackRackPreferencesSaving, setTrackRackPreferencesSaving] = useState(false);
@@ -4384,6 +4390,54 @@ function AccountSettings({ profile, onProfileRefresh }) {
       setTrackRackPreferencesMessage("Track-a-Rack defaults saved to your profile.");
     } catch (error) { setTrackRackPreferencesError(error?.message || "Could not save Track-a-Rack preferences."); }
     finally { setTrackRackPreferencesSaving(false); }
+  };
+
+  const refreshAccountConnectionTasks = async () => {
+    try { setAccountConnectionTasks(await db.listAccountConnectionTasks()); }
+    catch { setAccountConnectionTasks([]); }
+  };
+  useEffect(() => { refreshAccountConnectionTasks(); }, [profile.id]);
+
+  const connectAccountByCode = async () => {
+    if (!accountCodeInput.trim()) return;
+    setAccountCodeBusy(true);
+    setAccountCodeMessage("");
+    const result = await db.requestAccountConnection(accountCodeInput, accountCodeHasHistory);
+    setAccountCodeBusy(false);
+    if (result.error) {
+      const message = result.error.includes("ACCOUNT_CODE_NOT_FOUND")
+        ? "That Account Code wasn't found. Check the code and try again."
+        : result.error.includes("CANNOT_CONNECT_SELF")
+          ? "You can't connect your own account."
+          : result.error;
+      setAccountCodeMessage(message);
+      return;
+    }
+    setAccountCodeInput("");
+    setAccountCodeHasHistory(false);
+    setAccountCodeMessage(result.connection_status === "connected"
+      ? "Accounts connected. Any selected history will appear as a separate confirmation task."
+      : "Connection request sent. The other person must approve it.");
+    await refreshAccountConnectionTasks();
+  };
+
+  const respondToAccountTask = async (task) => {
+    if (task.task_type === "connection") {
+      const result = await db.respondAccountConnection(task.connection_id, true);
+      if (result.error) setAccountCodeMessage("That connection request could not be approved.");
+    } else if (task.task_type === "history") {
+      const result = await db.respondPracticeHistoryConfirmation(task.task_id, true);
+      if (result.error) setAccountCodeMessage("That history confirmation could not be completed.");
+    }
+    await refreshAccountConnectionTasks();
+  };
+  const declineAccountTask = async (task) => {
+    if (task.task_type === "connection") {
+      await db.respondAccountConnection(task.connection_id, false);
+    } else if (task.task_type === "history") {
+      await db.respondPracticeHistoryConfirmation(task.task_id, false);
+    }
+    await refreshAccountConnectionTasks();
   };
 
   const refreshPracticeLinkRequests = async () => {
@@ -4635,6 +4689,39 @@ function AccountSettings({ profile, onProfileRefresh }) {
           </div>
           {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
         </div>
+        <div style={{borderTop:"1px solid #2A2A2A",margin:"12px 0"}} />
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your Account Code</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Share this permanent code with another player, or enter theirs below. This connects accounts without changing IBA player verification.</div>
+        <div className="list-row" style={{alignItems:"center"}}>
+          <div className="list-row__name" style={{fontSize:16,letterSpacing:2}}>{profile.account_code || "Available after migration"}</div>
+          {profile.account_code && <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(profile.account_code)}>Copy code</button>}
+        </div>
+        <div className="field" style={{marginTop:10}}>
+          <Label>Connect using their Account Code</Label>
+          <div style={{display:"flex",gap:8}}>
+            <input className="input input--code" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
+            <button className="btn-secondary" onClick={connectAccountByCode} disabled={!accountCodeInput.trim()||accountCodeBusy}>{accountCodeBusy?"Connecting…":"Connect"}</button>
+          </div>
+        </div>
+        <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
+          <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
+          We have played Practice matches before. Ask to review and connect matching historical entries.
+        </label>
+        {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
+        {accountConnectionTasks.length > 0 && <div style={{marginTop:12}}>
+          <div className="form-label">Pending Account Tasks</div>
+          {accountConnectionTasks.map(task => <div key={task.task_id} className="list-row" style={{alignItems:"center",gap:8}}>
+            <div className="list-row__body">
+              <div className="list-row__name">{task.task_type === "connection" ? "Account connection" : "Practice history confirmation"} · {task.other_name || "Player"}</div>
+              <div className="list-row__sub">{task.task_type === "history" ? `${task.match_count} historical match(es) to review` : task.direction === "incoming" ? "This player wants to connect with you" : "Waiting for their approval"}</div>
+            </div>
+            {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
+              <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label="Approve connection or history">Approve</button>
+              <button className="btn-icon" onClick={() => declineAccountTask(task)}>Decline</button>
+            </div> : <span className="list-row__sub">Pending</span>}
+          </div>)}
+        </div>}
+        <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice identity</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>
           {actionablePracticeLinkRequests.some(request => request.link_type === "claim" && request.direction === "outgoing")
