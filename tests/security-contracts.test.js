@@ -566,8 +566,9 @@ describe("league player identity claim onboarding", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
     expect(db).toContain("p_iba_player_num");
-    expect(admin).toContain("IBA roster verification code (optional)");
-    expect(admin).toContain("Submit Account & Identity");
+    expect(admin).toContain("Your Account Code");
+    expect(admin).toContain("Captain-issued IBA player linking code");
+    expect(admin).toContain("same account");
     expect(migration).toContain("public.claim_invite_code");
     expect(migration).toContain("PLAYER_NAME_MISMATCH");
     expect(migration).toContain("PLAYER_ALREADY_CLAIMED");
@@ -2062,10 +2063,11 @@ describe("unified Account Code connection consent", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     const admin = read("src/AdminApp.jsx");
     expect(migration).toContain("history_preview jsonb");
-    expect(migration).toContain("'practice_game_id', g.id");
+    expect(migration).toContain("'practice_game_id', sample.id");
+    expect(migration).toContain("'identity_key', grouped.identity_key");
     expect(admin).toContain("task.history_preview ?? []");
-    expect(admin).toContain("Possible prior matches to review");
-    expect(admin).toContain("Also share these prior matches");
+    expect(admin).toContain("Possible prior player identities");
+    expect(admin).toContain("Confirm and share these prior identity groups");
   });
 
   it("requires a confirmed connection for shared DNO progression visibility", () => {
