@@ -4253,10 +4253,11 @@ export async function requestAccountConnection(accountCode, hasExistingHistory =
   };
 }
 
-export async function respondAccountConnection(connectionId, accept) {
+export async function respondAccountConnection(connectionId, accept, shareHistory = false) {
   const { data, error } = await supabase.rpc("respond_account_connection", {
     p_connection_id: connectionId,
     p_accept: !!accept,
+    p_share_history: !!shareHistory,
   });
   return error ? { error: error.message || "CONNECTION_RESPONSE_FAILED" } : { status: data };
 }
