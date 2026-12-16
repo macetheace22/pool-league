@@ -462,6 +462,11 @@ alter table public.practice_dno_progressions
   add column if not exists participant_low_id uuid references public.profiles(id) on delete cascade,
   add column if not exists participant_high_id uuid references public.profiles(id) on delete cascade;
 
+-- Track explicit historical-sharing consent for DNO progressions, matching
+-- the participant-level history_shared_at marker used for practice matches.
+alter table public.practice_dno_progressions
+  add column if not exists history_shared_at timestamptz;
+
 -- Backfill DNO pairs only where the old opponent identity is already tied to
 -- a real account (linked practice opponent or verified IBA player number).
 update public.practice_dno_progressions d
