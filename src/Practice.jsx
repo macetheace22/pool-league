@@ -815,7 +815,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
           <ChevronRight size={16} style={{transform:expanded ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
         </button>
         {expanded && (
-          <div style={{marginLeft:12,paddingLeft:10,borderLeft:"2px solid #333"}}>
+          <div style={{marginLeft:12,paddingLeft:10,paddingTop:6,borderLeft:"2px solid #333"}}>
             {entry.games.map((game,index) => renderGame(game,index,true))}
             <div style={{display:"flex",justifyContent:"space-between",gap:8,padding:"10px 4px 4px",fontSize:11,fontWeight:800}}>
               <span>Final progression result</span>
@@ -929,7 +929,8 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   const filteredHistory = filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : (history ?? []);
   const allHistoryEntries = groupPracticeHistoryEntries(filteredHistory, dnoShares);
   // Apply the display limit after grouping so DNO progressions are never split.
-  const visibleEntries = showAllSessions || filterOpponent ? allHistoryEntries : allHistoryEntries.slice(0, 10);
+  // Show complete history in both filtered and unfiltered views; filtering must not be required to reveal older sessions.
+  const visibleEntries = allHistoryEntries;
   useEffect(() => {
     if (requestedGameOpenedRef.current || !requestedGameId || !history) return;
     if (history.some(g => String(g.id) === String(requestedGameId))) {
