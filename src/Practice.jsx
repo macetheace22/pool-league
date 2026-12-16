@@ -1572,53 +1572,6 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
   const [loadingDnoProgression, setLoadingDnoProgression] = useState(false);
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
   const [err, setErr] = useState("");
-  const [playerInviteCode, setPlayerInviteCode] = useState(session.opponentPlayerInviteCode ?? "");
-  const [playerInviteLoading, setPlayerInviteLoading] = useState(false);
-  const [playerInviteError, setPlayerInviteError] = useState("");
-  const [playerInviteChecking, setPlayerInviteChecking] = useState(
-    session.practiceType === "opponent" && session.opponentType === "player" &&
-    !!session.opponentPlayerNum && !session.opponentLinkedProfileId &&
-    !session.opponentPlayerAccountLinked && !session.opponentPlayerInviteCode
-  );
-
-  // The invite RPC checks profiles.player_num, which is the authoritative IBA
-  // account link. A claimed player number needs no invite even when the older
-  // practice_opponents row has no linked_profile_id.
-  useEffect(() => {
-    if (session.practiceType !== "opponent" || session.opponentType !== "player" ||
-        !session.opponentPlayerNum || session.opponentLinkedProfileId ||
-        session.opponentPlayerAccountLinked || session.opponentPlayerInviteCode) {
-      setPlayerInviteChecking(false);
-      return undefined;
-    }
-    let cancelled = false;
-    setPlayerInviteChecking(true);
-    setPlayerInviteLoading(true);
-    setPlayerInviteError("");
-    db.createPracticePlayerInviteCode(session.opponentPlayerNum).then(result => {
-      if (cancelled) return;
-      if (result?.alreadyLinked) {
-        setSession(current => ({ ...current, opponentPlayerAccountLinked: true }));
-      } else if (result?.code) {
-        setPlayerInviteCode(result.code);
-        setSession(current => ({ ...current, opponentPlayerInviteCode: result.code }));
-      } else {
-        setPlayerInviteError(result?.error || "A linking code could not be generated for this IBA player.");
-      }
-      setPlayerInviteLoading(false);
-      setPlayerInviteChecking(false);
-    }).catch(error => {
-      if (!cancelled) {
-        setPlayerInviteError(error?.message || "A linking code could not be generated for this IBA player.");
-        setPlayerInviteLoading(false);
-        setPlayerInviteChecking(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [session.practiceType, session.opponentType, session.opponentPlayerNum,
-      session.opponentLinkedProfileId, session.opponentPlayerAccountLinked,
-      session.opponentPlayerInviteCode, setSession]);
-
   useEffect(() => {
     if (session.practiceType !== "opponent" || betMode !== "double_or_nothing"
         || (session.opponentType !== "manual" && !session.opponentPlayerNum)
@@ -1810,22 +1763,6 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
     <>
       <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : session.opponentName} onBack={onBack} />
       <div className="tab-content">
-        {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && !session.opponentLinkedProfileId &&
-        !session.opponentPlayerAccountLinked && !playerInviteChecking && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
-            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to {session.opponentName}. They can enter it on the Practice page after creating an account. Their profile name must match the IBA player record.
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
-              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
-                {playerInviteLoading ? "Generating…" : playerInviteCode || "Unavailable"}
-              </div>
-              {playerInviteCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(playerInviteCode)}>Copy</button>}
-            </div>
-            {playerInviteError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{playerInviteError}</div>}
-          </div>
-        )}
         <div className="card">
           <div className="card__title">Practice Setup</div>
 
@@ -1943,53 +1880,10 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 // ─── Step 2: game type ──────────────────────────────────────────────────────
 function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   const isSkills = session.practiceType === "skills_drills";
-  const [playerInviteCode, setPlayerInviteCode] = useState(session.opponentPlayerInviteCode ?? "");
-  const [playerInviteLoading, setPlayerInviteLoading] = useState(false);
-  const [playerInviteError, setPlayerInviteError] = useState("");
-
-  useEffect(() => {
-    if (isSkills || session.opponentType !== "player" || !session.opponentPlayerNum ||
-        session.opponentLinkedProfileId || session.opponentPlayerInviteCode) return undefined;
-    let cancelled = false;
-    setPlayerInviteLoading(true);
-    setPlayerInviteError("");
-    db.createPracticePlayerInviteCode(session.opponentPlayerNum).then(result => {
-      if (cancelled) return;
-      if (result?.code) {
-        setPlayerInviteCode(result.code);
-        setSession(current => ({ ...current, opponentPlayerInviteCode: result.code }));
-      } else {
-        setPlayerInviteError(result?.error || "A linking code could not be generated for this IBA player.");
-      }
-      setPlayerInviteLoading(false);
-    }).catch(error => {
-      if (!cancelled) {
-        setPlayerInviteError(error?.message || "A linking code could not be generated for this IBA player.");
-        setPlayerInviteLoading(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [isSkills, session.opponentType, session.opponentPlayerNum, session.opponentLinkedProfileId, session.opponentPlayerInviteCode]);
-
   return (
     <>
       <PageHeader title="Practice" subtitle={isSkills ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
       <div className="tab-content">
-        {!session.isResumingDno && !isSkills && session.opponentType === "player" && session.opponentPlayerNum && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
-            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to {session.opponentName}. They can enter it here on the Practice page after creating an account. Their profile name must match the IBA player record.
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
-              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
-                {playerInviteLoading ? "Generating…" : playerInviteCode || "Unavailable"}
-              </div>
-              {playerInviteCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(playerInviteCode)}>Copy</button>}
-            </div>
-            {playerInviteError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{playerInviteError}</div>}
-          </div>
-        )}
         <div className="card">
           <div className="card__title">Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
