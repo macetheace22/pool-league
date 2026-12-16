@@ -933,7 +933,22 @@ begin
       and p.is_active is true
       and (select count(*) from public.profiles p2
            where p2.player_num = new.opponent_player_num and p2.is_active is true) = 1
+      and exists (
+        select 1 from public.account_connections c
+        where c.status = 'connected'
+          and new.created_by in (c.profile_low_id, c.profile_high_id)
+          and p.id in (c.profile_low_id, c.profile_high_id)
+      )
     limit 1;
+  end if;
+
+  if v_opponent_profile is not null and not exists (
+    select 1 from public.account_connections c
+    where c.status = 'connected'
+      and new.created_by in (c.profile_low_id, c.profile_high_id)
+      and v_opponent_profile in (c.profile_low_id, c.profile_high_id)
+  ) then
+    v_opponent_profile := null;
   end if;
 
   if v_opponent_profile is not null and v_opponent_profile <> new.created_by then
@@ -970,6 +985,12 @@ set participant_low_id = least(d.created_by, p.id),
 from public.profiles p
 where d.opponent_player_num = p.player_num
   and p.id <> d.created_by
+  and exists (
+    select 1 from public.account_connections c
+    where c.status = 'connected'
+      and d.created_by in (c.profile_low_id, c.profile_high_id)
+      and p.id in (c.profile_low_id, c.profile_high_id)
+  )
   and d.participant_low_id is null;
 
 -- Writes and deletes continue through the existing owner policy or the
@@ -995,6 +1016,12 @@ begin
   where o.id = p_opponent_id and o.created_by = v_me;
 
   if v_other is null or v_other = v_me then return null; end if;
+  if not exists (
+    select 1 from public.account_connections c
+    where c.status = 'connected'
+      and v_me in (c.profile_low_id, c.profile_high_id)
+      and v_other in (c.profile_low_id, c.profile_high_id)
+  ) then return null; end if;
 
   select d.* into v_result
   from public.practice_dno_progressions d
@@ -1043,6 +1070,12 @@ as $$
       or d.participant_high_id = (select auth.uid())
     )
     and d.created_by <> (select auth.uid())
+    and exists (
+      select 1 from public.account_connections c
+      where c.status = 'connected'
+        and (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+        and owner_profile.id in (c.profile_low_id, c.profile_high_id)
+    )
   order by d.created_at desc;
 $$;
 
@@ -1088,7 +1121,22 @@ begin
       and p.id <> v_caller and p.is_active is true
       and (select count(*) from public.profiles p2
            where p2.player_num = p_opponent_player_num and p2.is_active is true) = 1
+      and exists (
+        select 1 from public.account_connections c
+        where c.status = 'connected'
+          and v_caller in (c.profile_low_id, c.profile_high_id)
+          and p.id in (c.profile_low_id, c.profile_high_id)
+      )
     limit 1;
+  end if;
+
+  if v_opponent_profile is not null and not exists (
+    select 1 from public.account_connections c
+    where c.status = 'connected'
+      and v_caller in (c.profile_low_id, c.profile_high_id)
+      and v_opponent_profile in (c.profile_low_id, c.profile_high_id)
+  ) then
+    v_opponent_profile := null;
   end if;
 
   if v_opponent_profile is not null and v_opponent_profile <> v_caller then
@@ -1157,8 +1205,17 @@ begin
   where d.id = p_progression_id
     and (
       d.created_by = v_user_id
-      or d.participant_low_id = v_user_id
-      or d.participant_high_id = v_user_id
+      or (
+        (d.participant_low_id = v_user_id or d.participant_high_id = v_user_id)
+        and exists (
+          select 1 from public.account_connections c
+          where c.status = 'connected'
+            and v_user_id in (c.profile_low_id, c.profile_high_id)
+            and (case when d.participant_low_id = v_user_id
+              then d.participant_high_id else d.participant_low_id end)
+              in (c.profile_low_id, c.profile_high_id)
+        )
+      )
     )
   for update;
 
@@ -1206,8 +1263,17 @@ begin
   where d.id = p_progression_id
     and (
       d.created_by = v_caller_id
-      or d.participant_low_id = v_caller_id
-      or d.participant_high_id = v_caller_id
+      or (
+        (d.participant_low_id = v_caller_id or d.participant_high_id = v_caller_id)
+        and exists (
+          select 1 from public.account_connections c
+          where c.status = 'connected'
+            and v_caller_id in (c.profile_low_id, c.profile_high_id)
+            and (case when d.participant_low_id = v_caller_id
+              then d.participant_high_id else d.participant_low_id end)
+              in (c.profile_low_id, c.profile_high_id)
+        )
+      )
     )
   for update;
 
