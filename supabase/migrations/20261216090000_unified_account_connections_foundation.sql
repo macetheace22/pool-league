@@ -328,6 +328,11 @@ create policy practice_match_participants_select_self
   on public.practice_match_participants for select to authenticated
   using (profile_id = (select auth.uid()));
 
+-- Add canonical DNO pair columns before participant-based RLS policies reference them.
+alter table public.practice_dno_progressions
+  add column if not exists participant_low_id uuid references public.profiles(id) on delete cascade,
+  add column if not exists participant_high_id uuid references public.profiles(id) on delete cascade;
+
 -- Canonical participants can read their match regardless of who entered it.
 -- Creator ALL policy remains for writes until validated edit/result RPCs are migrated.
 drop policy if exists practice_games_select_participant on public.practice_games;
