@@ -872,7 +872,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   const sessionsRef = useRef(null);
   const [filterOpponent, setFilterOpponent] = useState(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
-  const [linkingKey, setLinkingKey] = useState(null);
   const [selectedGameId, setSelectedGameId] = useState(null);
   const [expandedProgressionId, setExpandedProgressionId] = useState(null);
   const requestedGameOpenedRef = useRef(false);
@@ -1021,10 +1020,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             </div>
           </div>
         )}
-        {!profile?.player_num && (
-          <PracticeLinkCodeEntry onLinked={onLinked} />
-        )}
-
         <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:18}}>
           <button type="button" onClick={onStart} className="office-list-item">
             <Plus size={16} /><span>New Practice Session</span>
@@ -1055,15 +1050,9 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
                 
                           </div>
                         </div>
-                        {isManual && !linked && !linkedAccountNames.has(normalizeOpponentName(o.name)) && !linkedAccountAliases.has(opponentNameAlias(o.name)) && (
-                          <button className="btn-icon" style={{boxSizing:"border-box",minWidth:92,minHeight:36,padding:"7px 8px",fontSize:12,whiteSpace:"normal"}} onClick={(e)=>{e.stopPropagation(); setLinkingKey(linkingKey===o.key?null:o.key);}}>Link Account</button>
-                        )}
                         {filterOpponent === o.key ? <span style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:10,fontWeight:800,color:"#5FCF9E",whiteSpace:"nowrap"}}><Check size={14}/>Selected</span> : <ChevronRight size={14} color="#6A6A6A" />}
                       </div>
                     </div>
-                    {linkingKey === o.key && (
-                      <LinkOpponentPanel opponentId={o.opponentId} onDone={() => { setLinkingKey(null); onLinked(); }} onCancel={() => setLinkingKey(null)} />
-                    )}
                   </div>
                 );
               })}
@@ -1155,103 +1144,6 @@ function PracticeTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   );
 }
 
-// ─── Step 1: opponent ───────────────────────────────────────────────────────
-// Inline search to link a manually-typed practice opponent to a real
-// account. The scoped RPC returns full name and username, not private contact
-// details; the account holder must still confirm the link.
-function PracticeLinkCodeEntry({ onLinked }) {
-  const { refreshProfile } = useAuth();
-  const [code, setCode] = useState("");
-  const [status, setStatus] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const redeem = async () => {
-    const normalized = code.trim();
-    if (!normalized) return;
-    setSaving(true);
-    setStatus("");
-    const result = await db.redeemAccountLinkCode(normalized);
-    setSaving(false);
-    if (!result.error && result.type === "league") {
-      setCode("");
-      setStatus("IBA identity connected. Your existing Practice history is now linked to your account.");
-      await refreshProfile?.();
-      onLinked?.();
-    } else if (!result.error && result.type === "practice") {
-      setCode("");
-      setStatus("Code accepted. Your Practice identity link is now awaiting confirmation.");
-      onLinked?.();
-    } else {
-      setStatus(result.error || "The linking code could not be redeemed.");
-    }
-  };
-
-  return (
-    <div className="card" style={{marginBottom:14}}>
-      <div className="card__title">Have a Practice linking code?</div>
-      <div className="practice-claim-code-entry__help">
-        Only use this if an opponent sent you a code to connect your existing Practice history to your account. To invite an IBA opponent, select them when starting a Practice session and use the code shown in Practice Setup. You can also manage links in <Link to="/me">My Profile</Link>.
-      </div>
-      <div className="practice-claim-code-entry__row">
-        <input className="input practice-claim-code-entry__input" value={code} onChange={e => { setCode(e.target.value); setStatus(""); }} placeholder="Enter linking code" autoCapitalize="none" spellCheck={false} />
-        <button type="button" className="btn-primary practice-claim-code-entry__button" onClick={redeem} disabled={!code.trim() || saving}>{saving ? "Connecting…" : "Connect"}</button>
-      </div>
-      {status && <div style={{fontSize:10.5,color:status.startsWith("Code accepted") ? "#8FD6B7" : "#F3A0A0",marginTop:7}}>{status}</div>}
-    </div>
-  );
-}
-
-function LinkOpponentPanel({ opponentId, onDone, onCancel }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
-  const [selected, setSelected] = useState(null);
-  const [sending, setSending] = useState(false);
-  const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (query.trim().length >= 2) db.searchProfilesByUsername(query).then(setResults);
-      else setResults([]);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [query]);
-
-  const sendRequest = async () => {
-    if (!selected) return;
-    setSending(true);
-    const result = await db.requestPracticeOpponentLink(opponentId, selected.id);
-    setSending(false);
-    if (result.ok) onDone();
-    else setMessage(result.status === "PENDING_EXISTS"
-      ? "A request is already waiting for another account. Cancel it before sending a new one."
-      : result.status === "ALREADY_LINKED" ? "This opponent is already linked."
-      : "Could not send the request. Please try again.");
-  };
-
-  return (
-    <div className="practice-link-panel">
-      <div className="form-label practice-link-panel__title">Request an identity link</div>
-      <div className="practice-link-panel__help">Search by username or full name. Check the full name before sending; they must confirm before your practice history is linked.</div>
-      <input className="input practice-link-panel__input" value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);}} placeholder="Search by username…" autoFocus />
-      {results.length > 0 && (
-        <div className="list practice-link-panel__results">
-          {results.map(p => (
-            <button type="button" key={p.id} className="list-row practice-link-panel__result" style={{background:selected?.id===p.id?"#202A25":undefined}} onClick={() => {setSelected(p);setMessage("");}}>
-              <div className="list-row__body"><div className="list-row__name">{p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ")}</div><div className="list-row__sub">@{p.username}</div></div>
-              {selected?.id===p.id && <Check size={15} aria-hidden="true"/>}
-            </button>
-          ))}
-        </div>
-      )}
-      {message && <div className="error-msg practice-link-panel__message">{message}</div>}
-      <div className="practice-link-panel__actions">
-        <button type="button" className="btn-primary" onClick={sendRequest} disabled={!selected||sending}>{sending?"Sending…":"Send Request"}</button>
-        <button type="button" className="btn-secondary" onClick={onCancel} disabled={sending}>Cancel</button>
-      </div>
-    </div>
-  );
-}
-
 function OpponentStep({ profile, session, setSession, history, unfinishedGames, activeDnoResumes, onNext, onBack, onCancel, embedded = false }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -1269,7 +1161,24 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
 
   useEffect(() => {
-    if (profile) db.listMyPracticeOpponents(profile.id).then(setMyOpponents).catch(() => setMyOpponents([]));
+    if (!profile?.id) { setMyOpponents([]); return; }
+    let cancelled = false;
+    const loadOpponents = async () => {
+      try {
+        const existing = await db.listMyPracticeOpponents(profile.id);
+        const connected = await db.listMyConnectedAccounts();
+        const connectedRows = await Promise.all((connected ?? []).map(account =>
+          db.getOrCreateConnectedPracticeOpponent(account.profile_id).catch(() => null)
+        ));
+        const byId = new Map((existing ?? []).map(row => [String(row.id), row]));
+        (connectedRows ?? []).filter(Boolean).forEach(row => byId.set(String(row.id), row));
+        if (!cancelled) setMyOpponents([...byId.values()]);
+      } catch {
+        if (!cancelled) setMyOpponents(current => current ?? []);
+      }
+    };
+    void loadOpponents();
+    return () => { cancelled = true; };
   }, [profile?.id]);
 
   useEffect(() => {
@@ -1382,8 +1291,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
         // that link into setup so we don't offer a redundant IBA invite.
         opponentLinkedProfileId: person.practiceOpponent?.linked_profile_id ?? null,
         opponentPlayerAccountLinked: false,
-        opponentClaimCode: "",
-        opponentPlayerInviteCode: "",
+                opponentPlayerInviteCode: "",
       }));
     } else if (person.practiceOpponent) {
       const o = person.practiceOpponent;
@@ -1664,53 +1572,6 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
   const [loadingDnoProgression, setLoadingDnoProgression] = useState(false);
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
   const [err, setErr] = useState("");
-  const [playerInviteCode, setPlayerInviteCode] = useState(session.opponentPlayerInviteCode ?? "");
-  const [playerInviteLoading, setPlayerInviteLoading] = useState(false);
-  const [playerInviteError, setPlayerInviteError] = useState("");
-  const [playerInviteChecking, setPlayerInviteChecking] = useState(
-    session.practiceType === "opponent" && session.opponentType === "player" &&
-    !!session.opponentPlayerNum && !session.opponentLinkedProfileId &&
-    !session.opponentPlayerAccountLinked && !session.opponentPlayerInviteCode
-  );
-
-  // The invite RPC checks profiles.player_num, which is the authoritative IBA
-  // account link. A claimed player number needs no invite even when the older
-  // practice_opponents row has no linked_profile_id.
-  useEffect(() => {
-    if (session.practiceType !== "opponent" || session.opponentType !== "player" ||
-        !session.opponentPlayerNum || session.opponentLinkedProfileId ||
-        session.opponentPlayerAccountLinked || session.opponentPlayerInviteCode) {
-      setPlayerInviteChecking(false);
-      return undefined;
-    }
-    let cancelled = false;
-    setPlayerInviteChecking(true);
-    setPlayerInviteLoading(true);
-    setPlayerInviteError("");
-    db.createPracticePlayerInviteCode(session.opponentPlayerNum).then(result => {
-      if (cancelled) return;
-      if (result?.alreadyLinked) {
-        setSession(current => ({ ...current, opponentPlayerAccountLinked: true }));
-      } else if (result?.code) {
-        setPlayerInviteCode(result.code);
-        setSession(current => ({ ...current, opponentPlayerInviteCode: result.code }));
-      } else {
-        setPlayerInviteError(result?.error || "A linking code could not be generated for this IBA player.");
-      }
-      setPlayerInviteLoading(false);
-      setPlayerInviteChecking(false);
-    }).catch(error => {
-      if (!cancelled) {
-        setPlayerInviteError(error?.message || "A linking code could not be generated for this IBA player.");
-        setPlayerInviteLoading(false);
-        setPlayerInviteChecking(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [session.practiceType, session.opponentType, session.opponentPlayerNum,
-      session.opponentLinkedProfileId, session.opponentPlayerAccountLinked,
-      session.opponentPlayerInviteCode, setSession]);
-
   useEffect(() => {
     if (session.practiceType !== "opponent" || betMode !== "double_or_nothing"
         || (session.opponentType !== "manual" && !session.opponentPlayerNum)
@@ -1902,22 +1763,6 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
     <>
       <PageHeader title="Practice" subtitle={session.practiceType === "skills_drills" ? "Skills & Drills" : session.opponentName} onBack={onBack} />
       <div className="tab-content">
-        {!session.isResumingDno && session.practiceType === "opponent" && session.opponentType === "player" && session.opponentPlayerNum && !session.opponentLinkedProfileId &&
-        !session.opponentPlayerAccountLinked && !playerInviteChecking && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
-            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to {session.opponentName}. They can enter it on the Practice page after creating an account. Their profile name must match the IBA player record.
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
-              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
-                {playerInviteLoading ? "Generating…" : playerInviteCode || "Unavailable"}
-              </div>
-              {playerInviteCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(playerInviteCode)}>Copy</button>}
-            </div>
-            {playerInviteError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{playerInviteError}</div>}
-          </div>
-        )}
         <div className="card">
           <div className="card__title">Practice Setup</div>
 
@@ -2035,93 +1880,10 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 // ─── Step 2: game type ──────────────────────────────────────────────────────
 function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   const isSkills = session.practiceType === "skills_drills";
-  const [claimCode, setClaimCode] = useState(session.opponentClaimCode ?? "");
-  const [claimCodeLoading, setClaimCodeLoading] = useState(false);
-  const [claimCodeError, setClaimCodeError] = useState("");
-  const [playerInviteCode, setPlayerInviteCode] = useState(session.opponentPlayerInviteCode ?? "");
-  const [playerInviteLoading, setPlayerInviteLoading] = useState(false);
-  const [playerInviteError, setPlayerInviteError] = useState("");
-
-  useEffect(() => {
-    if (isSkills || session.opponentType !== "manual" || !session.opponentId || session.opponentLinkedProfileId || session.opponentClaimCode) return undefined;
-    let cancelled = false;
-    setClaimCodeLoading(true);
-    db.createPracticeOpponentClaimCode(session.opponentId).then(code => {
-      if (cancelled) return;
-      if (code) {
-        setClaimCode(code);
-        setSession(current => ({ ...current, opponentClaimCode: code }));
-      } else {
-        setClaimCodeError("A linking code could not be generated for this Practice identity.");
-      }
-      setClaimCodeLoading(false);
-    }).catch(error => {
-      if (!cancelled) {
-        setClaimCodeError(error?.message || "A linking code could not be generated for this Practice identity.");
-        setClaimCodeLoading(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [isSkills, session.opponentType, session.opponentId, session.opponentLinkedProfileId, session.opponentClaimCode]);
-
-  useEffect(() => {
-    if (isSkills || session.opponentType !== "player" || !session.opponentPlayerNum ||
-        session.opponentLinkedProfileId || session.opponentPlayerInviteCode) return undefined;
-    let cancelled = false;
-    setPlayerInviteLoading(true);
-    setPlayerInviteError("");
-    db.createPracticePlayerInviteCode(session.opponentPlayerNum).then(result => {
-      if (cancelled) return;
-      if (result?.code) {
-        setPlayerInviteCode(result.code);
-        setSession(current => ({ ...current, opponentPlayerInviteCode: result.code }));
-      } else {
-        setPlayerInviteError(result?.error || "A linking code could not be generated for this IBA player.");
-      }
-      setPlayerInviteLoading(false);
-    }).catch(error => {
-      if (!cancelled) {
-        setPlayerInviteError(error?.message || "A linking code could not be generated for this IBA player.");
-        setPlayerInviteLoading(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [isSkills, session.opponentType, session.opponentPlayerNum, session.opponentLinkedProfileId, session.opponentPlayerInviteCode]);
-
   return (
     <>
       <PageHeader title="Practice" subtitle={isSkills ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
       <div className="tab-content">
-        {!isSkills && session.opponentType === "manual" && !session.opponentLinkedProfileId && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to this Practice identity</div>
-            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to your opponent. They can enter it on the Practice page to connect these sessions to their account. You can manage linking codes in <Link to="/me" style={{color:"#9FC4B4",textDecoration:"underline",textUnderlineOffset:2}}>My Profile</Link>.
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
-              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
-                {claimCodeLoading ? "Generating…" : claimCode || "Unavailable"}
-              </div>
-              {claimCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(claimCode)}>Copy</button>}
-            </div>
-            {claimCodeError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{claimCodeError}</div>}
-          </div>
-        )}
-        {!session.isResumingDno && !isSkills && session.opponentType === "player" && session.opponentPlayerNum && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
-            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to {session.opponentName}. They can enter it here on the Practice page after creating an account. Their profile name must match the IBA player record.
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
-              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
-                {playerInviteLoading ? "Generating…" : playerInviteCode || "Unavailable"}
-              </div>
-              {playerInviteCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(playerInviteCode)}>Copy</button>}
-            </div>
-            {playerInviteError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{playerInviteError}</div>}
-          </div>
-        )}
         <div className="card">
           <div className="card__title">Game Type</div>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:6}}>
@@ -2516,8 +2278,6 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
   const [editingGameWinner, setEditingGameWinner] = useState("me");
   const [pendingEditGame, setPendingEditGame] = useState(null);
   const [showActiveRackTracker, setShowActiveRackTracker] = useState(false);
-  const [showOpponentLinkPanel, setShowOpponentLinkPanel] = useState(false);
-  const [opponentLinkRequested, setOpponentLinkRequested] = useState(false);
   const [endFlowStep, setEndFlowStep] = useState(null);
   const [showReturnToSetupConfirm, setShowReturnToSetupConfirm] = useState(false);
   const [endGameWinner, setEndGameWinner] = useState("me");
@@ -3278,32 +3038,10 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
           <div className="card" style={{marginBottom:10}}>
             <div className="card__title">Opponent Account</div>
             <div style={{fontSize:11,color:"#999",marginTop:4}}>
-              {opponentLinkRequested
-                ? "A link request has been sent. The account holder must confirm it in My Profile."
-                : "This opponent is currently saved as a practice-only identity."}
+              To share this match and prior history with the other account, connect using your Account Code in My Profile.
             </div>
-            {!opponentLinkRequested && !showOpponentLinkPanel && (
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{marginTop:8}}
-                onClick={() => setShowOpponentLinkPanel(true)}
-              >
-                Link Account
-              </button>
-            )}
-            {showOpponentLinkPanel && (
-              <LinkOpponentPanel
-                opponentId={session.opponentId}
-                onDone={() => {
-                  setShowOpponentLinkPanel(false);
-                  setOpponentLinkRequested(true);
-                }}
-                onCancel={() => setShowOpponentLinkPanel(false)}
-              />
-            )}
           </div>
-        )}
+        )}}
 
         <div className="play-tally">
           <div className="play-tally__side">

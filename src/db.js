@@ -41,18 +41,13 @@ export async function isBootstrapNeeded() {
   return !!data;
 }
 
-export async function signInWithGoogle(redirectTo) {
-  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
-  return !error;
-}
-
 export async function claimInviteCode(code) {
   const { data, error } = await supabase.rpc("claim_invite_code", { p_code: code });
   if (error?.message?.includes("PLAYER_ALREADY_CLAIMED")) {
-    return { error: "This roster player number is already linked to another account. Ask your captain to verify that the roster entry is correct. If the existing account link is wrong, the league manager will need to resolve that exceptional conflict." };
+    return { error: "This roster player number is already linked to another account. Ask your captain to verify the roster entry. If the existing account link is wrong, the league manager will need to resolve that exceptional conflict." };
   }
   if (error?.message?.includes("PLAYER_NUMBER_ALREADY_LINKED")) {
-    return { error: "Your account is already linked to a different player number. Ask your captain for the player-specific invite code for your correct roster entry. If your existing player-number link is incorrect, the league manager will need to resolve that exceptional conflict." };
+    return { error: "Your account is already linked to a different player number. Ask your captain for the player-specific invite code for your correct roster entry." };
   }
   if (error?.message?.includes("PLAYER_NAME_MISMATCH")) {
     return { error: "The first and last name on your profile do not match the IBA player record for this invite code. Update your profile name or ask your captain/league manager to correct an inaccurate roster name." };
@@ -64,10 +59,40 @@ export async function claimInviteCode(code) {
   return { role: data?.[0]?.role, team_id: data?.[0]?.team_id, player_num: data?.[0]?.player_num ?? null };
 }
 
+export async function createPracticePlayerInviteCode(playerNum) {
+  const normalizedPlayerNum = String(playerNum ?? "").trim();
+  if (!normalizedPlayerNum) return { error: "A league player number is required." };
+  const { data, error } = await supabase.rpc("create_practice_player_invite_code", {
+    p_player_num: normalizedPlayerNum,
+  });
+  if (error) {
+    const message = error.message ?? "";
+    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };
+    if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
+    if (message.includes("NOT_AUTHORIZED")) return { error: "You are not authorized to issue this IBA player invite." };
+    return { error: "The invite code could not be created. Please try again." };
+  }
+  return { code: data };
+}
+
+export async function signInWithGoogle(redirectTo) {
+  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+  return !error;
+}
+
 // ─── Auth / Profile ─────────────────────────────────────────────────────────
 export async function getProfile(userId) {
   const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
   if (!data) return data;
+  // Account codes are permanent and generated server-side by the migration.
+  // This call also backfills accounts created after the migration if needed.
+  // Never overwrite a viewed/impersonated profile's code with the signed-in
+  // administrator's code. The RPC only returns auth.uid()'s own code.
+  const { data: authData } = await supabase.auth.getUser();
+  if (authData?.user?.id === userId) {
+    const { data: codeData, error: codeError } = await supabase.rpc("ensure_my_account_code");
+    if (!codeError && codeData) data.account_code = codeData;
+  }
   const { data: memberships } = await supabase
     .from("profile_team_memberships")
     .select("id, team_id, joined_at, ended_at, teams(id, name, team_num, division_id, venue, is_bye, divisions(id, num, name, season_id, format, day, seasons(id, type, year, format, day, is_active)))")
@@ -102,6 +127,15 @@ export async function setOwnPlayerNumber(playerNum) {
   if (!error) return { ok: true };
   if (error.message?.includes("PLAYER_NOT_FOUND")) return { ok: false, reason: "not_found" };
   if (error.message?.includes("PLAYER_ALREADY_CLAIMED")) return { ok: false, reason: "already_claimed" };
+  if (error.message?.includes("PLAYER_NAME_MISMATCH")) return { ok: false, reason: "name_mismatch" };
+  return { ok: false, reason: "error" };
+}
+export async function claimOwnIbaPlayerNumber(playerNum) {
+  const { error } = await supabase.rpc("claim_own_iba_player_number", { p_player_num: playerNum });
+  if (!error) return { ok: true };
+  if (error.message?.includes("PLAYER_NOT_FOUND")) return { ok: false, reason: "not_found" };
+  if (error.message?.includes("PLAYER_ALREADY_CLAIMED")) return { ok: false, reason: "already_claimed" };
+  if (error.message?.includes("PLAYER_NUMBER_ALREADY_LINKED")) return { ok: false, reason: "already_linked" };
   if (error.message?.includes("PLAYER_NAME_MISMATCH")) return { ok: false, reason: "name_mismatch" };
   return { ok: false, reason: "error" };
 }
@@ -709,24 +743,6 @@ export async function createInviteCode(code) {
 // (ready for actual sending once that's built -- for now the code is just
 // shared manually, same as every other invite code).
 function generateCode() { return Math.random().toString(36).slice(2, 8).toUpperCase(); }
-
-export async function createPracticePlayerInviteCode(playerNum) {
-  const normalizedPlayerNum = String(playerNum ?? "").trim();
-  if (!normalizedPlayerNum) return { error: "A league player number is required." };
-  const { data, error } = await supabase.rpc("create_practice_player_invite_code", {
-    p_player_num: normalizedPlayerNum,
-  });
-  if (error) {
-    const message = error.message ?? "";
-    // The invite RPC checks the authoritative profiles.player_num link.
-    // An existing account means no invite is needed.
-    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };
-    if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
-    if (message.includes("NOT_AUTHORIZED")) return { error: "You are not authorized to issue this IBA player invite." };
-    return { error: "The invite code could not be created. Please try again." };
-  }
-  return { code: data };
-}
 
 export async function listTeamInviteCodes(teamId) {
   const { data } = await supabase.from("invite_codes").select("*").eq("team_id", teamId).order("created_at", { ascending: false });
@@ -3131,6 +3147,18 @@ export async function getPracticeOpponentIdentity(opponentId) {
 
 // Previously-typed-in (no-login) opponents, most recently created first --
 // so a name doesn't have to be retyped every session.
+export async function listMyConnectedAccounts() {
+  const { data, error } = await supabase.rpc("list_my_connected_accounts");
+  if (error) throw error;
+  return data ?? [];
+}
+export async function getOrCreateConnectedPracticeOpponent(profileId) {
+  const { data, error } = await supabase.rpc("get_or_create_connected_practice_opponent", {
+    p_profile_id: profileId,
+  });
+  if (error) throw error;
+  return data;
+}
 export async function listMyPracticeOpponents(profileId) {
   const { data, error } = await supabase.rpc("list_my_practice_opponents_with_names");
   if (error) throw error;
@@ -3174,83 +3202,6 @@ export async function removeMyPracticeOpponent(opponentId) {
   return row ?? { ok: false, reason: "error" };
 }
 
-// Narrow practice-link identity search: full name and username only, never contact details.
-export async function searchProfilesByUsername(query) {
-  if (!query || query.trim().length < 2) return [];
-  const { data, error } = await supabase.rpc("search_profiles_for_practice_link", { p_query: query.trim() });
-  return error ? [] : (data ?? []);
-}
-// Practice opponent identity links require confirmation by the account holder.
-// Keep the guest row so historical practice_games retain their opponent_id.
-export async function requestPracticeOpponentLink(opponentId, targetProfileId) {
-  const { data, error } = await supabase.rpc("request_practice_opponent_link", {
-    p_opponent_id: opponentId, p_target_profile_id: targetProfileId,
-  });
-  if (error) return { ok: false, status: "ERROR" };
-  const row = data?.[0];
-  return row ? { ok: row.result_status === "PENDING", ...row } : { ok: false, status: "ERROR" };
-}
-export async function listPracticeOpponentLinkRequests() {
-  const { data, error } = await supabase.rpc("list_practice_opponent_link_requests_with_names");
-  return error ? [] : (data ?? []);
-}
-export async function createPracticeOpponentClaimCode(opponentId) {
-  const { data, error } = await supabase.rpc("create_practice_opponent_claim_code", {
-    p_opponent_id: opponentId,
-  });
-  return error ? null : data;
-}
-export async function redeemPracticeOpponentClaimCode(code) {
-  const { data, error } = await supabase.rpc("redeem_practice_opponent_claim_code", {
-    p_code: code.trim(),
-  });
-  if (error) return { ok: false, status: error.message || "ERROR" };
-  const row = data?.[0];
-  return row ? { ok: row.result_status === "PENDING", ...row } : { ok: false, status: "ERROR" };
-}
-
-// One Profile redemption entry point for both official IBA player invites and
-// manual Practice-opponent claim codes. Each code still uses its existing
-// server-side verification and confirmation workflow.
-export async function redeemAccountLinkCode(code) {
-  const normalized = String(code ?? "").trim();
-  if (!normalized) return { error: "Enter a linking code." };
-
-  const leagueResult = await claimInviteCode(normalized);
-  if (!leagueResult.error) return { type: "league", ...leagueResult };
-
-  const leagueIdentityError =
-    leagueResult.error.includes("already linked to another account") ||
-    leagueResult.error.includes("already linked to a different player number") ||
-    leagueResult.error.includes("do not match the IBA player record") ||
-    leagueResult.error.includes("Add your first and last name in Profile");
-  if (leagueIdentityError) return { error: leagueResult.error };
-
-  const practiceResult = await redeemPracticeOpponentClaimCode(normalized);
-  if (practiceResult.ok) return { type: "practice", ...practiceResult };
-
-  const status = String(practiceResult.status ?? "");
-  const messages = {
-    INVALID_CODE: "That linking code wasn't recognized.",
-    CODE_USED: "That linking code has already been used or revoked.",
-    CODE_EXPIRED: "That linking code has expired.",
-    OWN_CODE: "You can't redeem a code you created.",
-    PENDING_EXISTS: "There is already a pending identity request for this Practice opponent.",
-    OPPONENT_UNAVAILABLE: "That Practice opponent is no longer available to link.",
-  };
-  return { error: messages[status] || "That linking code wasn't recognized. Check the code and try again." };
-}
-export async function respondPracticeOpponentLink(requestId, accept) {
-  const { data, error } = await supabase.rpc("respond_practice_opponent_link", { p_request_id: requestId, p_accept: accept });
-  if (error?.message?.includes("PRACTICE_LINK_FULL_NAME_REQUIRED")) return "FULL_NAME_REQUIRED";
-  if (error?.message?.includes("PRACTICE_LINK_CONFIRMATION_REQUIRED")) return "CONFIRMATION_REQUIRED";
-  return error ? "ERROR" : data;
-}
-export async function cancelPracticeOpponentLinkRequest(requestId) {
-  const { data, error } = await supabase.rpc("cancel_practice_opponent_link_request", { p_request_id: requestId });
-  return !error && data === true;
-}
-
 // Practice creates its parent row before shot logging begins. Its UUID is
 // shared with shot_events.context_id and survives active-session restoration.
 export async function createPracticeGame(row) {
@@ -3280,6 +3231,14 @@ export async function getActiveDnoProgression({
 }) {
   if (!profileId || (!opponentPlayerNum && !opponentId)) return null;
 
+  if (opponentId) {
+    const { data: linked, error: linkedError } = await supabase.rpc(
+      "get_active_dno_progression_for_account",
+      { p_opponent_id: opponentId },
+    );
+    if (!linkedError && linked) return linked;
+  }
+
   let ownQuery = supabase.from("practice_dno_progressions").select("*")
     .eq("created_by", profileId).eq("status", "active");
   if (opponentId) ownQuery = ownQuery.eq("opponent_id", opponentId);
@@ -3287,15 +3246,14 @@ export async function getActiveDnoProgression({
   const { data: ownData, error: ownError } = await ownQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!ownError && ownData) return ownData;
 
-  // If the opponent won the prior DNO match, the active progression belongs
-  // to that opponent. Read it through the protected RPC rather than bypassing
-  // the progression RLS policy from the browser.
+  // Legacy league-player fallback remains only for pre-connection DNO rows.
   if (!profilePlayerNum) return null;
   const { data, error } = await supabase.rpc("get_active_dno_progression", {
     p_opponent_player_num: profilePlayerNum,
   });
   return error ? null : data;
 }
+
 export async function listMyActiveDnoProgressions(profileId) {
   if (!profileId) return [];
   const { data: ownRows, error: ownError } = await supabase.from("practice_dno_progressions")
@@ -3507,164 +3465,71 @@ export async function savePracticeGame(row) {
   const { data, error } = await supabase.from("practice_games").insert(row).select().single();
   return error ? null : data;
 }
-export async function listMyUnfinishedPracticeGames(profileId) {
+async function listParticipantPracticeGames(profileId, completed) {
   if (!profileId) return [];
-  const { data, error } = await supabase.from("practice_games").select("*")
-    .or(`created_by.eq.${profileId},shared_with_profile_id.eq.${profileId}`)
-    .is("winner", null)
-    .is("completed_at", null)
+  const { data: participantRows, error: participantError } = await supabase
+    .from("practice_match_participants")
+    .select("practice_game_id,side")
+    .eq("profile_id", profileId);
+  if (participantError) throw participantError;
+
+  const participantGameIds = [...new Set((participantRows ?? []).map(row => row.practice_game_id))];
+  if (!participantGameIds.length) return [];
+
+  let query = supabase.from("practice_games").select("*")
+    .in("id", participantGameIds)
     .order("played_at", { ascending: false });
-  if (error) throw error;
-  const sharedGames = (data ?? []).filter(game => game.shared_with_profile_id === profileId && game.created_by !== profileId);
-  let ownerByGameId = new Map();
-  if (sharedGames.length > 0) {
-    const { data: owners, error: ownerError } = await supabase.rpc(
-      "list_linked_practice_game_owners",
-      { p_practice_game_ids: sharedGames.map(game => game.id) },
-    );
-    if (ownerError) throw ownerError;
-    ownerByGameId = new Map((owners ?? []).map(owner => [owner.practice_game_id, owner]));
-  }
-  return (data ?? []).map(game => game.shared_with_profile_id === profileId && game.created_by !== profileId
-    ? toLinkedPracticeGame(game, ownerByGameId.get(game.id) ?? {})
-    : { ...game, viewer_perspective: "creator" });
+  query = completed
+    ? query.or("winner.not.is.null,completed_at.not.is.null")
+    : query.is("winner", null).is("completed_at", null);
+
+  const { data: games, error: gamesError } = await query;
+  if (gamesError) throw gamesError;
+  if (!games?.length) return [];
+
+  const { data: participants, error: participantsError } = await supabase.rpc(
+    "list_practice_match_participants",
+    { p_practice_game_ids: games.map(game => game.id) },
+  );
+  if (participantsError) throw participantsError;
+
+  const byGame = new Map();
+  (participants ?? []).forEach(participant => {
+    if (!byGame.has(participant.practice_game_id)) byGame.set(participant.practice_game_id, []);
+    byGame.get(participant.practice_game_id).push(participant);
+  });
+  const sideByGame = new Map((participantRows ?? []).map(row => [row.practice_game_id, row.side]));
+
+  return games.map(game => {
+    const other = (byGame.get(game.id) ?? []).find(row => row.profile_id !== profileId);
+    const side = sideByGame.get(game.id);
+    if (side === "opponent_side") {
+      return {
+        ...toLinkedPracticeGame(game, {
+          display_name: other?.display_name ?? game.opponent_name,
+          player_num: other?.player_num ?? null,
+        }),
+        opponent_profile_id: other?.profile_id ?? null,
+      };
+    }
+    return {
+      ...game,
+      viewer_perspective: "creator",
+      opponent_name: other?.display_name ?? game.opponent_name,
+      opponent_player_num: other?.player_num ?? game.opponent_player_num ?? null,
+      opponent_profile_id: other?.profile_id ?? null,
+    };
+  });
+}
+
+export async function listMyUnfinishedPracticeGames(profileId) {
+  return listParticipantPracticeGames(profileId, false);
 }
 
 export async function listMyPracticeGames(profileId) {
-  const { data: linkedOpponents, error: opponentError } = await supabase.from("practice_opponents").select("id,linked_profile_id")
-    .eq("linked_profile_id", profileId);
-  if (opponentError) throw opponentError;
-
-  const linkedOpponentIds = (linkedOpponents ?? []).map(o => o.id);
-  const linkedProfileIds = [...new Set((linkedOpponents ?? []).map(o => o.linked_profile_id).filter(Boolean))];
-  let linkedProfileById = new Map();
-  if (linkedProfileIds.length > 0) {
-    const { data: linkedProfiles, error: linkedProfileError } = await supabase.from("profiles")
-      .select("id,player_num,first_name,last_name").in("id", linkedProfileIds);
-    if (linkedProfileError) throw linkedProfileError;
-    linkedProfileById = new Map((linkedProfiles ?? []).map(row => [row.id, row]));
-  }
-  const linkedOpponentById = new Map((linkedOpponents ?? []).map(row => [row.id, row]));
-  let query = supabase.from("practice_games").select("*")
-    .or("winner.not.is.null,completed_at.not.is.null");
-
-  const { data: ownGames, error: ownError } = await query.eq("created_by", profileId);
-  if (ownError) throw ownError;
-
-  let linkedGames = [];
-  if (linkedOpponentIds.length > 0) {
-    const { data, error } = await supabase.from("practice_games").select("*")
-      .in("opponent_id", linkedOpponentIds)
-      .or("winner.not.is.null,completed_at.not.is.null");
-    if (error) throw error;
-    linkedGames = data ?? [];
-  }
-
-  let linkedGamesWithOwners = linkedGames;
-  if (linkedGames.length > 0) {
-    const { data: owners, error: ownerError } = await supabase.rpc(
-      "list_linked_practice_game_owners",
-      { p_practice_game_ids: linkedGames.map(game => game.id) },
-    );
-    if (ownerError) throw ownerError;
-    const ownerByGameId = new Map((owners ?? []).map(owner => [owner.practice_game_id, owner]));
-    linkedGamesWithOwners = linkedGames.map(game =>
-      toLinkedPracticeGame(game, ownerByGameId.get(game.id) ?? {}),
-    );
-  }
-
-  let ownGamesWithLinkedNames = ownGames ?? [];
-  if (ownGamesWithLinkedNames.length > 0) {
-    const { data: names, error: nameError } = await supabase.rpc("list_linked_practice_opponent_names", {
-      p_practice_game_ids: ownGamesWithLinkedNames.map(game => game.id),
-    });
-    if (nameError) throw nameError;
-    const nameByGameId = new Map((names ?? []).map(row => [row.practice_game_id, row.display_name]));
-    ownGamesWithLinkedNames = ownGamesWithLinkedNames.map(game => {
-      const linkedName = nameByGameId.get(game.id);
-      const linkedOpponent = linkedOpponentById.get(game.opponent_id);
-      const linkedProfile = linkedOpponent?.linked_profile_id
-        ? linkedProfileById.get(linkedOpponent.linked_profile_id)
-        : null;
-      const profileName = [linkedProfile?.first_name, linkedProfile?.last_name].filter(Boolean).join(" ");
-      return {
-        ...game,
-        ...(linkedName || profileName ? { linked_opponent_display_name: linkedName || profileName, opponent_name: linkedName || profileName } : {}),
-        ...(linkedProfile ? {
-          opponent_profile_id: linkedProfile.id,
-          opponent_player_num: linkedProfile.player_num ?? game.opponent_player_num ?? null,
-        } : {}),
-      };
-    });
-  }
-
-  const { data: sharedGames, error: sharedError } = await supabase.from("practice_games").select("*")
-    .eq("shared_with_profile_id", profileId)
-    .or("winner.not.is.null,completed_at.not.is.null");
-  if (sharedError) throw sharedError;
-  let sharedGamesWithOwners = sharedGames ?? [];
-  if (sharedGamesWithOwners.length > 0) {
-    const { data: owners, error: ownerError } = await supabase.rpc(
-      "list_linked_practice_game_owners",
-      { p_practice_game_ids: sharedGamesWithOwners.map(game => game.id) },
-    );
-    if (ownerError) throw ownerError;
-    const ownerByGameId = new Map((owners ?? []).map(owner => [owner.practice_game_id, owner]));
-    sharedGamesWithOwners = sharedGamesWithOwners.map(game =>
-      toLinkedPracticeGame(game, ownerByGameId.get(game.id) ?? {}),
-    );
-  }
-
-  const byId = new Map();
-  ownGamesWithLinkedNames.forEach(game => byId.set(game.id, { ...game, viewer_perspective: "creator" }));
-  linkedGamesWithOwners.forEach(game => byId.set(game.id, game));
-  sharedGamesWithOwners.forEach(game => byId.set(game.id, game));
-  const allGames = [...byId.values()];
-  const practiceGameIds = allGames.map(game => game.id).filter(Boolean);
-  const dnoProgressionOwnerById = new Map();
-  const orderedDnoGames = [...allGames]
-    .filter(game => game.bet_mode === "double_or_nothing" && game.dno_progression_id)
-    .sort((a, b) => new Date(a.played_at ?? a.completed_at ?? a.created_at ?? 0).getTime()
-      - new Date(b.played_at ?? b.completed_at ?? b.created_at ?? 0).getTime());
-  for (const game of orderedDnoGames) {
-    const id = String(game.dno_progression_id);
-    if (!dnoProgressionOwnerById.has(id)) dnoProgressionOwnerById.set(id, game.created_by ?? null);
-  }
-  const gameRecordById = new Map();
-
-  if (practiceGameIds.length > 0) {
-    const { data: resultRows, error: resultError } = await supabase
-      .from("practice_game_results")
-      .select("practice_game_id,winner")
-      .in("practice_game_id", practiceGameIds)
-      .order("game_number", { ascending: true });
-    if (resultError) throw resultError;
-
-    for (const rawResult of resultRows ?? []) {
-      const game = byId.get(rawResult.practice_game_id);
-      if (!game) continue;
-      const isLinkedViewer = game.viewer_perspective === "linked";
-      const result = toPracticeResultPerspective(rawResult, isLinkedViewer);
-      const record = gameRecordById.get(game.id) ?? { wins: 0, losses: 0 };
-      if (result.winner === "me") record.wins++;
-      else if (result.winner === "opponent") record.losses++;
-      gameRecordById.set(game.id, record);
-    }
-  }
-
-  return allGames.map(game => ({
-    ...game,
-    viewer_profile_id: profileId,
-    dno_progression_owner_profile_id: dnoProgressionOwnerById.get(game.dno_progression_id) ?? null,
-    game_wins: gameRecordById.get(game.id)?.wins ?? 0,
-    game_losses: gameRecordById.get(game.id)?.losses ?? 0,
-  })).sort((a, b) =>
-    new Date(b.played_at ?? b.completed_at ?? 0).getTime() -
-    new Date(a.played_at ?? a.completed_at ?? 0).getTime()
-  );
+  return listParticipantPracticeGames(profileId, true);
 }
 
-// Return the current viewer's complete practice dataset for a spreadsheet export.
 export async function getPracticeExportData(profileId) {
   const games = await listMyPracticeGames(profileId);
   const ids = games.map(game => game.id).filter(Boolean);
@@ -4361,3 +4226,61 @@ export async function updateTrackRack(rackId, updates) {
   if (error) throw error;
   return data;
 }
+
+
+/**
+ * Account Code is the single account-connection entry point. The optional
+ * history flag asks the server to identify candidate legacy matches; the
+ * matches are not shared until the connection is approved (or reciprocal
+ * code exchange confirms the connection).
+ */
+export async function previewAccountConnectionHistory(accountCode) {
+  const { data, error } = await supabase.rpc("preview_account_connection_history", {
+    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
+  });
+  if (error) return { error: error.message || "HISTORY_PREVIEW_FAILED" };
+  return data ?? { groups: [], match_count: 0 };
+}
+
+export async function submitAccountConnection({
+  accountCode = "",
+  hasExistingHistory = false,
+} = {}) {
+  const { data, error } = await supabase.rpc("submit_account_connection", {
+    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
+    p_has_existing_history: !!hasExistingHistory,
+  });
+  if (error) return { error: error.message || "CONNECTION_SUBMISSION_FAILED" };
+  return data ?? { error: "CONNECTION_SUBMISSION_FAILED" };
+}
+export async function respondAccountConnection(connectionId, accept, shareHistory = false) {
+  const { data, error } = await supabase.rpc("respond_account_connection", {
+    p_connection_id: connectionId,
+    p_accept: !!accept,
+    p_share_history: false,
+  });
+  return error ? { error: error.message || "CONNECTION_RESPONSE_FAILED" } : { status: data };
+}
+
+export async function approveAccountConnectionHistoryGroups(connectionId, identityKeys = []) {
+  const { data, error } = await supabase.rpc("approve_account_connection_history_groups", {
+    p_connection_id: connectionId,
+    p_identity_keys: [...new Set((identityKeys ?? []).map(String))],
+  });
+  return error ? { error: error.message || "HISTORY_GROUP_APPROVAL_FAILED" } : (data ?? {});
+}
+
+export async function listAccountConnectionHistoryGroups(connectionId) {
+  const { data, error } = await supabase.rpc("list_account_connection_history_groups", {
+    p_connection_id: connectionId,
+  });
+  if (error) return { error: error.message || "HISTORY_GROUPS_LOAD_FAILED" };
+  return Array.isArray(data) ? data : [];
+}
+
+export async function listAccountConnectionTasks() {
+  const { data, error } = await supabase.rpc("list_account_connection_tasks");
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+

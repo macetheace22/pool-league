@@ -4339,6 +4339,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [phone, setPhone]       = useState(profile.phone_number ?? "");
   const [playerNum, setPlayerNum] = useState(profile.player_num ?? "");
   const [savingPlayerNum, setSavingPlayerNum] = useState(false);
+  const [ibaPlayerNum, setIbaPlayerNum] = useState("");
+  const [claimingIbaPlayerNum, setClaimingIbaPlayerNum] = useState(false);
   const [newPassword, setNewPassword]   = useState("");
   const [newPassword2, setNewPassword2] = useState("");
   const [showPw, setShowPw]   = useState(false);
@@ -4348,12 +4350,18 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [linkCode, setLinkCode] = useState("");
   const [linkCodeBusy, setLinkCodeBusy] = useState(false);
   const [linkCodeMessage, setLinkCodeMessage] = useState("");
-  const [linkingPracticeOpponents, setLinkingPracticeOpponents] = useState([]);
+  const [accountCodeInput, setAccountCodeInput] = useState("");
+  const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
+  const [accountCodeBusy, setAccountCodeBusy] = useState(false);
+  const [accountCodeMessage, setAccountCodeMessage] = useState("");
+  const [accountHistoryPreview, setAccountHistoryPreview] = useState(null);
+  const [accountConnectionTasks, setAccountConnectionTasks] = useState([]);
+  const [shareHistoryChoices, setShareHistoryChoices] = useState({});
+  const [requestHistoryGroupChoices, setRequestHistoryGroupChoices] = useState([]);
   const [linkingLeaguePlayers, setLinkingLeaguePlayers] = useState([]);
   const [generatedLinkCodes, setGeneratedLinkCodes] = useState({});
   const [generatingLinkCode, setGeneratingLinkCode] = useState("");
-  const [practiceLinkRequests, setPracticeLinkRequests] = useState([]);
-  const [practiceLinkMessage, setPracticeLinkMessage] = useState("");
+
   const [trackRackPreferences, setTrackRackPreferences] = useState({ trackingProfile: "standard", settings: getTrackARackPresetSettings("standard") });
   const [trackRackPreferencesLoading, setTrackRackPreferencesLoading] = useState(true);
   const [trackRackPreferencesSaving, setTrackRackPreferencesSaving] = useState(false);
@@ -4386,104 +4394,163 @@ function AccountSettings({ profile, onProfileRefresh }) {
     finally { setTrackRackPreferencesSaving(false); }
   };
 
-  const refreshPracticeLinkRequests = async () => {
-    try { setPracticeLinkRequests(await db.listPracticeOpponentLinkRequests()); }
-    catch { setPracticeLinkRequests([]); }
+  const refreshAccountConnectionTasks = async () => {
+    try { setAccountConnectionTasks(await db.listAccountConnectionTasks()); }
+    catch { setAccountConnectionTasks([]); }
   };
-  useEffect(() => { refreshPracticeLinkRequests(); }, [profile.id]);
+  useEffect(() => { refreshAccountConnectionTasks(); }, [profile.id]);
 
   const captainTeamIds = getCaptainTeamIds(profile);
   useEffect(() => {
     let cancelled = false;
-    const loadLinkingTargets = async () => {
-      const manualPromise = db.listMyPracticeOpponents(profile.id).catch(() => []);
-      let leaguePlayers = [];
-      if (profile.role === "manager" || profile.role === "captain") {
-        const teams = await db.listAllTeamsWithContext().catch(() => []);
-        const eligibleTeams = (teams ?? []).filter(team =>
-          !team.isBye && team.isActiveSeason &&
-          (profile.role === "manager" || captainTeamIds.includes(team.id))
-        );
-        const rosters = await Promise.all(eligibleTeams.map(async team => ({
-          team,
-          players: await db.listRosterForTeam(team.id).catch(() => []),
-        })));
-        const byNumber = new Map();
-        rosters.forEach(({ team, players }) => players.filter(player => !player.hasAccount).forEach(player => {
-          if (!byNumber.has(player.num)) byNumber.set(player.num, { ...player, teamName: team.name });
-        }));
-        leaguePlayers = [...byNumber.values()];
+    const loadEligibleLeaguePlayers = async () => {
+      if (profile.role !== "manager" && profile.role !== "captain") {
+        setLinkingLeaguePlayers([]);
+        return;
       }
-      const manualOpponents = await manualPromise;
-      if (!cancelled) {
-        setLinkingPracticeOpponents((manualOpponents ?? []).filter(opponent => !opponent.linked_profile_id));
-        setLinkingLeaguePlayers(leaguePlayers);
-      }
+      const teams = await db.listAllTeamsWithContext().catch(() => []);
+      const eligibleTeams = (teams ?? []).filter(team =>
+        !team.isBye && team.isActiveSeason &&
+        (profile.role === "manager" || captainTeamIds.includes(team.id))
+      );
+      const rosters = await Promise.all(eligibleTeams.map(async team => ({
+        team,
+        players: await db.listRosterForTeam(team.id).catch(() => []),
+      })));
+      const byNumber = new Map();
+      rosters.forEach(({ team, players }) => players.filter(player => !player.hasAccount).forEach(player => {
+        if (!byNumber.has(String(player.num))) byNumber.set(String(player.num), { ...player, teamName: team.name });
+      }));
+      if (!cancelled) setLinkingLeaguePlayers([...byNumber.values()]);
     };
-    void loadLinkingTargets();
+    void loadEligibleLeaguePlayers();
     return () => { cancelled = true; };
   }, [profile.id, profile.role, captainTeamIds.join("|")]);
 
-  const createProfileLinkCode = async (kind, target) => {
-    const key = kind === "practice" ? `practice:${target.id}` : `league:${target.num}`;
+  const createIbaPlayerInvite = async player => {
+    const key = String(player.num);
     setGeneratingLinkCode(key);
-    setLinkCodeMessage("");
-    let code = null;
-    if (kind === "practice") {
-      code = await db.createPracticeOpponentClaimCode(target.id);
-    } else {
-      const result = await db.createPracticePlayerInviteCode(target.num);
-      code = result?.code ?? null;
-      if (result?.error) setLinkCodeMessage(result.error);
-    }
+    setAccountCodeMessage("");
+    const result = await db.createPracticePlayerInviteCode(player.num);
     setGeneratingLinkCode("");
-    if (code) setGeneratedLinkCodes(current => ({ ...current, [key]: code }));
-    else if (kind === "practice") setLinkCodeMessage("The linking code could not be created. Please try again.");
+    if (result.code) setGeneratedLinkCodes(current => ({ ...current, [key]: result.code }));
+    else setAccountCodeMessage(result.error || "The IBA player invite could not be created.");
   };
 
-  const actionablePracticeLinkRequests = practiceLinkRequests.filter(request =>
-    request.status === "pending" && new Date(request.expires_at).getTime() > Date.now()
-  );
-  const redeemLinkCode = async () => {
+  const connectAccountByCode = async () => {
+    if (!accountCodeInput.trim()) return;
+    setAccountCodeBusy(true);
+    setAccountCodeMessage("");
+    setAccountHistoryPreview(null);
+    if (accountCodeHasHistory) {
+      const preview = await db.previewAccountConnectionHistory(accountCodeInput);
+      if (preview.error) {
+        setAccountCodeBusy(false);
+        setAccountCodeMessage(preview.error.includes("ACCOUNT_CODE_NOT_FOUND")
+          ? "That Account Code wasn't found. Check the code and try again."
+          : preview.error);
+        return;
+      }
+      setAccountHistoryPreview(preview);
+      setRequestHistoryGroupChoices([]);
+      setAccountCodeBusy(false);
+      return;
+    }
+    await submitAccountCodeConnection(false);
+  };
+
+  const submitAccountCodeConnection = async (includeHistory) => {
+    setAccountCodeBusy(true);
+    setAccountCodeMessage("");
+    const result = await db.submitAccountConnection({
+      accountCode: accountCodeInput,
+      hasExistingHistory: includeHistory,
+    });
+    setAccountCodeBusy(false);
+    if (result.error) {
+      const message = result.error.includes("ACCOUNT_CODE_NOT_FOUND")
+        ? "That Account Code wasn't found. Check the code and try again."
+        : result.error.includes("CANNOT_CONNECT_SELF")
+          ? "You can't connect your own account."
+          : result.error;
+      setAccountCodeMessage(message);
+      return;
+    }
+    if (includeHistory && result.connection_id) {
+      const consent = await db.approveAccountConnectionHistoryGroups(
+        result.connection_id,
+        requestHistoryGroupChoices
+      );
+      if (consent.error) {
+        setAccountCodeBusy(false);
+        setAccountCodeMessage("The account connection was created, but history-group consent could not be saved. Please retry from the pending connection task.");
+        await refreshAccountConnectionTasks();
+        return;
+      }
+    }
+    setAccountCodeInput("");
+    setAccountCodeHasHistory(false);
+    setAccountHistoryPreview(null);
+    setRequestHistoryGroupChoices([]);
+    const connectionMessage = result.connection_status === "connected"
+      ? (result.history_match_count > 0 ? "Accounts connected and prior Practice history shared." : "Accounts connected.")
+      : result.connection_id
+        ? (result.history_match_count > 0
+          ? `Connection request sent with ${result.history_match_count} possible prior match(es) grouped for review.`
+          : "Connection request sent. The other person must approve it.")
+        : "";
+    setAccountCodeMessage(connectionMessage);
+    await refreshAccountConnectionTasks();
+  };
+
+  const redeemIbaInviteCode = async () => {
     if (!linkCode.trim()) return;
     setLinkCodeBusy(true);
     setLinkCodeMessage("");
-    const result = await db.redeemAccountLinkCode(linkCode);
+    const result = await db.claimInviteCode(linkCode.trim());
     setLinkCodeBusy(false);
     if (result.error) {
       setLinkCodeMessage(result.error);
       return;
     }
     setLinkCode("");
-    if (result.type === "practice") {
-      setLinkCodeMessage("Practice identity request sent. The owner must approve before the history is linked.");
-      await refreshPracticeLinkRequests();
-    } else if (result.player_num) {
-      setLinkCodeMessage("Your IBA player identity is now connected. Matching historical Practice sessions will be available in your account.");
-      if (onProfileRefresh) await onProfileRefresh();
+    setLinkCodeMessage(result.player_num
+      ? `Official IBA player identity ${result.player_num} verified.`
+      : "IBA invite code redeemed.");
+    if (onProfileRefresh) await onProfileRefresh();
+  };
+
+  const respondToAccountTask = async (task) => {
+    const alreadyConnected = task.task_status === "history_consent";
+    const connection = alreadyConnected
+      ? { error: null }
+      : await db.respondAccountConnection(task.connection_id, true, false);
+    if (connection.error) {
+      setAccountCodeMessage("That connection request could not be approved.");
     } else {
-      setLinkCodeMessage(`Account access updated — you're now ${ROLES[result.role]?.label ?? result.role}.`);
-      if (onProfileRefresh) await onProfileRefresh();
+      const selectedKeys = shareHistoryChoices[task.connection_id] ?? [];
+      const consent = await db.approveAccountConnectionHistoryGroups(task.connection_id, selectedKeys);
+      setAccountCodeMessage(consent.error
+        ? "Accounts connected, but history-group consent could not be saved. Please retry."
+        : consent.shared_group_count > 0
+          ? `${alreadyConnected ? "History updated." : "Accounts connected."} ${consent.shared_group_count} mutually approved identity group(s) shared.`
+          : alreadyConnected
+            ? "Your history choices were saved. No additional history was shared."
+            : "Accounts connected. No prior history was shared yet.");
     }
+    setShareHistoryChoices(current => {
+      const next = { ...current };
+      delete next[task.connection_id];
+      return next;
+    });
+    await refreshAccountConnectionTasks();
   };
-  const respondToPracticeLinkRequest = async (requestId, accept) => {
-    const result = await db.respondPracticeOpponentLink(requestId, accept);
-    if (result === "ACCEPTED" || result === "DECLINED") {
-      setPracticeLinkMessage("");
-      await refreshPracticeLinkRequests();
-      return;
-    }
-    setPracticeLinkMessage(result === "FULL_NAME_REQUIRED"
-      ? "Both accounts must have first and last names saved in Profile before this practice identity can be linked. Ask the other person to complete their name, then try again."
-      : result === "CONFIRMATION_REQUIRED"
-        ? "This link needs a current confirmation request addressed to your account. Refresh the page and try again."
-        : "That identity request could not be completed. Refresh the page and check its status.");
-    await refreshPracticeLinkRequests();
+  const declineAccountTask = async (task) => {
+    const result = await db.respondAccountConnection(task.connection_id, false);
+    if (result.error) setAccountCodeMessage("That connection request could not be declined.");
+    await refreshAccountConnectionTasks();
   };
-  const cancelPracticeLinkRequest = async (requestId) => {
-    await db.cancelPracticeOpponentLinkRequest(requestId);
-    await refreshPracticeLinkRequests();
-  };
+
 
   const [allTeamsForManager, setAllTeamsForManager] = useState(null);
   const [teamSearch, setTeamSearch] = useState("");
@@ -4570,6 +4637,23 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setError(""); setSuccess("Player number updated."); setTimeout(()=>setSuccess(""),2500);
     if (onProfileRefresh) await onProfileRefresh();
   };
+  const claimIbaPlayerNumber = async () => {
+    if (!ibaPlayerNum.trim()) return;
+    setClaimingIbaPlayerNum(true);
+    const result = await db.claimOwnIbaPlayerNumber(ibaPlayerNum.trim());
+    setClaimingIbaPlayerNum(false);
+    if (!result.ok) {
+      setError(result.reason === "not_found" ? "We couldn't find that IBA Player ID in the league records."
+        : result.reason === "already_claimed" ? "That IBA Player ID is already connected to another account. Contact the league manager if this is an error."
+        : result.reason === "already_linked" ? "Your account is already connected to a different IBA Player ID."
+        : result.reason === "name_mismatch" ? "Your profile first and last name don't match the imported IBA player record. Check your name or use the verification option below."
+        : "We couldn't verify that IBA player identity.");
+      return;
+    }
+    setIbaPlayerNum("");
+    setError(""); setSuccess("Your IBA player identity is connected. Your current roster memberships have been added."); setTimeout(()=>setSuccess(""),3500);
+    if (onProfileRefresh) await onProfileRefresh();
+  };
   const savePassword = async () => {
     if (newPassword.length < 6) { setError("New password must be 6+ characters."); return; }
     if (newPassword !== newPassword2) { setError("Passwords don't match."); return; }
@@ -4625,73 +4709,127 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
-          Your account is your permanent identity. Connect your Practice history and, if you play in the IBA league, your official league player identity here. These connections are independent—an IBA player number is not required to use Practice.
+          This is your one account connection area. Your Account Code connects you with another player's app account and Practice history. If you play in the IBA league, enter your own IBA Player ID below to connect your official player record to this account. Practice-only accounts do not need an IBA player identity.
         </div>
-        <div className="field">
-          <Label>Redeem a Linking Code</Label>
-          <div style={{display:"flex",gap:8}}>
-            <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value)} placeholder="Enter Practice or IBA code" autoCapitalize="characters" />
-            <button className="btn-secondary" onClick={redeemLinkCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Redeem"}</button>
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your Account Code</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Enter the other player's Account Code to connect your app accounts. If you play in the IBA league, connect your own Player ID in the IBA section below. Practice-only accounts can skip that step.</div>
+        <div className="list-row" style={{alignItems:"center"}}>
+          <div className="list-row__name" style={{fontSize:16,letterSpacing:2}}>{profile.account_code || "Available after migration"}</div>
+          {profile.account_code && <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(profile.account_code)}>Copy code</button>}
+        </div>
+        <div className="field" style={{marginTop:10}}>
+          <Label>Other player's Account Code</Label>
+          <input className="input input--code" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
+        </div>
+        <button className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={connectAccountByCode} disabled={!accountCodeInput.trim()||accountCodeBusy}>
+          {accountCodeBusy?"Submitting…":"Connect Account"}
+        </button>
+        <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
+          <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
+          We have played Practice matches before. Look for likely prior matches and ask the other person to confirm the identity groups before sharing.
+        </label>
+        {accountHistoryPreview && <div style={{marginTop:10,padding:9,border:"1px solid #3A3A3A",borderRadius:8,background:"#141414"}}>
+          <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0"}}>Review possible prior Practice history</div>
+          <div style={{fontSize:11,color:"#9A9A9A",lineHeight:1.45,marginTop:4}}>These are candidate identity groups, not confirmed matches. No history is shared until both accounts confirm. Review the groups before continuing.</div>
+          {(accountHistoryPreview.groups ?? []).length === 0
+            ? <div style={{fontSize:11,color:"#9A9A9A",marginTop:7}}>No likely prior Practice history was found. You can still connect the accounts.</div>
+            : (accountHistoryPreview.groups ?? []).map(group => <div key={group.identity_key} style={{padding:"7px 0",borderTop:"1px solid #292929",marginTop:6}}>
+                <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#D0D0D0"}}><input type="checkbox" checked={requestHistoryGroupChoices.includes(group.identity_key)} onChange={e=>setRequestHistoryGroupChoices(current=>e.target.checked?[...current,group.identity_key]:current.filter(key=>key!==group.identity_key))} /><strong>{group.identity_name}</strong><span style={{marginLeft:"auto"}}>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span></label>
+                {(group.examples ?? []).map(example => <div key={example.practice_game_id} style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#888",paddingTop:3}}>
+                  <span>{example.played_at ? new Date(example.played_at).toLocaleDateString() : "Date unavailable"}</span><span>{example.my_score ?? 0}–{example.opponent_score ?? 0}</span>
+                </div>)}
+              </div>)}
+          <div style={{fontSize:10.5,color:"#9A9A9A",marginTop:7}}>Select only the identity groups you approve sharing. The other account must independently approve each same group. You can continue without selecting any.</div>
+          <div style={{display:"flex",gap:7,marginTop:9}}>
+            <button className="btn-secondary" style={{flex:1}} onClick={() => { setAccountHistoryPreview(null); setAccountCodeHasHistory(false); }}>Back</button>
+            <button className="btn-primary" style={{flex:1}} onClick={() => submitAccountCodeConnection(true)} disabled={accountCodeBusy}>Continue</button>
           </div>
-          {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
-        </div>
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice identity</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>
-          {actionablePracticeLinkRequests.some(request => request.link_type === "claim" && request.direction === "outgoing")
-            ? "Practice identity claim awaiting approval."
-            : "Manual Practice history is linked after the opponent confirms your request."}
-        </div>
-        {practiceLinkMessage && <ErrorMsg>{practiceLinkMessage}</ErrorMsg>}
-        {actionablePracticeLinkRequests.length > 0 ? (
-          <div style={{marginTop:10}}>
-            <div className="form-label">Pending Practice Identity Requests</div>
-            {actionablePracticeLinkRequests.map(request => {
-              const incoming = request.direction === "incoming";
-              return (
-                <div key={request.request_id} className="list-row" style={{alignItems:"center",gap:8}}>
-                  <div className="list-row__body">
-                    <div className="list-row__name">
-                      {incoming
-                        ? (request.link_type === "claim"
-                          ? `${request.requester_full_name || "A player"} (@${request.requester_username || "player"}) wants to claim your ${request.opponent_name} entry`
-                          : `You were asked to link ${request.opponent_name} to ${request.requester_full_name || "a player"} (@${request.requester_username || "player"})`)
-                        : (request.link_type === "claim"
-                          ? `Your claim for ${request.opponent_name} is awaiting ${request.target_full_name || "the owner"} approval`
-                          : `Request to ${request.target_full_name || "a player"} (@${request.target_username || "player"}) for ${request.opponent_name}`)}
-                    </div>
-                    <div className="list-row__sub">
-                      {incoming ? "Confirm this is you to connect their practice history" : "Waiting for their confirmation"}
-                      <div style={{fontSize:10.5,color:"#9A9A9A",marginTop:3}}>Accounts: {request.requester_full_name || "Name unavailable"} ↔ {request.target_full_name || "Name unavailable"}</div>
-                    </div>
-                  </div>
-                  {incoming ? (
-                    <div style={{display:"flex",gap:5}}>
-                      <button className="btn-icon btn-icon--confirm" aria-label="Approve identity request" onClick={() => respondToPracticeLinkRequest(request.request_id,true)}><Check size={14}/></button>
-                      <button className="btn-icon" onClick={() => respondToPracticeLinkRequest(request.request_id,false)}>Decline</button>
-                    </div>
-                  ) : (
-                    <button className="btn-icon" onClick={() => cancelPracticeLinkRequest(request.request_id)}>Cancel</button>
-                  )}
+        </div>}
+        {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
+        {accountConnectionTasks.length > 0 && <div style={{marginTop:12}}>
+          <div className="form-label">Pending Account Tasks</div>
+          {accountConnectionTasks.map(task => <div key={task.task_id} className="list-row" style={{alignItems:"center",gap:8}}>
+            <div className="list-row__body">
+              <div className="list-row__name">Account connection · {task.other_name || "Player"}</div>
+              <div className="list-row__sub">{task.direction === "incoming"
+                ? (task.match_count > 0 ? `${task.match_count} possible prior match(es) found` : "This player wants to connect with you")
+                : "Waiting for their approval"}</div>
+              {(task.direction === "incoming" || task.task_status === "history_consent") && task.match_count > 0 && <>
+                <div style={{marginTop:7,padding:"7px 8px",borderRadius:7,background:"#141414",border:"1px solid #2A2A2A"}}>
+                  <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible prior player identities</div>
+                  <div style={{fontSize:10,color:"#888",lineHeight:1.4,marginBottom:6}}>Matches are grouped by the saved opponent identity. Review these groups rather than approving games one at a time.</div>
+                  {(task.history_preview ?? []).map(group => <div key={group.identity_key} style={{padding:"6px 0",borderTop:"1px solid #292929"}}>
+                    <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#D0D0D0"}}>
+                      <input type="checkbox" checked={(shareHistoryChoices[task.connection_id] ?? []).includes(group.identity_key)} onChange={e=>setShareHistoryChoices(current=>({...current,[task.connection_id]:e.target.checked?[...(current[task.connection_id] ?? []),group.identity_key]:(current[task.connection_id] ?? []).filter(key=>key!==group.identity_key)}))} />
+                      <strong>{group.identity_name || "Practice opponent"}</strong>
+                      <span style={{marginLeft:"auto",flexShrink:0,color:"#A8A8A8"}}>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span>
+                    </label>
+                    {(group.examples ?? []).map(example => <div key={example.practice_game_id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10,color:"#888",padding:"3px 0"}}>
+                      <span>{example.played_at ? new Date(example.played_at).toLocaleDateString() : "Date unavailable"}{example.game_type ? ` · ${example.game_type}` : ""}</span>
+                      <span style={{flexShrink:0,color:"#B8B8B8",fontVariantNumeric:"tabular-nums"}}>{example.my_score ?? 0}–{example.opponent_score ?? 0}</span>
+                    </div>)}
+                  </div>)}
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="dash-empty" style={{marginTop:8}}>No pending Practice identity requests.</div>
-        )}
+                <div style={{fontSize:10.5,color:"#9A9A9A",marginTop:7}}>Only groups you select and the other account independently selects will be shared. You can connect without sharing prior history.</div>
+              </>}
+            </div>
+            {task.direction === "incoming" || task.task_status === "history_consent" ? <div style={{display:"flex",gap:5}}>
+              <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label={task.task_status === "history_consent" ? "Save history choices" : "Approve account connection"}>{task.task_status === "history_consent" ? "Save" : "Connect"}</button>
+              {task.task_status !== "history_consent" && <button className="btn-icon" onClick={() => declineAccountTask(task)}>Decline</button>}
+            </div> : <span className="list-row__sub">Pending</span>}
+          </div>)}
+        </div>}
         <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>IBA league identity</div>
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your IBA Player ID</div>
         {profile.player_num ? (
           <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-            <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · Official IBA player number <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity, including when you play on multiple teams.
-            {profile.role !== "manager" && " If it is incorrect, ask your captain to verify the roster entry; a league manager can resolve an incorrect existing account link."}
+            <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · IBA Player ID <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity across all teams.
           </div>
         ) : (
           <>
-            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:7}}>
-              <span style={{color:"#D6A85C",fontWeight:700}}>Not connected</span> · Already on an IBA roster? Ask your team captain for a player linking code. Redeem it in the shared field above to connect your existing player number, roster membership, and league history. This links your existing player record; it does not create a new player record. Practice-only users can leave this blank.
+            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>
+              If you play in the IBA, enter the Player ID shown on your league roster or ratings. We'll compare it with the imported league record and your profile name. If both match and the ID is unclaimed, we'll connect it automatically. Practice-only players can leave this blank.
             </div>
+            <div className="field">
+              <Label>IBA Player ID</Label>
+              <div style={{display:"flex",gap:8}}>
+                <input className="input input--code" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" />
+                <button className="btn-secondary" onClick={claimIbaPlayerNumber} disabled={!ibaPlayerNum.trim()||claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>
+              </div>
+            </div>
+            <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:6}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
           </>
+        )}
+        {!profile.player_num && <details style={{marginTop:10}}>
+          <summary style={{fontSize:11.5,color:"#B8B8B8",cursor:"pointer"}}>Need help verifying your IBA identity?</summary>
+          <div className="field" style={{marginTop:8}}>
+            <Label>Captain-issued verification code</Label>
+            <div style={{display:"flex",gap:8}}>
+              <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value.toUpperCase())} placeholder="Enter verification code" autoCapitalize="characters" />
+              <button className="btn-secondary" onClick={redeemIbaInviteCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Verify"}</button>
+            </div>
+            {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
+          </div>
+        </details>}
+        {(profile.role === "manager" || profile.role === "captain") && (
+          <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
+            <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Issue an IBA player linking code</div>
+            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>For a player already on an IBA roster who needs to connect their existing player identity to their own account. This does not connect two accounts or share Practice history by itself.</div>
+            {linkingLeaguePlayers.length === 0 ? <div className="dash-empty">No unlinked players on the rosters you manage.</div> :
+              linkingLeaguePlayers.map(player => {
+                const key = String(player.num);
+                return <div key={key} className="list-row">
+                  <div className="list-row__body">
+                    <span className="list-row__name">{player.name}</span>
+                    <span className="list-row__sub">Player {player.num} · {player.teamName}</span>
+                  </div>
+                  {generatedLinkCodes[key]
+                    ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
+                    : <button className="btn-icon" onClick={() => createIbaPlayerInvite(player)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
+                </div>;
+              })
+            }
+          </div>
         )}
         {profile.role === "manager" && (
           <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
@@ -4700,39 +4838,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
             <button className="btn-secondary" onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
           </div>
         )}
-      </div>
-      <div className="card">
-        <div className="card__title">Create Linking Codes</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>
-          Generate codes here for people who need to connect existing Practice history or an IBA player identity. Only identities you own or are authorized to manage are shown.
-        </div>
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Practice opponents</div>
-        {linkingPracticeOpponents.length === 0
-          ? <div className="dash-empty">No unlinked manual Practice opponents.</div>
-          : linkingPracticeOpponents.map(opponent => {
-            const key = `practice:${opponent.id}`;
-            return <div key={key} className="list-row">
-              <div className="list-row__body"><span className="list-row__name">{opponent.name}</span><span className="list-row__sub">Practice history</span></div>
-              {generatedLinkCodes[key]
-                ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
-                : <button className="btn-icon" onClick={() => createProfileLinkCode("practice", opponent)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
-            </div>;
-          })}
-        {(profile.role === "manager" || profile.role === "captain") && <>
-          <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",margin:"14px 0 6px"}}>IBA roster players</div>
-          {linkingLeaguePlayers.length === 0
-            ? <div className="dash-empty">No unlinked players on the rosters you manage.</div>
-            : linkingLeaguePlayers.map(player => {
-              const key = `league:${player.num}`;
-              return <div key={key} className="list-row">
-                <div className="list-row__body"><span className="list-row__name">{player.name}</span><span className="list-row__sub">Player {player.num} · {player.teamName}</span></div>
-                {generatedLinkCodes[key]
-                  ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
-                  : <button className="btn-icon" onClick={() => createProfileLinkCode("league", player)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
-              </div>;
-            })}
-        </>}
-        {linkCodeMessage && <ErrorMsg>{linkCodeMessage}</ErrorMsg>}
       </div>
       <div className="card">
         <div className="card__title">Username</div>

@@ -155,12 +155,34 @@ export function Home() {
   const [recentPracticeGames, setRecentPracticeGames] = useState(undefined); // undefined = loading, [] = none
   const [recentActivityView, setRecentActivityView] = useState("preview");
   const [expandedRecentActivityKey, setExpandedRecentActivityKey] = useState(null);
+  const [accountTasks, setAccountTasks] = useState([]);
 
   useEffect(() => {
     if (!profile) return;
     setTeamOverviews(undefined);
     db.getMyTeamsOverview(profile).then(setTeamOverviews).catch(() => setTeamOverviews([]));
   }, [profile?.team_memberships, profile?.captain_team_ids, profile?.player_num]);
+
+  const refreshAccountTasks = async () => {
+    try { setAccountTasks(await db.listAccountConnectionTasks()); }
+    catch { setAccountTasks([]); }
+  };
+  useEffect(() => {
+    if (!profile?.id) return;
+    void refreshAccountTasks();
+  }, [profile?.id]);
+
+  const resolveAccountTask = async (task, accept) => {
+    if (task.task_type === "connection") {
+      await db.respondAccountConnection(task.connection_id, accept);
+    } else if (task.task_type === "history") {
+      await db.respondPracticeHistoryConfirmation(task.task_id, accept);
+    }
+    await refreshAccountTasks();
+    if (accept && task.task_type === "history") {
+      db.listMyPracticeGames(profile.id).then(games => setRecentPracticeGames(games ?? [])).catch(() => {});
+    }
+  };
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -225,6 +247,25 @@ export function Home() {
       <PageHeader title="Home" subtitle={profile ? `Welcome, ${[profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username}` : undefined} hideBack />
       <div className="tab-content" style={showOpenPracticeIndicator ? { paddingBottom: "calc(210px + env(safe-area-inset-bottom, 0px))" } : undefined}>
         {homeLoading ? <Loader /> : <>
+        {accountTasks.length > 0 && (
+          <DashCard icon={Users} title="Account Connections">
+            {accountTasks.map(task => (
+              <div key={task.task_id} className="match-row" style={{alignItems:"center",gap:10}}>
+                <div style={{minWidth:0,flex:1}}>
+                  <div className="match-row__opponent">{task.task_type === "connection" ? "Connection request" : "Practice history"} · {task.other_name || "Player"}</div>
+                  <div className="match-row__meta">{task.task_type === "history" ? `${task.match_count} historical match(es) to confirm` : "Connect your accounts to share Practice matches"}</div>
+                </div>
+                {task.direction === "incoming" ? (
+                  <div style={{display:"flex",gap:5,flexShrink:0}}>
+                    <button className="btn-icon btn-icon--confirm" onClick={() => resolveAccountTask(task,true)} aria-label="Approve account task"><Check size={14}/></button>
+                    <button className="btn-icon" onClick={() => resolveAccountTask(task,false)}>Decline</button>
+                  </div>
+                ) : <span className="match-row__meta">Waiting</span>}
+              </div>
+            ))}
+          </DashCard>
+        )}
+
         {captainMakeups.length > 0 && (
           <DashCard icon={AlertCircle} title="Pending Makeups">
             {captainMakeups.map(({ match, overview }) => (

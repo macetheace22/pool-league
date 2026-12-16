@@ -1,10 +1,11 @@
 describe("unfinished Practice session filtering", () => {
   it("keeps open DNO matches resumable until they have a winner or completion timestamp", () => {
     const db = read("src/db.js");
-    const fn = db.slice(db.indexOf("export async function listMyUnfinishedPracticeGames"), db.indexOf("export async function listMyPracticeGames"));
+    const fn = db.slice(db.indexOf("async function listParticipantPracticeGames"), db.indexOf("export async function listMyUnfinishedPracticeGames"));
     expect(fn).toContain('.is("winner", null)');
     expect(fn).toContain('.is("completed_at", null)');
     expect(fn).not.toContain('.is("dno_progression_result", null)');
+    expect(db).toContain("return listParticipantPracticeGames(profileId, false);");
   });
 });
 
@@ -118,6 +119,29 @@ describe("player identity linking requires trusted invites", () => {
   });
 });
 
+
+describe("self-service IBA player identity claims", () => {
+  it("automatically connects only an unclaimed canonical player record with a matching account name", () => {
+    const sql = read("supabase/migrations/20261216150000_self_service_iba_player_identity_claim.sql");
+    expect(sql).toContain("public.claim_own_iba_player_number(p_player_num text)");
+    expect(sql).toContain("auth.uid() is null");
+    expect(sql).toContain("from public.players player");
+    expect(sql).toContain("for update");
+    expect(sql).toContain("PLAYER_NAME_MISMATCH");
+    expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
+    expect(sql).toContain("set_config('app.bypass_privilege_check', 'true', true)");
+    expect(sql).toContain("insert into public.profile_team_memberships");
+    expect(sql).toContain("grant execute on function public.claim_own_iba_player_number(text) to authenticated");
+  });
+  it("makes entering the player's own IBA Player ID the primary Profile flow", () => {
+    const admin = read("src/AdminApp.jsx");
+    const db = read("src/db.js");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(admin).toContain("claimIbaPlayerNumber");
+    expect(admin).toContain("db.claimOwnIbaPlayerNumber");
+    expect(db).toContain('supabase.rpc("claim_own_iba_player_number"');
+  });
+});
 
 describe("division trigger search path hardening", () => {
   it("pins the trigger function search_path without changing its validation", () => {
@@ -550,147 +574,100 @@ describe("league player identity claim onboarding", () => {
     expect(admin).toContain("This is your league-wide player identity");
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).toContain("Identity &amp; Connections");
-    expect(accountSettings).toContain("Redeem a Linking Code");
-    expect(accountSettings).toContain("it does not create a new player record");
-    expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
-    expect(accountSettings).not.toContain('<div className="card__title">Player Number</div>');
-    expect(admin).toContain("account not linked");
-    expect(admin).toContain("player linking code generated from");
-    expect(db).toContain("Ask your captain to verify that the roster entry is correct.");
-    expect(db).toContain("league manager will need to resolve that exceptional conflict");
+    expect(accountSettings).toContain("Other player's Account Code");
+    expect(accountSettings).toContain("Your IBA Player ID");
+    expect(accountSettings).toContain("Connect Account");
+    expect(accountSettings).not.toContain("Redeem a Linking Code");
+    expect(accountSettings).not.toContain("Create Linking Codes");
+    expect(admin).toContain("Practice-only players can leave this blank.");
+    expect(db).toContain("submitAccountConnection");
   });
 
-  it("keeps player identity claiming on the existing player-specific invite RPC", () => {
+  it("claims an official IBA identity through the combined Account Code submission", () => {
     const db = read("src/db.js");
-    expect(db).toContain('supabase.rpc("claim_invite_code", { p_code: code })');
+    const admin = read("src/AdminApp.jsx");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
+    expect(db).toContain("claimInviteCode");
+    expect(admin).toContain("Your Account Code");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(admin).toContain("This does not connect two accounts or share Practice history by itself.");
+    expect(migration).toContain("public.preview_account_connection_history");
+    expect(db).toContain("PLAYER_NAME_MISMATCH");
     expect(db).toContain("PLAYER_ALREADY_CLAIMED");
-    expect(db).toContain("PLAYER_NUMBER_ALREADY_LINKED");
-    expect(db).toContain("player_num: data?.[0]?.player_num ?? null");
-    expect(db).toContain("export async function redeemAccountLinkCode(code)");
   });
 });
 
-describe("Section 101 practice opponent identity confirmation", () => {
-  it("keeps practice opponent link requests private and requires recipient confirmation", () => {
-    const sql = read("supabase-schema-section-101-practice-opponent-link-requests.sql");
-    expect(sql).toContain("create table if not exists public.practice_opponent_link_requests");
-    expect(sql).toContain("alter table public.practice_opponent_link_requests enable row level security");
-    expect(sql).toContain("revoke all on public.practice_opponent_link_requests from public, anon, authenticated");
-    expect(sql).toContain("grant select on public.practice_opponent_link_requests to authenticated");
-    expect(sql).not.toContain("grant select, insert, update, delete on public.practice_opponent_link_requests");
-    expect(sql).toContain("if v_owner <> (select auth.uid()) then");
-    expect(sql).toContain("create unique index if not exists practice_opponent_link_requests_one_pending_per_opponent");
-    expect(sql).toContain("r.requested_by = (select auth.uid())");
-    expect(sql).toContain("r.target_profile_id = (select auth.uid())");
-    expect(sql).toContain("if v_request.target_profile_id <> (select auth.uid()) then");
-    expect(sql).toContain("set linked_profile_id = (select auth.uid())");
-    expect(sql).toContain("set status = 'accepted', responded_at = now()");
-    expect(sql).toContain("set status = 'declined', responded_at = now()");
-    expect(sql).toContain("set status = 'cancelled', responded_at = now()");
-    expect(sql).toContain("interval '30 days'");
-    for (const signature of [
-      "request_practice_opponent_link(uuid, uuid)",
-      "list_practice_opponent_link_requests()",
-      "respond_practice_opponent_link(uuid, boolean)",
-      "cancel_practice_opponent_link_request(uuid)",
-    ]) {
-      expect(sql).toContain(`revoke all on function public.${signature} from public, anon, authenticated`);
-      expect(sql).toContain(`grant execute on function public.${signature} to authenticated`);
-    }
+describe("unified Account Code connection workflow", () => {
+  it("uses one unified Profile area for account connection and optional IBA identity verification", () => {
+    const db = read("src/db.js");
+    const admin = read("src/AdminApp.jsx");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
+    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(admin).toContain("Connect Account");
+    expect(migration).toContain("public.submit_account_connection");
+    expect(migration).toContain("public.preview_account_connection_history");
   });
 
-  it("uses request, response, and cancellation RPCs instead of direct opponent linking", () => {
+  it("retires the split Practice identity and claim-code workflow", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
-    expect(db).toContain('supabase.rpc("request_practice_opponent_link"');
-    expect(db).toContain('supabase.rpc("list_practice_opponent_link_requests_with_names")');
-    expect(db).toContain('supabase.rpc("respond_practice_opponent_link"');
-    expect(db).toContain('supabase.rpc("cancel_practice_opponent_link_request"');
-    expect(db).not.toContain("export async function linkPracticeOpponent(");
-    expect(practice).toContain("they must confirm before your practice history is linked.");
-    expect(admin).toContain("Pending Practice Identity Requests");
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,false)");
-    expect(admin).toContain("cancelPracticeLinkRequest(request.request_id)");
-  });
-});
-
-
-describe("Section 102 practice opponent claim codes", () => {
-  it("creates expiring one-time claim codes and requires owner approval", () => {
-    const sql = read("supabase-schema-section-102-practice-opponent-claim-codes.sql");
-    expect(sql).toContain("create table if not exists public.practice_opponent_claim_codes");
-    expect(sql).toContain("expires_at timestamptz not null default (now() + interval '7 days')");
-    expect(sql).toContain("redeemed_at timestamptz");
-    expect(sql).toContain("revoked_at timestamptz");
-    expect(sql).toContain("revoke all on public.practice_opponent_claim_codes from public, anon, authenticated");
-    expect(sql).toContain("grant select on public.practice_opponent_claim_codes to authenticated");
-    expect(sql).toContain("where c.code::text = lower(trim(p_code))");
-    expect(sql).toContain("set redeemed_at = now()");
-    expect(sql).toContain("values (\n    v_code.opponent_id, (select auth.uid()), v_owner, (select auth.uid())");
-    expect(sql).toContain("v_request.link_profile_id");
-    expect(sql).toContain("if v_request.target_profile_id <> (select auth.uid()) then");
-    expect(sql).toContain("case when r.link_profile_id = r.requested_by then 'claim' else 'link' end");    for (const signature of [
-      "create_practice_opponent_claim_code(uuid)",
-      "redeem_practice_opponent_claim_code(text)",
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    for (const obsolete of [
+      "requestPracticeOpponentLink", "listPracticeOpponentLinkRequests",
+      "createPracticeOpponentClaimCode", "redeemPracticeOpponentClaimCode",
+      "respondPracticeOpponentLink", "cancelPracticeOpponentLinkRequest",
+      "redeemAccountLinkCode",
     ]) {
-      expect(sql).toContain(`revoke all on function public.${signature} from public, anon, authenticated`);
-      expect(sql).toContain(`grant execute on function public.${signature} to authenticated`);
+      expect(db).not.toContain(obsolete);
+      expect(practice).not.toContain(obsolete);
+      expect(admin).not.toContain(obsolete);
     }
+    expect(migration).toContain("drop table if exists public.practice_opponent_link_requests cascade");
+    expect(migration).toContain("drop table if exists public.practice_opponent_claim_codes cascade");
+    expect(migration).toContain("drop trigger if exists share_practice_history_after_player_link on public.profiles");
   });
 
-  it("exposes both claim-code APIs and generation in Profile", () => {
-    const db = read("src/db.js");
-    const practice = read("src/Practice.jsx");
+  it("keeps the single grouped history decision inside the pending connection task", () => {
     const admin = read("src/AdminApp.jsx");
-    expect(db).toContain('supabase.rpc("create_practice_opponent_claim_code"');
-    expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
-    expect(admin).toContain("Redeem a Linking Code");
-    expect(admin).toContain("The owner must approve before the history is linked.");
-    expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
-    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
-    expect(practice).not.toContain("generateClaimCode(o.opponentId)");
-    expect(admin).toContain('request.link_type === "claim"');
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
+    const db = read("src/db.js");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(admin).toContain("Review possible prior Practice history");
+    expect(admin).toContain("task.history_preview ?? []");
+    expect(admin).toContain("Select only the identity groups you approve sharing");
+    expect(db).toContain("approveAccountConnectionHistoryGroups(connectionId, identityKeys = [])");
+    expect(migration).toContain("p_share_history boolean default false");
+    expect(migration).not.toContain("practice_history_link_confirmations");
+    expect(migration).not.toContain("history_pending_for");
   });
 });
 
-
-describe("Section 103 linked practice history read access", () => {
-  it("adds read-only access for linked practice identities without expanding write ownership", () => {
-    const sql = read("supabase-schema-section-103-linked-practice-history.sql");
-    expect(sql).toContain('drop policy if exists "read linked practice opponents"');
-    expect(sql).toContain('create policy "read linked practice opponents"');
-    expect(sql).toContain('drop policy if exists "read linked practice games"');
-    expect(sql).toContain('create policy "read linked practice games"');
-    expect(sql).toContain('drop policy if exists "read linked practice game results"');
-    expect(sql).toContain('create policy "read linked practice game results"');
-    expect(sql).toContain('drop policy if exists "read linked practice shot events"');
-    expect(sql).toContain('create policy "read linked practice shot events"');
-    expect(sql).toContain("linked_profile_id = (select auth.uid())");
-    expect(sql).toContain("context_type = 'practice_game'");
+describe("participant-ledger Practice history visibility", () => {
+  it("uses participant identity and explicit history consent for shared Practice reads", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("create table if not exists public.practice_match_participants");
+    expect(migration).toContain("history_shared_at is not null");
+    expect(migration).toContain("practice_games_select_participant");
+    expect(migration).toContain("practice_game_results_select_shared");
+    expect(migration).toContain("public.can_write_practice_shot_event");
   });
 
-  it("includes linked opponents and linked historical games in the Practice data layer", () => {
+  it("loads completed and unfinished games from the participant ledger", () => {
     const db = read("src/db.js");
-    expect(db).toContain('supabase.rpc("list_my_practice_opponents_with_names")');
-    expect(db).toContain('.eq("linked_profile_id", profileId)');
-    expect(db).toContain('.in("opponent_id", linkedOpponentIds)');
-    expect(db).toContain("const byId = new Map()");
-    expect(db).not.toContain('.eq("created_by", profileId)\n    .or("winner.not.is.null,completed_at.not.is.null")');
+    const start = db.indexOf("async function listParticipantPracticeGames");
+    const end = db.indexOf("export async function getPracticeExportData", start);
+    const fn = db.slice(start, end);
+    expect(fn).toContain('from("practice_match_participants")');
+    expect(fn).toContain('.eq("profile_id", profileId)');
+    expect(fn).toContain('from("practice_games")');
+    expect(fn).toContain('"list_practice_match_participants"');
+    expect(fn).not.toContain('.eq("linked_profile_id", profileId)');
   });
 });
 
-
-  it("hides the IBA invite when the selected player number is already claimed", () => {
-    const practice = read("src/Practice.jsx");
-    const db = read("src/db.js");
-    expect(db).toContain('if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };');
-    expect(practice).toContain("result?.alreadyLinked");
-    expect(practice).toContain("opponentPlayerAccountLinked");
-    expect(practice).toContain("!playerInviteChecking");
-  });
 
 describe("Section 105 account full names and identity validation", () => {
   it("requires first and last name at signup and validates player invite names before account creation", () => {
@@ -714,36 +691,26 @@ describe("Section 105 account full names and identity validation", () => {
     expect(sql).toContain("revoke all on function public.validate_profile_full_name() from public, anon, authenticated");
   });
 
-  it("keeps practice identity mutual confirmation and requires both accounts to have full names", () => {
-    const sql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
-    const practice = read("src/Practice.jsx");
-    const admin = read("src/AdminApp.jsx");
-    expect(sql).toContain("public.validate_practice_opponent_link_names()");
-    expect(sql).toContain("PRACTICE_LINK_FULL_NAME_REQUIRED");
-    expect(sql).toContain("before insert or update of linked_profile_id");
-    expect(sql).toContain("request.target_profile_id = (select auth.uid())");
-    expect(sql).toContain("PRACTICE_LINK_CONFIRMATION_REQUIRED");
-    expect(sql).toContain("set status = 'accepted', responded_at = now()");
-    expect(sql).toContain("create or replace function public.search_profiles_for_practice_link(p_query text)");
-    expect(sql).toContain("public.list_practice_opponent_link_requests_with_names()");
-    expect(admin).toContain("request.requester_full_name");
-    expect(admin).toContain("request.target_full_name");
-    expect(admin).toContain("Both accounts must have first and last names saved in Profile");
-    expect(practice).toContain("p.full_name");
-    expect(practice).toContain("they must confirm before your practice history is linked.");
+  it("removes legacy Practice identity triggers while retaining official IBA name validation", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const identitySql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
+    expect(identitySql).toContain("PLAYER_NAME_MISMATCH");
+    expect(migration).toContain("drop trigger if exists validate_practice_opponent_link_names on public.practice_opponents");
+    expect(migration).toContain("drop function if exists public.validate_practice_opponent_link_names()");
+    expect(migration).toContain("public.preview_account_connection_history");
+    expect(migration).toContain("drop table if exists public.practice_opponent_link_requests cascade");
+    expect(migration).toContain("drop function if exists public.validate_practice_opponent_link_names()");
   });
 
-  it("uses full names for both sides of linked practice history without rewriting saved games", () => {
-    const sql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
+  it("uses participant names for shared history without rewriting saved match rows", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     const db = read("src/db.js");
     const admin = read("src/AdminApp.jsx");
-    expect(sql).toContain("public.list_linked_practice_game_owners");
-    expect(sql).toContain("public.list_linked_practice_opponent_names");
-    expect(db).toContain('supabase.rpc("list_linked_practice_opponent_names"');
-    expect(db).toContain('"list_linked_practice_game_owners"');
-    expect(db).toContain("opponent_name: linkedName");
-    expect(db).toContain('return "FULL_NAME_REQUIRED"');
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
+    expect(migration).toContain("public.list_practice_match_participants");
+    expect(migration).toContain("first_name");
+    expect(db).toContain('"list_practice_match_participants"');
+    expect(db).toContain("opponent_name: other?.display_name");
+    expect(admin).not.toContain("respondToPracticeLinkRequest");
     expect(db).not.toContain(".update({ opponent_name:");
   });
 
@@ -767,22 +734,18 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(admin).toContain("{p.name}{p.nickname ? ` \"${p.nickname}\"` : \"\"}");
   });
 
-  it("places Practice identity claim and request management in My Profile", () => {
+  it("places account connection and optional IBA verification together in Profile", () => {
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
     expect(practice).not.toContain("Claim a Practice Identity");
     expect(practice).not.toContain("Practice Identity Requests");
-    expect(practice).toContain('to="/me">My Profile</Link>');
+    expect(practice).not.toContain("Claim a Practice Identity");
     expect(admin).toContain("Identity &amp; Connections");
-    expect(admin).toContain("db.redeemAccountLinkCode(linkCode)");
-    expect(admin).toContain("db.respondPracticeOpponentLink(requestId, accept)");
-    expect(admin).toContain("db.cancelPracticeOpponentLinkRequest(requestId)");
-    expect(admin).toContain("Practice identity");
-    expect(admin).toContain("IBA league identity");
-    expect(admin).toContain("Practice-only users can leave this blank.");
-    expect(admin).toContain("Redeem a Linking Code");
-    const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
-    expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
+    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(admin).toContain("Practice-only players can leave this blank.");
+    expect(admin).not.toContain("Create Linking Codes");
+    expect(admin).not.toContain("Redeem a Linking Code");
     expect(practice).not.toContain('> · Linked</span>');
   });
 
@@ -1000,7 +963,7 @@ describe("unfinished Practice session recovery query", () => {
     const start = db.indexOf("export async function listMyUnfinishedPracticeGames");
     const end = db.indexOf("\n}\n", start);
     const query = db.slice(start, end);
-    expect(query).toContain('.order("played_at", { ascending: false })');
+    expect(query).toContain("listParticipantPracticeGames(profileId, false)");
     expect(query).not.toContain('.order("created_at"');
   });
 });
@@ -1054,9 +1017,10 @@ describe("unfinished Practice session recovery query", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const history = read("src/practiceHistory.js");
-    expect(db).toContain('shared_with_profile_id.eq.${profileId}');
-    expect(db).toContain('.eq("shared_with_profile_id", profileId)');
-    expect(db).toContain("toLinkedPracticeGame(game");
+    const participantLoader = db.slice(db.indexOf("async function listParticipantPracticeGames"), db.indexOf("export async function getPracticeExportData"));
+    expect(participantLoader).toContain('from("practice_match_participants")');
+    expect(participantLoader).toContain('"list_practice_match_participants"');
+    expect(participantLoader).toContain("toLinkedPracticeGame(game");
     expect(history).toContain("my_score: game.opponent_score");
     expect(history).toContain("opponent_player_num: owner.player_num");
     expect(practice).toContain("viewerIsSharedParticipant");
@@ -1274,7 +1238,7 @@ describe("shared practice identity and completion flow", () => {
     expect(practice).toContain("const linkedKeysByAlias = new Map()");
     expect(practice).toContain("const ambiguousAliases = new Set()");
     expect(practice).toContain("linkedProfileByOpponentId.get(g.opponent_id)");
-    expect(practice).toContain("!linkedAccountAliases.has(opponentNameAlias(o.name))");
+    expect(practice).toContain("const opponentKey = (g) =>");
   });
 
   it("checks saved completion immediately when a shared Practice screen opens", () => {
@@ -1499,54 +1463,31 @@ describe("unused Practice opponent removal", () => {
   });
 });
 
-describe("Practice player-number account linking", () => {
-  it("issues player-number invites only through an authorized server-side RPC", () => {
+describe("IBA identity verification in Account Code flow", () => {
+  it("verifies official player numbers through the Profile connection area", () => {
     const db = read("src/db.js");
-    const practice = read("src/Practice.jsx");
-    const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
-    expect(db).toContain('supabase.rpc("create_practice_player_invite_code"');
     const admin = read("src/AdminApp.jsx");
-    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
-    expect(practice).not.toContain("generatePlayerInviteCode(o.playerNum)");
-    expect(practice).toContain("db.createPracticePlayerInviteCode(session.opponentPlayerNum)");
-    expect(practice).toContain("db.redeemAccountLinkCode(normalized)");
-    expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
-    expect(sql.toLowerCase()).toContain("grant execute on function public.create_practice_player_invite_code(text) to authenticated");
-  });
-
-  it("shares historical player-number sessions only after the protected profile identity is linked", () => {
-    const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
-    expect(sql).toContain("g.opponent_player_num = new.player_num");
-    expect(sql).toContain("g.shared_with_profile_id is null");
-    expect(sql).toContain("p.player_num = new.opponent_player_num");
-    expect(sql).toContain("Only unfinished opponent sessions can become shared");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
+    expect(db).toContain("claimInviteCode");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(migration).toContain("public.preview_account_connection_history");
+    expect(migration).toContain("public.preview_account_connection_history");
+    expect(db).toContain("PLAYER_ALREADY_CLAIMED");
   });
 });
 
 
-describe("unified Profile linking codes and conditional DNO guidance", () => {
-  it("routes both code types through one Profile redemption field while preserving their existing RPCs", () => {
+describe("unified Account Code profile workflow", () => {
+  it("keeps Account Code and IBA verification in the unified Profile area", () => {
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
-    const practice = read("src/Practice.jsx");
-    expect(admin).toContain('db.redeemAccountLinkCode(linkCode)');
-    expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
-    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
-    expect(admin).toContain('to="/me">My Profile</Link>');
-    expect(practice).not.toContain('>Claim Code</button>');
-    expect(practice).not.toContain('>Invite Code</button>');
-    expect(db).toContain('supabase.rpc("claim_invite_code"');
-    expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
-  });
-
-  it("keeps DNO wager behavior without displaying explanatory copy", () => {
-    const practice = read("src/Practice.jsx");
-    expect(practice).toContain('selectedBetMode === "double_or_nothing"');
-    expect(practice).not.toContain("A DNO win doubles the wager for the next completed match");
-    expect(practice).not.toContain("Starting DNO:");
+    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(admin).toContain("Connect Account");
+    expect(db).toContain('rpc("submit_account_connection"');
   });
 });
-
 
 describe("shared DNO continuation after opponent win", () => {
   it("loads an opponent-owned active progression only through a protected RPC", () => {
@@ -1944,5 +1885,252 @@ describe("League Track-a-Rack privacy boundary", () => {
     expect(sql).toContain("r.context_type <> 'live_match'");
     expect(sql).toContain("drop policy if exists \"log or manage own shot events\"");
     expect(sql).not.toMatch(/context_type\s*=\s*'live_match'[\\s\\S]{0,500}current_role_name\(\)\s*=\s*'manager'/);
+  });
+});
+
+
+describe("unified account and practice participant contracts", () => {
+  it("preserves existing shared and explicitly linked practice participants without name guessing", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("select g.id, g.created_by, 'creator_side'");
+    expect(migration).toContain("select g.id, g.shared_with_profile_id, 'opponent_side'");
+    expect(migration).toContain("o.linked_profile_id is not null");
+    expect(migration).toContain("and o.linked_profile_id <> g.created_by");
+    expect(migration).toContain("Never infer identity from a display name alone.");
+    expect(migration).toContain("participant_low_id = least(d.created_by");
+    expect(migration).toContain("participant_high_id = greatest(d.created_by");
+  });
+
+
+  it("uses stable account codes independently of IBA player identity", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("profiles_account_code_key");
+    expect(migration).toContain("public.generate_account_code()");
+    expect(migration).toContain("public.request_account_connection");
+    expect(migration).toContain("public.respond_account_connection");
+    expect(migration).toContain("public.ensure_my_account_code");
+    expect(migration).not.toContain("drop column player_num");
+  });
+
+  it("requires a recipient approval or reciprocal code entry to connect accounts", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("v_existing.requested_by <> v_me");
+    expect(migration).toContain("status = 'connected'");
+    expect(migration).toContain("c.requested_by <> v_me");
+    expect(migration).toContain("public.respond_account_connection");
+  });
+
+  it("authorizes shared-match edits by participant membership while retaining creator-only deletion", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("create policy practice_games_select_participant");
+    const updateStart = migration.indexOf("create policy practice_games_update_participant");
+    const deleteStart = migration.indexOf("create policy practice_games_delete_creator");
+    const updatePolicy = migration.slice(updateStart, deleteStart);
+    const deletePolicy = migration.slice(deleteStart, migration.indexOf("drop policy if exists", deleteStart));
+    expect(updatePolicy).toContain("p.profile_id = (select auth.uid())");
+    expect(updatePolicy).toContain("p.history_shared_at is not null");
+    expect(deletePolicy).toContain("using (created_by = (select auth.uid()))");
+  });
+
+  it("backfills verified IBA opponents for matches between any two accounts, regardless of creator", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const backfillStart = migration.indexOf("-- Resolve legacy IBA opponents for every account pair");
+    const backfillEnd = migration.indexOf("-- Maintain the participant ledger", backfillStart);
+    const backfill = migration.slice(backfillStart, backfillEnd);
+    expect(backfill).toContain("p.player_num = g.opponent_player_num");
+    expect(backfill).toContain("p.id <> g.created_by");
+    expect(backfill).toContain("p2.player_num = g.opponent_player_num");
+    expect(backfill).toContain("count(*)");
+    expect(backfill).not.toContain("auth.uid()");
+    expect(backfill).not.toContain("g.created_by =");
+  });
+
+  it("keeps connection approval and grouped legacy-history sharing in one workflow", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("legacy_opponent_ids uuid[] not null default '{}'");
+    expect(migration).toContain("legacy_practice_game_ids uuid[] not null default '{}'");
+    expect(migration).toContain("history_match_count integer not null default 0");
+    expect(migration).toContain("create or replace function private.share_account_connection_history");
+    expect(migration).toContain("perform private.share_account_connection_history(v_connection.id)");
+    expect(migration).toContain("create or replace function public.respond_account_connection");
+    expect(migration).toContain("create or replace function public.list_account_connection_tasks");
+    expect(migration).not.toContain("practice_history_link_confirmations");
+    expect(migration).not.toContain("respond_practice_history_link_confirmation");
+    expect(migration).toContain("p_share_history and history_opt_in_requested_by");
+    expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_other)");
+    expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_me)");
+    expect(migration).toContain("count(distinct g.id)");
+  });
+
+  it("does not allow unshared identified participants to read, edit, or delete legacy matches", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const selectStart = migration.lastIndexOf("create policy practice_games_select_participant");
+    const selectEnd = migration.indexOf(";", selectStart);
+    const selectPolicy = migration.slice(selectStart, selectEnd);
+    expect(selectPolicy).toContain("p.history_shared_at is not null");
+    const updateStart = migration.indexOf("create policy practice_games_update_participant");
+    const deleteStart = migration.indexOf("create policy practice_games_delete_participant");
+    const writePolicies = migration.slice(updateStart, migration.indexOf("-- Creator-write compatibility", deleteStart));
+    expect(writePolicies).toContain("p.history_shared_at is not null");
+    expect(writePolicies).toContain("practice_games.created_by = (select auth.uid())");
+  });
+
+  it("stores match participants separately from creator audit metadata", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("create table if not exists public.practice_match_participants");
+    expect(migration).toContain("unique (practice_game_id, profile_id)");
+    expect(migration).toContain("public.sync_practice_game_participants");
+    expect(migration).toContain("public.list_practice_match_participants");
+    expect(migration).toContain("where p.practice_game_id = practice_games.id");
+    expect(migration).toContain("and p.profile_id = (select auth.uid())");
+  });
+
+  it("loads completed and unfinished practice history by participant membership", () => {
+    const db = read("src/db.js");
+    const start = db.indexOf("async function listParticipantPracticeGames");
+    const end = db.indexOf("export async function getPracticeExportData", start);
+    const fn = db.slice(start, end);
+    expect(fn).toContain('from("practice_match_participants")');
+    expect(fn).toContain('.eq("profile_id", profileId)');
+    expect(fn).toContain('from("practice_games")');
+    expect(fn).toContain('"list_practice_match_participants"');
+    expect(fn).not.toContain('.eq("created_by", profileId)');
+  });
+
+  it("submits account connection and optional official IBA verification through one workflow", () => {
+    const db = read("src/db.js");
+    const admin = read("src/AdminApp.jsx");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
+    expect(admin).toContain("Your Account Code");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(admin).toContain("Connect Account");
+    expect(migration).toContain("public.submit_account_connection");
+    expect(migration).toContain("public.preview_account_connection_history");
+  });
+
+  it("does not expose the signed-in account code while viewing another profile", () => {
+    const db = read("src/db.js");
+    const start = db.indexOf("export async function getProfile(userId)");
+    const end = db.indexOf("\nexport ", start + 10);
+    const fn = db.slice(start, end);
+    expect(fn).toContain('supabase.auth.getUser()');
+    expect(fn).toContain("authData?.user?.id === userId");
+  });
+
+});
+
+describe("unified Account Code connection consent", () => {
+  it("keeps grouped history consent on the connection request and exposes one pending task", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const taskStart = migration.indexOf("create or replace function public.list_account_connection_tasks()");
+    const taskEnd = migration.indexOf("revoke all on function public.list_account_connection_tasks", taskStart);
+    const tasks = migration.slice(taskStart, taskEnd);
+    expect(migration).toContain("legacy_opponent_ids uuid[] not null default '{}'");
+    expect(migration).toContain("legacy_practice_game_ids uuid[] not null default '{}'");
+    expect(migration).toContain("history_opt_in_requested_by boolean not null default false");
+    expect(migration).not.toContain("history_pending_for");
+    expect(migration).not.toContain("history_requested_by");
+    expect(migration).not.toContain("practice_history_link_confirmations");
+    expect(tasks).toContain("and c.status = 'pending'");
+    expect(tasks).not.toContain("history_pending_for");
+  });
+
+  it("separates account connection from per-identity legacy-history consent", () => {
+    const migration = read("supabase/migrations/20261216120000_account_connection_group_consent.sql");
+    const responseStart = migration.indexOf("create or replace function public.respond_account_connection(");
+    const responseEnd = migration.indexOf("revoke all on function public.respond_account_connection", responseStart);
+    const response = migration.slice(responseStart, responseEnd);
+    expect(migration).toContain("create table if not exists public.account_connection_history_groups");
+    expect(migration).toContain("requester_approved boolean not null default false");
+    expect(migration).toContain("recipient_approved boolean not null default false");
+    expect(migration).toContain("and g.requester_approved");
+    expect(migration).toContain("and g.recipient_approved");
+    expect(migration).toContain("g.shared_at is null");
+    expect(response).toContain("set status = 'connected'");
+    expect(response).not.toContain("perform private.share_account_connection_history");
+    expect(migration).toContain("revoke all on function private.share_account_connection_history_legacy(uuid)");
+    expect(migration).not.toContain("respond_practice_history_link_confirmation");
+  });
+
+  it("lets either account holder review and revise each history group after connecting", () => {
+    const admin = read("src/AdminApp.jsx");
+    const db = read("src/db.js");
+    const migration = read("supabase/migrations/20261216120000_account_connection_group_consent.sql");
+    expect(admin).toContain("db.approveAccountConnectionHistoryGroups(task.connection_id, selectedKeys)");
+    expect(admin).toContain('task.task_status === "history_consent"');
+    expect(admin).toContain('task.direction === "incoming" || task.task_status === "history_consent"');
+    expect(db).toContain("approveAccountConnectionHistoryGroups(connectionId, identityKeys = [])");
+    expect(db).toContain('rpc("approve_account_connection_history_groups"');
+    expect(migration).toContain("not g.requester_reviewed");
+    expect(migration).toContain("g.requester_approved <> g.recipient_approved");
+  });
+
+  it("requires mutual approval of the exact same server-derived identity group", () => {
+    const migration = read("supabase/migrations/20261216120000_account_connection_group_consent.sql");
+    const approvalStart = migration.indexOf("create or replace function public.approve_account_connection_history_groups(");
+    const approvalEnd = migration.indexOf("revoke all on function public.approve_account_connection_history_groups", approvalStart);
+    const approval = migration.slice(approvalStart, approvalEnd);
+    expect(approval).toContain("v_me in (c.profile_low_id, c.profile_high_id)");
+    expect(approval).toContain("identity_key = any(coalesce(p_identity_keys, '{}'))");
+    expect(approval).toContain("requester_approved = identity_key");
+    expect(approval).toContain("recipient_approved = identity_key");
+    expect(approval).toContain("perform private.share_account_connection_history(p_connection_id)");
+    expect(approval).not.toContain("p_match_ids");
+  });
+
+  it("does not auto-associate legacy manual opponents using names alone", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const requestStart = migration.indexOf("create or replace function public.request_account_connection(");
+    const requestEnd = migration.indexOf("revoke all on function public.request_account_connection", requestStart);
+    const request = migration.slice(requestStart, requestEnd);
+    expect(request).toContain("g.opponent_player_num");
+    expect(request).toContain("count(*)");
+    expect(request).toContain("into v_new_opponent_ids");
+    expect(request).toContain("regexp_replace(trim(o.name)");
+    expect(request).not.toContain("set linked_profile_id");
+    const shareStart = migration.indexOf("create or replace function private.share_account_connection_history(");
+    const shareEnd = migration.indexOf("revoke all on function private.share_account_connection_history", shareStart);
+    const share = migration.slice(shareStart, shareEnd);
+    expect(share).toContain("set linked_profile_id = v_other");
+    expect(share).toContain("c.status = 'connected'");
+  });
+
+  it("returns a bounded history preview and renders it in the single connection task", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const admin = read("src/AdminApp.jsx");
+    expect(migration).toContain("history_preview jsonb");
+    expect(migration).toContain("'practice_game_id', sample.id");
+    expect(migration).toContain("'identity_key', grouped.identity_key");
+    expect(migration).toContain("'name:' || lower(regexp_replace");
+    expect(migration).toContain("g.opponent_player_num = (select p.player_num");
+    expect(admin).toContain("task.history_preview ?? []");
+    expect(admin).toContain("Possible prior player identities");
+    expect(admin).toContain("Review possible prior Practice history");
+  });
+
+  it("requires a confirmed connection for shared DNO progression visibility", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const start = migration.indexOf("create policy practice_dno_progressions_select_participant");
+    const end = migration.indexOf(";", start);
+    const policy = migration.slice(start, end);
+    expect(policy).toContain("c.status = 'connected'");
+    expect(policy).toContain("account_connections");
+    expect(policy).toContain("created_by = (select auth.uid())");
+  });
+
+  it("does not retain obsolete practice identity-link client wrappers", () => {
+    const db = read("src/db.js");
+    for (const obsolete of [
+      "requestPracticeOpponentLink",
+      "listPracticeOpponentLinkRequests",
+      "createPracticeOpponentClaimCode",
+      "redeemPracticeOpponentClaimCode",
+      "respondPracticeOpponentLink",
+      "cancelPracticeOpponentLinkRequest",
+      "searchProfilesByUsername",
+    ]) expect(db).not.toContain(obsolete);
+    expect(db).toContain('supabase.rpc("submit_account_connection"');
+    expect(db).toContain('supabase.rpc("respond_account_connection"');
   });
 });
