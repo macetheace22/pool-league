@@ -201,6 +201,27 @@ where g.practice_type = 'opponent'
   and o.linked_profile_id <> g.created_by
 on conflict do nothing;
 
+-- Resolve legacy IBA opponents for every account pair, not just matches
+-- involving the account running this migration. An official player number is
+-- an authoritative identity key; ambiguous or unclaimed numbers are left
+-- unlinked for the grouped history-confirmation workflow.
+insert into public.practice_match_participants(practice_game_id, profile_id, side)
+select g.id, p.id, 'opponent_side'
+from public.practice_games g
+join public.profiles p
+  on p.player_num = g.opponent_player_num
+ and p.is_active is true
+where g.practice_type = 'opponent'
+  and g.opponent_player_num is not null
+  and p.id <> g.created_by
+  and (
+    select count(*)
+    from public.profiles p2
+    where p2.player_num = g.opponent_player_num
+      and p2.is_active is true
+  ) = 1
+on conflict do nothing;
+
 
 -- Maintain the participant ledger for all newly-created sessions and for
 -- existing sessions when an explicit legacy opponent link is approved.
