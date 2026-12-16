@@ -1989,6 +1989,19 @@ describe("unified account and practice participant contracts", () => {
     expect(migration).not.toContain("using (created_by = (select auth.uid()))");
   });
 
+  it("backfills verified IBA opponents for matches between any two accounts, regardless of creator", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const backfillStart = migration.indexOf("-- Resolve legacy IBA opponents for every account pair");
+    const backfillEnd = migration.indexOf("-- Maintain the participant ledger", backfillStart);
+    const backfill = migration.slice(backfillStart, backfillEnd);
+    expect(backfill).toContain("p.player_num = g.opponent_player_num");
+    expect(backfill).toContain("p.id <> g.created_by");
+    expect(backfill).toContain("p2.player_num = g.opponent_player_num");
+    expect(backfill).toContain("count(*)");
+    expect(backfill).not.toContain("auth.uid()");
+    expect(backfill).not.toContain("g.created_by =");
+  });
+
   it("stores match participants separately from creator audit metadata", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(migration).toContain("create table if not exists public.practice_match_participants");
