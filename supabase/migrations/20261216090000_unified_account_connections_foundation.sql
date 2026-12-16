@@ -696,6 +696,138 @@ $$;
 revoke all on function public.list_practice_match_participants(uuid[]) from public, anon;
 grant execute on function public.list_practice_match_participants(uuid[]) to authenticated;
 
+-- DNO progressions also carry the normalized participant pair. The old
+-- creator/opponent columns remain as historical snapshots during this
+-- compatibility phase, but no longer define who the two people are.
+alter table public.practice_dno_progressions
+  add column if not exists participant_low_id uuid references public.profiles(id) on delete cascade,
+  add column if not exists participant_high_id uuid references public.profiles(id) on delete cascade;
+
+create unique index if not exists practice_dno_progressions_participant_pair_active_idx
+  on public.practice_dno_progressions(participant_low_id, participant_high_id)
+  where status = 'active' and participant_low_id is not null and participant_high_id is not null;
+
+create or replace function public.sync_dno_progression_participants()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_opponent_profile uuid;
+begin
+  if new.opponent_id is not null then
+    select o.linked_profile_id into v_opponent_profile
+    from public.practice_opponents o
+    where o.id = new.opponent_id and o.created_by = new.created_by;
+  end if;
+
+  if v_opponent_profile is null and new.opponent_player_num is not null then
+    select p.id into v_opponent_profile
+    from public.profiles p
+    where p.player_num = new.opponent_player_num and p.id <> new.created_by
+    limit 1;
+  end if;
+
+  if v_opponent_profile is not null and v_opponent_profile <> new.created_by then
+    new.participant_low_id := least(new.created_by, v_opponent_profile);
+    new.participant_high_id := greatest(new.created_by, v_opponent_profile);
+  elsif new.participant_low_id is null or new.participant_high_id is null then
+    new.participant_low_id := null;
+    new.participant_high_id := null;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists practice_dno_sync_participants on public.practice_dno_progressions;
+create trigger practice_dno_sync_participants
+before insert or update of created_by, opponent_id, opponent_player_num
+on public.practice_dno_progressions
+for each row execute function public.sync_dno_progression_participants();
+
+-- Backfill only where the opponent identity is already explicitly linked.
+update public.practice_dno_progressions d
+set participant_low_id = least(d.created_by, o.linked_profile_id),
+    participant_high_id = greatest(d.created_by, o.linked_profile_id)
+from public.practice_opponents o
+where d.opponent_id = o.id
+  and o.created_by = d.created_by
+  and o.linked_profile_id is not null
+  and o.linked_profile_id <> d.created_by
+  and d.participant_low_id is null;
+
+update public.practice_dno_progressions d
+set participant_low_id = least(d.created_by, p.id),
+    participant_high_id = greatest(d.created_by, p.id)
+from public.profiles p
+where d.opponent_player_num = p.player_num
+  and p.id <> d.created_by
+  and d.participant_low_id is null;
+
+create policy practice_dno_progressions_select_participant
+  on public.practice_dno_progressions for select to authenticated
+  using (
+    participant_low_id = (select auth.uid())
+    or participant_high_id = (select auth.uid())
+  );
+
+create policy practice_dno_progressions_update_participant
+  on public.practice_dno_progressions for update to authenticated
+  using (
+    participant_low_id = (select auth.uid())
+    or participant_high_id = (select auth.uid())
+  )
+  with check (
+    participant_low_id = (select auth.uid())
+    or participant_high_id = (select auth.uid())
+  );
+
+create policy practice_dno_progressions_delete_participant
+  on public.practice_dno_progressions for delete to authenticated
+  using (
+    participant_low_id = (select auth.uid())
+    or participant_high_id = (select auth.uid())
+  );
+
+create or replace function public.list_shared_active_dno_progressions()
+returns table (
+  progression jsonb,
+  resume_opponent_player_num text,
+  resume_opponent_name text
+)
+language sql
+security definer
+set search_path = ''
+stable
+as $
+  select to_jsonb(d),
+    owner_profile.player_num,
+    coalesce(
+      nullif(trim(concat_ws(' ', owner_profile.first_name, owner_profile.last_name)), ''),
+      nullif(owner_profile.username, ''),
+      d.opponent_name,
+      'Opponent'
+    )
+  from public.practice_dno_progressions d
+  join public.profiles owner_profile
+    on owner_profile.id = case
+      when d.participant_low_id = (select auth.uid()) then d.participant_high_id
+      else d.participant_low_id
+    end
+  where (select auth.uid()) is not null
+    and d.status = 'active'
+    and (
+      d.participant_low_id = (select auth.uid())
+      or d.participant_high_id = (select auth.uid())
+    )
+    and d.created_by <> (select auth.uid())
+  order by d.created_at desc;
+$;
+
+revoke all on function public.list_shared_active_dno_progressions() from public, anon;
+grant execute on function public.list_shared_active_dno_progressions() to authenticated;
+
 -- Participant-based visibility is added before legacy policies are removed.
 -- The creator can still manage their own row; the second participant can read
 -- all active and completed sessions after a confirmed connection.
