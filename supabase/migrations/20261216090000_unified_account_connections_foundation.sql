@@ -43,6 +43,34 @@ alter table public.profiles
 create unique index if not exists profiles_account_code_key
   on public.profiles(account_code);
 
+create or replace function public.ensure_my_account_code()
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_me uuid := auth.uid();
+  v_code text;
+begin
+  if v_me is null then raise exception 'Authentication required'; end if;
+  loop
+    select p.account_code into v_code from public.profiles p where p.id = v_me for update;
+    if v_code is not null then return v_code; end if;
+    begin
+      v_code := public.generate_account_code();
+      update public.profiles set account_code = v_code where id = v_me;
+      return v_code;
+    exception when unique_violation then
+      v_code := null;
+    end;
+  end loop;
+end;
+$;
+
+revoke all on function public.ensure_my_account_code() from public, anon;
+grant execute on function public.ensure_my_account_code() to authenticated;
+
 create table if not exists public.account_connections (
   id uuid primary key default gen_random_uuid(),
   profile_low_id uuid not null references public.profiles(id) on delete cascade,
