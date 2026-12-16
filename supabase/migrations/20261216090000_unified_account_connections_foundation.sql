@@ -309,7 +309,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.guard_practice_game_connection_share() from public, anon, authenticated;
 drop trigger if exists practice_game_guard_connection_share on public.practice_games;
@@ -336,7 +336,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.guard_practice_opponent_connection() from public, anon, authenticated;
 drop trigger if exists practice_opponent_guard_connection on public.practice_opponents;
@@ -638,7 +638,7 @@ begin
   end loop;
   perform set_config('app.account_history_share_authorized', 'false', true);
 end;
-$;
+$$;
 
 revoke all on function private.share_account_connection_history(uuid) from public, anon, authenticated;
 
@@ -1737,7 +1737,7 @@ as $
         ))
       )
   );
-$;
+$$;
 
 revoke all on function public.can_write_practice_shot_event(uuid, text, uuid) from public, anon;
 grant execute on function public.can_write_practice_shot_event(uuid, text, uuid) to authenticated;
@@ -1945,7 +1945,7 @@ begin
 
   return v_num;
 end;
-$;
+$$;
 
 revoke all on function public.claim_own_iba_identity(text) from public, anon;
 grant execute on function public.claim_own_iba_identity(text) to authenticated;
