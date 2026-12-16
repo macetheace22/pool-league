@@ -950,8 +950,9 @@ as $$
       from (
         select
           case
-            when g.opponent_id is not null then 'opponent:' || g.opponent_id::text
-            when g.opponent_player_num is not null then 'player:' || g.opponent_player_num
+            when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
+            when coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')) is not null
+              then 'name:' || lower(regexp_replace(trim(coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')), '\\s+', ' ', 'g'))
             else 'game:' || g.id::text
           end as identity_key,
           g.opponent_id,
@@ -981,8 +982,27 @@ as $$
               where g2.practice_type = 'opponent'
                 and g2.created_by in (c.profile_low_id, c.profile_high_id)
                 and (
-                  (g.opponent_id is not null and g2.opponent_id = g.opponent_id)
-                  or (g.opponent_id is null and g.opponent_player_num is not distinct from g2.opponent_player_num)
+                  (g.opponent_player_num is not null and g2.opponent_player_num = g.opponent_player_num)
+                  or (
+                    g.opponent_player_num is null
+                    and g2.opponent_player_num is null
+                    and lower(regexp_replace(trim(coalesce(
+                      nullif(trim(concat_ws(' ', (
+                        select o2.first_name from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by
+                      ), (
+                        select o2.last_name from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by
+                      )), '')),
+                      (select nullif(trim(o2.display_name), '') from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by),
+                      (select nullif(trim(o2.name), '') from public.practice_opponents o2 where o2.id = g2.opponent_id and o2.created_by = g2.created_by),
+                      ''
+                    )), '\\s+', ' ', 'g')) =
+                    lower(regexp_replace(trim(coalesce(
+                      nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+                      nullif(trim(o.display_name), ''),
+                      nullif(trim(o.name), ''),
+                      ''
+                    )), '\\s+', ' ', 'g'))
+                  )
                 )
                 and (
                   g2.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
