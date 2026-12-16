@@ -737,7 +737,7 @@ export default function Practice() {
 function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedProgressionId, selectedGameId, setSelectedGameId, profile, onWagersUpdated }) {
   const money = value => {
     const amount = Number(value ?? 0);
-    return amount > 0 ? `+${amount.toFixed(2)}` : amount < 0 ? `−${Math.abs(amount).toFixed(2)}` : "$0.00";
+    return amount > 0 ? `+$${amount.toFixed(2)}` : amount < 0 ? `−$${Math.abs(amount).toFixed(2)}` : "$0.00";
   };
   const gameOutcome = game => game.dno_match_outcome === "interrupted"
     ? "Interrupted"
