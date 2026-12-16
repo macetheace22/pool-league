@@ -1345,20 +1345,38 @@ end;
 $function$;
 
 
--- Participant records are now the sole source of practice-game read access.
--- Keep the current creator-write contract separate while write RPCs are migrated;
--- creator metadata no longer grants visibility or defines match participants.
+-- Participant records are the source of truth for match visibility and
+-- existing-match write access. The creator check is retained only for INSERT:
+-- a newly inserted session is immediately assigned its creator-side participant
+-- by the participant-sync trigger. Creator metadata does not authorize later
+-- edits or deletion.
 drop policy if exists "manage own practice games" on public.practice_games;
-create policy practice_games_insert_creator_compat
+drop policy if exists practice_games_insert_creator_compat on public.practice_games;
+drop policy if exists practice_games_update_creator_compat on public.practice_games;
+drop policy if exists practice_games_delete_creator_compat on public.practice_games;
+
+create policy practice_games_insert_creator
   on public.practice_games for insert to authenticated
   with check (created_by = (select auth.uid()));
-create policy practice_games_update_creator_compat
+create policy practice_games_update_participant
   on public.practice_games for update to authenticated
-  using (created_by = (select auth.uid()))
-  with check (created_by = (select auth.uid()));
-create policy practice_games_delete_creator_compat
+  using (exists (
+    select 1 from public.practice_match_participants p
+    where p.practice_game_id = practice_games.id
+      and p.profile_id = (select auth.uid())
+  ))
+  with check (exists (
+    select 1 from public.practice_match_participants p
+    where p.practice_game_id = practice_games.id
+      and p.profile_id = (select auth.uid())
+  ));
+create policy practice_games_delete_participant
   on public.practice_games for delete to authenticated
-  using (created_by = (select auth.uid()));
+  using (exists (
+    select 1 from public.practice_match_participants p
+    where p.practice_game_id = practice_games.id
+      and p.profile_id = (select auth.uid())
+  ));
 
 drop policy if exists "read linked practice games" on public.practice_games;
 drop policy if exists "read shared practice games" on public.practice_games;
