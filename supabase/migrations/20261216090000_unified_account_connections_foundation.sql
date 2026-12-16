@@ -410,8 +410,18 @@ drop policy if exists practice_dno_progressions_select_participant on public.pra
 create policy practice_dno_progressions_select_participant
   on public.practice_dno_progressions for select to authenticated
   using (
-    participant_low_id = (select auth.uid())
-    or participant_high_id = (select auth.uid())
+    created_by = (select auth.uid())
+    or (
+      (participant_low_id = (select auth.uid()) or participant_high_id = (select auth.uid()))
+      and exists (
+        select 1 from public.account_connections c
+        where c.status = 'connected'
+          and (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+          and (case when participant_low_id = (select auth.uid())
+            then participant_high_id else participant_low_id end)
+            in (c.profile_low_id, c.profile_high_id)
+      )
+    )
   );
 
 -- The RPC is the only write path for connection requests. Entering the
