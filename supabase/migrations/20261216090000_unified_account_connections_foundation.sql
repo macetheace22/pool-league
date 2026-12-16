@@ -626,6 +626,21 @@ begin
       where c.id = v_existing.id
       returning * into v_existing;
       perform private.share_account_connection_history(v_existing.id);
+    elsif p_has_existing_history then
+      -- The second person opted into history but the original requester did
+      -- not. Connect the accounts now and ask the original requester to approve
+      -- the grouped history set in this same connection task.
+      update public.account_connections c
+      set status = 'connected',
+          connected_at = now(),
+          legacy_opponent_ids = v_new_opponent_ids,
+          legacy_practice_game_ids = v_new_game_ids,
+          history_match_count = v_new_match_count,
+          history_requested_by = v_me,
+          history_pending_for = v_existing.requested_by,
+          history_opt_in_requested_by = false
+      where c.id = v_existing.id
+      returning * into v_existing;
     else
       update public.account_connections
       set status = 'connected', connected_at = now(),
