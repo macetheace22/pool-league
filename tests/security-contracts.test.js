@@ -1,10 +1,11 @@
 describe("unfinished Practice session filtering", () => {
   it("keeps open DNO matches resumable until they have a winner or completion timestamp", () => {
     const db = read("src/db.js");
-    const fn = db.slice(db.indexOf("export async function listMyUnfinishedPracticeGames"), db.indexOf("export async function listMyPracticeGames"));
+    const fn = db.slice(db.indexOf("async function listParticipantPracticeGames"), db.indexOf("export async function listMyUnfinishedPracticeGames"));
     expect(fn).toContain('.is("winner", null)');
     expect(fn).toContain('.is("completed_at", null)');
     expect(fn).not.toContain('.is("dno_progression_result", null)');
+    expect(db).toContain("return listParticipantPracticeGames(profileId, false);");
   });
 });
 
