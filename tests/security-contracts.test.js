@@ -2002,16 +2002,20 @@ describe("unified account and practice participant contracts", () => {
     expect(backfill).not.toContain("g.created_by =");
   });
 
-  it("separates participant identity from cross-account history visibility", () => {
+  it("keeps connection approval and grouped legacy-history sharing in one workflow", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
-    expect(migration).toContain("history_shared_at timestamptz");
-    expect(migration).toContain("legacy_practice_game_ids uuid[]");
-    expect(migration).toContain("practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null");
-    expect(migration).toContain("Approval grants both participants visibility for the exact grouped matches.");
+    expect(migration).toContain("legacy_opponent_ids uuid[] not null default '{}'");
+    expect(migration).toContain("legacy_practice_game_ids uuid[] not null default '{}'");
+    expect(migration).toContain("history_match_count integer not null default 0");
+    expect(migration).toContain("create or replace function private.share_account_connection_history");
+    expect(migration).toContain("perform private.share_account_connection_history(v_connection.id)");
+    expect(migration).toContain("create or replace function public.respond_account_connection");
+    expect(migration).toContain("create or replace function public.list_account_connection_tasks");
+    expect(migration).not.toContain("practice_history_link_confirmations");
+    expect(migration).not.toContain("respond_practice_history_link_confirmation");
     expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_other)");
     expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_me)");
     expect(migration).toContain("count(distinct g.id)");
-    expect(migration).toContain("Never infer identity from a display name. A unique verified IBA player number may establish identity, but not sharing permission.");
   });
 
   it("does not allow unshared identified participants to read, edit, or delete legacy matches", () => {
