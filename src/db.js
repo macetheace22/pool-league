@@ -3534,13 +3534,28 @@ export async function savePracticeGame(row) {
 }
 export async function listMyUnfinishedPracticeGames(profileId) {
   if (!profileId) return [];
+  const { data: participantRows, error: participantError } = await supabase
+    .from("practice_match_participants").select("practice_game_id")
+    .eq("profile_id", profileId);
+  if (participantError) throw participantError;
+  const participantIds = [...new Set((participantRows ?? []).map(row => row.practice_game_id))];
   const { data, error } = await supabase.from("practice_games").select("*")
     .or(`created_by.eq.${profileId},shared_with_profile_id.eq.${profileId}`)
     .is("winner", null)
     .is("completed_at", null)
     .order("played_at", { ascending: false });
   if (error) throw error;
-  const sharedGames = (data ?? []).filter(game => game.shared_with_profile_id === profileId && game.created_by !== profileId);
+  const byId = new Map((data ?? []).map(game => [game.id, game]));
+  if (participantIds.length > 0) {
+    const { data: participantGames, error: participantGamesError } = await supabase
+      .from("practice_games").select("*").in("id", participantIds)
+      .is("winner", null).is("completed_at", null)
+      .order("played_at", { ascending: false });
+    if (participantGamesError) throw participantGamesError;
+    (participantGames ?? []).forEach(game => byId.set(game.id, game));
+  }
+  const rows = [...byId.values()];
+  const sharedGames = rows.filter(game => game.created_by !== profileId);
   let ownerByGameId = new Map();
   if (sharedGames.length > 0) {
     const { data: owners, error: ownerError } = await supabase.rpc(
@@ -3550,7 +3565,7 @@ export async function listMyUnfinishedPracticeGames(profileId) {
     if (ownerError) throw ownerError;
     ownerByGameId = new Map((owners ?? []).map(owner => [owner.practice_game_id, owner]));
   }
-  return (data ?? []).map(game => game.shared_with_profile_id === profileId && game.created_by !== profileId
+  return rows.map(game => game.created_by !== profileId
     ? toLinkedPracticeGame(game, ownerByGameId.get(game.id) ?? {})
     : { ...game, viewer_perspective: "creator" });
 }
