@@ -426,9 +426,8 @@ grant execute on function public.respond_practice_history_link_confirmation(uuid
 -- Participant-based visibility is added before legacy policies are removed.
 -- The creator can still manage their own row; the second participant can read
 -- all active and completed sessions after a confirmed connection.
-drop policy if exists read practice games on public.practice_games;
-drop policy if exists read linked practice games on public.practice_games;
-drop policy if exists read shared practice games on public.practice_games;
+drop policy if exists "read linked practice games" on public.practice_games;
+drop policy if exists "read shared practice games" on public.practice_games;
 drop policy if exists practice_games_select_participant on public.practice_games;
 create policy practice_games_select_participant
   on public.practice_games for select to authenticated
