@@ -800,6 +800,41 @@ where d.opponent_player_num = p.player_num
 -- participant-validating security-definer RPCs; do not grant broad row writes
 -- to the second participant merely because they can see the progression.
 
+create or replace function public.get_active_dno_progression_for_account(p_opponent_id uuid default null)
+returns public.practice_dno_progressions
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+declare
+  v_me uuid := auth.uid();
+  v_other uuid;
+  v_result public.practice_dno_progressions%rowtype;
+begin
+  if v_me is null or p_opponent_id is null then return null; end if;
+
+  select o.linked_profile_id into v_other
+  from public.practice_opponents o
+  where o.id = p_opponent_id and o.created_by = v_me;
+
+  if v_other is null or v_other = v_me then return null; end if;
+
+  select d.* into v_result
+  from public.practice_dno_progressions d
+  where d.status = 'active'
+    and d.participant_low_id = least(v_me, v_other)
+    and d.participant_high_id = greatest(v_me, v_other)
+  order by d.created_at desc
+  limit 1;
+
+  return v_result;
+end;
+$;
+
+revoke all on function public.get_active_dno_progression_for_account(uuid) from public, anon;
+grant execute on function public.get_active_dno_progression_for_account(uuid) to authenticated;
+
 create or replace function public.list_shared_active_dno_progressions()
 returns table (
   progression jsonb,
