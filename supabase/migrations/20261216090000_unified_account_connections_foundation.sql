@@ -602,8 +602,9 @@ begin
   for update;
 
   if v_existing.status = 'pending' and v_existing.requested_by <> v_me then
-    -- Reciprocal code entry connects the accounts. Prior history is shared
-    -- only when both people independently selected the prior-match option.
+    -- Reciprocal code entry confirms the account connection immediately.
+    -- Legacy history is shared only when both people opted in during this
+    -- same Account Code exchange; either person's "no" means connect only.
     if p_has_existing_history and v_existing.history_opt_in_requested_by then
       update public.account_connections c
       set status = 'connected',
@@ -626,79 +627,49 @@ begin
       where c.id = v_existing.id
       returning * into v_existing;
       perform private.share_account_connection_history(v_existing.id);
-    elsif p_has_existing_history then
-      -- The second person opted into history but the original requester did
-      -- not. Connect the accounts now and ask the original requester to approve
-      -- the grouped history set in this same connection task.
-      update public.account_connections c
-      set status = 'connected',
-          connected_at = now(),
-          legacy_opponent_ids = v_new_opponent_ids,
-          legacy_practice_game_ids = v_new_game_ids,
-          history_match_count = v_new_match_count,
-          history_requested_by = v_me,
-          history_pending_for = v_existing.requested_by,
-          history_opt_in_requested_by = false
-      where c.id = v_existing.id
-      returning * into v_existing;
     else
       update public.account_connections
-      set status = 'connected', connected_at = now(),
-          legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}',
-          history_match_count = 0, history_pending_for = null, history_requested_by = null,
+      set status = 'connected',
+          connected_at = now(),
+          legacy_opponent_ids = '{}',
+          legacy_practice_game_ids = '{}',
+          history_match_count = 0,
           history_opt_in_requested_by = false
       where id = v_existing.id
       returning * into v_existing;
     end if;
-  elsif v_existing.status = 'pending' and v_existing.requested_by = v_me and p_has_existing_history then
-    update public.account_connections c
-    set history_opt_in_requested_by = true,
-        legacy_opponent_ids = (
-          select coalesce(array_agg(distinct x), '{}')
-          from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
-        ),
-        legacy_practice_game_ids = (
-          select coalesce(array_agg(distinct x), '{}')
-          from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
-        ),
-        history_match_count = (
-          select count(distinct g.id)::integer
-          from public.practice_games g
-          where g.practice_type = 'opponent'
-            and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
-              or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
-        )
-    where c.id = v_existing.id
-    returning * into v_existing;
-  elsif v_existing.status = 'pending' and v_existing.requested_by = v_me and not p_has_existing_history then
-    update public.account_connections
-    set legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}', history_match_count = 0,
-        history_opt_in_requested_by = false
-    where id = v_existing.id
-    returning * into v_existing;
-  elsif v_existing.status = 'connected' and p_has_existing_history
-    and (cardinality(v_new_opponent_ids) > 0 or cardinality(v_new_game_ids) > 0)
-    and (v_existing.history_pending_for is null or v_existing.history_pending_for = v_me) then
-    update public.account_connections c
-    set legacy_opponent_ids = (
-          select coalesce(array_agg(distinct x), '{}')
-          from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
-        ),
-        legacy_practice_game_ids = (
-          select coalesce(array_agg(distinct x), '{}')
-          from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
-        ),
-        history_match_count = (
-          select count(distinct g.id)::integer
-          from public.practice_games g
-          where g.practice_type = 'opponent'
-            and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
-              or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
-        ),
-        history_requested_by = v_me,
-        history_pending_for = v_other
-    where c.id = v_existing.id
-    returning * into v_existing;
+  elsif v_existing.status = 'pending' and v_existing.requested_by = v_me then
+    -- The original requester may revise their history choice before the
+    -- recipient responds. No second task or post-connection history request.
+    if p_has_existing_history then
+      update public.account_connections c
+      set history_opt_in_requested_by = true,
+          legacy_opponent_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
+          ),
+          legacy_practice_game_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
+          ),
+          history_match_count = (
+            select count(distinct g.id)::integer
+            from public.practice_games g
+            where g.practice_type = 'opponent'
+              and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
+                or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
+          )
+      where c.id = v_existing.id
+      returning * into v_existing;
+    else
+      update public.account_connections
+      set legacy_opponent_ids = '{}',
+          legacy_practice_game_ids = '{}',
+          history_match_count = 0,
+          history_opt_in_requested_by = false
+      where id = v_existing.id
+      returning * into v_existing;
+    end if;
   end if;
 
   return query select v_existing.id, v_existing.status, v_other, v_existing.history_match_count;
