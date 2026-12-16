@@ -46,24 +46,6 @@ export async function signInWithGoogle(redirectTo) {
   return !error;
 }
 
-export async function claimInviteCode(code) {
-  const { data, error } = await supabase.rpc("claim_invite_code", { p_code: code });
-  if (error?.message?.includes("PLAYER_ALREADY_CLAIMED")) {
-    return { error: "This roster player number is already linked to another account. Ask your captain to verify that the roster entry is correct. If the existing account link is wrong, the league manager will need to resolve that exceptional conflict." };
-  }
-  if (error?.message?.includes("PLAYER_NUMBER_ALREADY_LINKED")) {
-    return { error: "Your account is already linked to a different player number. Ask your captain for the player-specific invite code for your correct roster entry. If your existing player-number link is incorrect, the league manager will need to resolve that exceptional conflict." };
-  }
-  if (error?.message?.includes("PLAYER_NAME_MISMATCH")) {
-    return { error: "The first and last name on your profile do not match the IBA player record for this invite code. Update your profile name or ask your captain/league manager to correct an inaccurate roster name." };
-  }
-  if (error?.message?.includes("PROFILE_FULL_NAME_REQUIRED")) {
-    return { error: "Add your first and last name in Profile before redeeming a player invite code." };
-  }
-  if (error) return { error: error.message };
-  return { role: data?.[0]?.role, team_id: data?.[0]?.team_id, player_num: data?.[0]?.player_num ?? null };
-}
-
 // ─── Auth / Profile ─────────────────────────────────────────────────────────
 export async function getProfile(userId) {
   const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
@@ -718,24 +700,6 @@ export async function createInviteCode(code) {
 // (ready for actual sending once that's built -- for now the code is just
 // shared manually, same as every other invite code).
 function generateCode() { return Math.random().toString(36).slice(2, 8).toUpperCase(); }
-
-export async function createPracticePlayerInviteCode(playerNum) {
-  const normalizedPlayerNum = String(playerNum ?? "").trim();
-  if (!normalizedPlayerNum) return { error: "A league player number is required." };
-  const { data, error } = await supabase.rpc("create_practice_player_invite_code", {
-    p_player_num: normalizedPlayerNum,
-  });
-  if (error) {
-    const message = error.message ?? "";
-    // The invite RPC checks the authoritative profiles.player_num link.
-    // An existing account means no invite is needed.
-    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };
-    if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
-    if (message.includes("NOT_AUTHORIZED")) return { error: "You are not authorized to issue this IBA player invite." };
-    return { error: "The invite code could not be created. Please try again." };
-  }
-  return { code: data };
-}
 
 export async function listTeamInviteCodes(teamId) {
   const { data } = await supabase.from("invite_codes").select("*").eq("team_id", teamId).order("created_at", { ascending: false });
@@ -3195,16 +3159,6 @@ export async function removeMyPracticeOpponent(opponentId) {
   return row ?? { ok: false, reason: "error" };
 }
 
-// One Profile redemption entry point for both official IBA player invites and
-// manual Practice-opponent claim codes. Each code still uses its existing
-// server-side verification and confirmation workflow.
-export async function redeemAccountLinkCode(code) {
-  const normalized = String(code ?? "").trim();
-  if (!normalized) return { error: "Enter an IBA player linking code." };
-  const result = await claimInviteCode(normalized);
-  if (result.error) return { error: result.error };
-  return { type: "league", ...result };
-}
 // Practice creates its parent row before shot logging begins. Its UUID is
 // shared with shot_events.context_id and survives active-session restoration.
 export async function createPracticeGame(row) {
