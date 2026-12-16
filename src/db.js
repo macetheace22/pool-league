@@ -68,6 +68,10 @@ export async function claimInviteCode(code) {
 export async function getProfile(userId) {
   const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
   if (!data) return data;
+  // Account codes are permanent and generated server-side by the migration.
+  // This call also backfills accounts created after the migration if needed.
+  const { data: codeData, error: codeError } = await supabase.rpc("ensure_my_account_code");
+  if (!codeError && codeData) data.account_code = codeData;
   const { data: memberships } = await supabase
     .from("profile_team_memberships")
     .select("id, team_id, joined_at, ended_at, teams(id, name, team_num, division_id, venue, is_bye, divisions(id, num, name, season_id, format, day, seasons(id, type, year, format, day, is_active)))")
@@ -3131,6 +3135,18 @@ export async function getPracticeOpponentIdentity(opponentId) {
 
 // Previously-typed-in (no-login) opponents, most recently created first --
 // so a name doesn't have to be retyped every session.
+export async function listMyConnectedAccounts() {
+  const { data, error } = await supabase.rpc("list_my_connected_accounts");
+  if (error) throw error;
+  return data ?? [];
+}
+export async function getOrCreateConnectedPracticeOpponent(profileId) {
+  const { data, error } = await supabase.rpc("get_or_create_connected_practice_opponent", {
+    p_profile_id: profileId,
+  });
+  if (error) throw error;
+  return data;
+}
 export async function listMyPracticeOpponents(profileId) {
   const { data, error } = await supabase.rpc("list_my_practice_opponents_with_names");
   if (error) throw error;
