@@ -759,23 +759,23 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       : `${outcome} · ${money(hasWager ? amount : 0)}`;
     const rightColor = status?.color ?? (outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3");
     return (
-    <div key={game.id} style={{borderBottom:"1px solid #242424",padding:"4px 0",minHeight:66,display:"flex",flexDirection:"column",justifyContent:"center"}}>
+    <div key={game.id} style={{borderBottom:"1px solid #242424",padding:"2px 0",minHeight:62,display:"flex",flexDirection:"column",justifyContent:"center"}}>
       <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
         onClick={() => setSelectedGameId(current => current === game.id ? null : game.id)}
-        style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"10px 4px",minHeight:58,boxSizing:"border-box"}}>
+        style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"6px 4px",minHeight:52,boxSizing:"border-box"}}>
         <span style={{flex:1,minWidth:0,textAlign:"left"}}>
           <span className="match-row__opponent" style={{display:"block"}}>
             {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
           </span>
           <span className="match-row__meta" style={{display:"block",marginTop:3,minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
-            {gameTypeLabel(game.game_type)}
+            {formatPracticeHistoryDate(game.completed_at || game.played_at || game.created_at)}
             {game.scoring_method ? ` · ${scoringMethodLabel(game.scoring_method)}` : ""}
             {game.practice_type !== "skills_drills" ? ` · ${game.my_score}–${game.opponent_score}` : ""}
             {game.practice_type !== "skills_drills" && shouldShowSeparateGameRecord(game.scoring_method) ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
-            {` · ${formatPracticeHistoryDate(game.completed_at || game.played_at || game.created_at)}`}
+            {` · ${gameTypeLabel(game.game_type)}`}
           </span>
         </span>
-        <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",minWidth:86,textAlign:"right",whiteSpace:"nowrap",fontSize:12,fontWeight:800,color:rightColor}}>{rightLabel}</span>
+        <span style={{display:"flex",alignItems:"center",alignSelf:"center",justifyContent:"flex-end",flexShrink:0,minWidth:86,textAlign:"right",whiteSpace:"nowrap",fontSize:12,lineHeight:1.25,fontWeight:800,color:rightColor}}>{rightLabel}</span>
         <ChevronRight size={16} style={{transform:selectedGameId === game.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
       </button>
       {selectedGameId === game.id && <Scoresheet key={game.id} practiceGame={game} profile={profile}
@@ -797,22 +797,22 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       ? entry.finalAmount > 0 ? "Won" : entry.finalAmount < 0 ? "Lost" : "Even"
       : null;
     return (
-      <section key={entry.key} style={{borderBottom:"1px solid #292929",paddingBottom:8,marginBottom:8,minHeight:74,display:"flex",flexDirection:"column",justifyContent:"center"}}>
+      <section key={entry.key} style={{borderBottom:"1px solid #292929",paddingBottom:4,marginBottom:4,minHeight:62,display:"flex",flexDirection:"column",justifyContent:"center"}}>
         <button type="button" className="match-row practice-history-button" aria-expanded={expanded}
           onClick={() => setExpandedProgressionId(current => current === entry.progressionId ? null : entry.progressionId)}
-          style={{width:"100%",display:"flex",alignItems:"center",minHeight:58,boxSizing:"border-box",gap:10,textAlign:"left",padding:"10px 4px"}}>
+          style={{width:"100%",display:"flex",alignItems:"center",minHeight:52,boxSizing:"border-box",gap:10,textAlign:"left",padding:"6px 4px"}}>
           <span style={{flex:1,minWidth:0}}>
             <span className="match-row__opponent" style={{display:"block"}}>
               Double or Nothing vs {entry.opponentName}
             </span>
             <span className="match-row__meta" style={{display:"block",minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
-              {entry.gameType ? gameTypeLabel(entry.gameType) : "Practice"}
+              {formatPracticeHistoryDate(entry.timestamp)}
               {` · Sets ${entry.setsWon}–${entry.setsLost} · Games ${entry.gamesWon}–${entry.gamesLost}`}
               {entry.settled ? "" : " · In progress"}
-              {` · ${formatPracticeHistoryDate(entry.timestamp)}`}
+              {` · ${entry.gameType ? gameTypeLabel(entry.gameType) : "Practice"}`}
             </span>
           </span>
-          <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",minWidth:86,textAlign:"right",fontSize:12,fontWeight:800,color:resultColor,whiteSpace:"nowrap"}}>{progressionOutcome ? `${progressionOutcome} · ${resultLabel}` : resultLabel}</span>
+          <span style={{display:"flex",alignItems:"center",alignSelf:"center",justifyContent:"flex-end",flexShrink:0,minWidth:86,textAlign:"right",fontSize:12,lineHeight:1.25,fontWeight:800,color:resultColor,whiteSpace:"nowrap"}}>{progressionOutcome ? `${progressionOutcome} · ${resultLabel}` : resultLabel}</span>
           <ChevronRight size={16} style={{transform:expanded ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
         </button>
         {expanded && (
