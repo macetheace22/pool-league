@@ -1078,7 +1078,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
               <div style={{fontSize:17,fontWeight:800,color:"#F5F5F5"}}>My Practice Sessions</div>
               <div style={{fontSize:11,color:"#929292",marginTop:3}}>{history === undefined ? "Loading your history…" : `${history.length} saved ${history.length === 1 ? "session" : "sessions"}`}</div>
             </div>
-            <button type="button" className="btn-icon" onClick={exportPracticeHistory} disabled={exportingPractice || !history?.length} aria-label="Export practice data to Excel" title="Export practice data to Excel" style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",opacity:exportingPractice ? 0.5 : 1}}><FileSpreadsheet size={18}/></button>
+            <button type="button" className="btn-icon" onClick={exportPracticeHistory} disabled={exportingPractice || !history?.length} aria-label="Export practice data as an Excel-compatible CSV" title="Export practice data as an Excel-compatible CSV" style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",opacity:exportingPractice ? 0.5 : 1}}><FileSpreadsheet size={18}/></button>
             <button type="button" className="btn-icon" aria-label="Close practice session history" onClick={() => { setShowAllSessions(false); setSelectedGameId(null); }} style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center"}}><X size={19}/></button>
           </div>
           <div style={{maxWidth:760,margin:"0 auto",padding:"14px 16px"}}>
