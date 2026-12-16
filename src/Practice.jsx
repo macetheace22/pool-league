@@ -756,10 +756,10 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       : outcome;
     const rightColor = status?.color ?? (outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3");
     return (
-    <div key={game.id} style={{borderBottom:"1px solid #242424",padding:"4px 0"}}>
+    <div key={game.id} style={{borderBottom:"1px solid #242424",padding:"4px 0",minHeight:66,display:"flex",flexDirection:"column",justifyContent:"center"}}>
       <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
         onClick={() => setSelectedGameId(current => current === game.id ? null : game.id)}
-        style={{display:"flex",alignItems:"center",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"10px 4px"}}>
+        style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"10px 4px",minHeight:58,boxSizing:"border-box"}}>
         <span style={{flex:1,minWidth:0,textAlign:"left"}}>
           <span className="match-row__opponent" style={{display:"block"}}>
             {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
@@ -795,10 +795,10 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       : null;
     const progressionOutcomeColor = entry.finalAmount > 0 ? "#5FCF9E" : entry.finalAmount < 0 ? "#F87171" : "#A3A3A3";
     return (
-      <section key={entry.key} style={{borderBottom:"1px solid #292929",paddingBottom:8,marginBottom:8}}>
+      <section key={entry.key} style={{borderBottom:"1px solid #292929",paddingBottom:8,marginBottom:8,minHeight:74,display:"flex",flexDirection:"column",justifyContent:"center"}}>
         <button type="button" className="match-row practice-history-button" aria-expanded={expanded}
           onClick={() => setExpandedProgressionId(current => current === entry.progressionId ? null : entry.progressionId)}
-          style={{width:"100%",display:"flex",alignItems:"center",gap:8,textAlign:"left"}}>
+          style={{width:"100%",display:"flex",alignItems:"center",minHeight:58,boxSizing:"border-box",gap:8,textAlign:"left",padding:"8px 0"}}>
           <span style={{flex:1,minWidth:0}}>
             <span className="match-row__opponent" style={{display:"block"}}>
               Double or Nothing vs {entry.opponentName}
@@ -930,7 +930,8 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   const allHistoryEntries = groupPracticeHistoryEntries(filteredHistory, dnoShares);
   // Apply the display limit after grouping so DNO progressions are never split.
   // Show complete history in both filtered and unfiltered views; filtering must not be required to reveal older sessions.
-  const visibleEntries = allHistoryEntries;
+  // Count each DNO progression as one history row, keeping every match in the group together.
+  const visibleEntries = allHistoryEntries.slice(0, 10);
   useEffect(() => {
     if (requestedGameOpenedRef.current || !requestedGameId || !history) return;
     if (history.some(g => String(g.id) === String(requestedGameId))) {
