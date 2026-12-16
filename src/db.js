@@ -3190,6 +3190,31 @@ export async function requestPracticeOpponentLink(opponentId, targetProfileId) {
   const row = data?.[0];
   return row ? { ok: row.result_status === "PENDING", ...row } : { ok: false, status: "ERROR" };
 }
+export async function requestAccountConnection(accountCode, hasExistingHistory = false) {
+  const { data, error } = await supabase.rpc("request_account_connection", {
+    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
+    p_has_existing_history: !!hasExistingHistory,
+  });
+  if (error) return { error: error.message };
+  return data?.[0] ?? { error: "The connection request could not be created." };
+}
+export async function listAccountConnectionTasks() {
+  const { data, error } = await supabase.rpc("list_account_connection_tasks");
+  if (error) throw error;
+  return data ?? [];
+}
+export async function respondAccountConnection(connectionId, accept) {
+  const { data, error } = await supabase.rpc("respond_account_connection", {
+    p_connection_id: connectionId, p_accept: !!accept,
+  });
+  return error ? { error: error.message } : { status: data };
+}
+export async function respondPracticeHistoryConfirmation(confirmationId, accept) {
+  const { data, error } = await supabase.rpc("respond_practice_history_link_confirmation", {
+    p_confirmation_id: confirmationId, p_accept: !!accept,
+  });
+  return error ? { error: error.message } : { status: data };
+}
 export async function listPracticeOpponentLinkRequests() {
   const { data, error } = await supabase.rpc("list_practice_opponent_link_requests_with_names");
   return error ? [] : (data ?? []);
