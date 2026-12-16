@@ -202,6 +202,18 @@ describe("groupPracticeHistoryEntries", () => {
     });
   });
 
+  it("keeps every DNO match when the display limit is applied after grouping", () => {
+    const games = Array.from({ length: 12 }, (_, index) => ({
+      id: `g${index + 1}`, bet_mode: "double_or_nothing", dno_progression_id: "full",
+      opponent_name: "Jason", played_at: `2026-12-${String(index + 1).padStart(2,"0")}`,
+      dno_progression_result: 20,
+    }));
+    const entries = groupPracticeHistoryEntries(games, new Map(games.map(game => [game.id, -20 / 12])));
+    expect(entries).toHaveLength(1);
+    expect(entries[0].games).toHaveLength(12);
+    expect(entries[0].finalAmount).toBeCloseTo(-20);
+  });
+
   it("keeps active progressions unsettled and uses their current running position", () => {
     const entries = groupPracticeHistoryEntries([
       { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "active", opponent_name: "Jason", played_at: "2026-11-01", dno_wager_amount: 20, dno_earned_before: 0, dno_earned_after: 40, dno_match_outcome: "won", dno_progression_result: null },

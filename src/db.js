@@ -3664,6 +3664,37 @@ export async function listMyPracticeGames(profileId) {
   );
 }
 
+// Return the current viewer's complete practice dataset for a spreadsheet export.
+export async function getPracticeExportData(profileId) {
+  const games = await listMyPracticeGames(profileId);
+  const ids = games.map(game => game.id).filter(Boolean);
+  if (!ids.length) return { games, results: [], racks: [], shots: [], balls: [] };
+
+  const [{ data: rawResults, error: resultsError }, { data: racks, error: racksError }, { data: shots, error: shotsError }] = await Promise.all([
+    supabase.from("practice_game_results").select("*").in("practice_game_id", ids).order("game_number", { ascending: true }),
+    supabase.from("track_a_rack_racks").select("*").eq("context_type", "practice_game").in("context_id", ids).eq("owner_profile_id", profileId).order("started_at", { ascending: true }),
+    supabase.from("shot_events").select("*").eq("context_type", "practice_game").in("context_id", ids).order("created_at", { ascending: true }),
+  ]);
+  if (resultsError) throw resultsError;
+  if (racksError) throw racksError;
+  if (shotsError) throw shotsError;
+
+  const gameById = new Map(games.map(game => [game.id, game]));
+  const results = (rawResults ?? []).map(result => {
+    const game = gameById.get(result.practice_game_id);
+    return game ? toPracticeResultPerspective(result, game.viewer_perspective === "linked") : result;
+  });
+  const rackIds = (racks ?? []).map(rack => rack.id).filter(Boolean);
+  let balls = [];
+  if (rackIds.length) {
+    const { data, error } = await supabase.from("track_a_rack_pocketed_balls").select("*")
+      .in("rack_id", rackIds).order("recorded_at", { ascending: true });
+    if (error) throw error;
+    balls = data ?? [];
+  }
+  return { games, results, racks: racks ?? [], shots: shots ?? [], balls };
+}
+
 // ─── Shot tracking ("Track a Rack") ─────────────────────────────────────────
 // Optional, granular shot-level detail -- entirely separate from the actual
 // confirmed score/result. context_type + context_id is a loose (no-FK)
