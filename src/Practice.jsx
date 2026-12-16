@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
-import { Search, Check, ChevronRight, Trophy, Plus, Pencil, X, Trash2 } from "lucide-react";
+import { Search, Check, ChevronRight, Trophy, Plus, Pencil, X, Trash2, FileSpreadsheet } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { useAppDialog } from "./AppDialog";
 import { PageHeader, TabBar, shellCss } from "./Shell";
@@ -745,28 +745,32 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
     : game.winner === "me" ? "Won"
     : game.winner === "opponent" ? "Lost"
     : "In progress";
-  const renderGame = (game, index, inProgression = false) => (
-    <div key={game.id} style={{borderBottom:"1px solid #242424"}}>
+  const renderGame = (game, index, inProgression = false) => {
+    const outcome = gameOutcome(game);
+    const net = Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
+    const hasWager = game.bet_mode !== "double_or_nothing" && Number(game.bet_amount ?? 0) > 0;
+    const amount = net !== 0 ? net : (outcome === "Won" ? Number(game.bet_amount ?? 0) : outcome === "Lost" ? -Number(game.bet_amount ?? 0) : 0);
+    const status = game.bet_mode === "double_or_nothing" ? dnoProgressionHistoryStatus(game) : null;
+    const rightLabel = status ? status.label : game.practice_type === "skills_drills" ? null : hasWager ? `${outcome} · ${amount < 0 ? "−" : "+"}${Math.abs(amount).toFixed(2)}` : outcome;
+    const rightColor = status?.color ?? (outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3");
+    return (
+    <div key={game.id} style={{borderBottom:"1px solid #242424",padding:"4px 0"}}>
       <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
         onClick={() => setSelectedGameId(current => current === game.id ? null : game.id)}
-        style={{flex:1,minWidth:0,width:"100%",textAlign:"left"}}>
+        style={{display:"flex",alignItems:"center",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"10px 4px"}}>
         <span style={{flex:1,minWidth:0,textAlign:"left"}}>
           <span className="match-row__opponent" style={{display:"block"}}>
-            {inProgression ? `Match ${index + 1} · ` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
-            {game.practice_type !== "skills_drills" && <span style={{color:gameOutcome(game) === "Won" ? "#5FCF9E" : gameOutcome(game) === "Lost" ? "#F87171" : "#A3A3A3",fontWeight:700,marginLeft:5}}>
-              {gameOutcome(game)}
-              {inProgression && (() => { const status = dnoProgressionHistoryStatus(game); return status ? ` · ${status.label}` : ""; })()}
-            </span>}
+            {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `vs ${game.opponent_name}`}
           </span>
-          <span className="match-row__meta" style={{display:"block"}}>
+          <span className="match-row__meta" style={{display:"block",marginTop:3}}>
             {gameTypeLabel(game.game_type)}
             {game.scoring_method ? ` · ${scoringMethodLabel(game.scoring_method)}` : ""}
             {game.practice_type !== "skills_drills" ? ` · ${game.my_score}–${game.opponent_score}` : ""}
             {game.practice_type !== "skills_drills" ? ` · Games ${game.game_wins ?? 0}–${game.game_losses ?? 0}` : ""}
-
             {` · ${new Date(game.completed_at || game.played_at || game.created_at).toLocaleDateString()}`}
           </span>
         </span>
+        <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",minWidth:86,textAlign:"right",whiteSpace:"nowrap",fontSize:12,fontWeight:800,color:rightColor}}>{rightLabel}</span>
         <ChevronRight size={16} style={{transform:selectedGameId === game.id ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
       </button>
       {selectedGameId === game.id && <Scoresheet key={game.id} practiceGame={game} profile={profile}
@@ -774,7 +778,8 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
         canEditGameResults={game.wager_model === "match" && game.bet_mode !== "double_or_nothing"}
         onWagersUpdated={onWagersUpdated} closeLabel="Close" onClose={() => setSelectedGameId(null)}/>}
     </div>
-  );
+    );
+  };
 
   return entries.map(entry => {
     if (entry.type !== "dno") return renderGame(entry.game, 0, false);
@@ -823,6 +828,32 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
 
 // ─── Landing ────────────────────────────────────────────────────────────────
 function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOpponents, activeDnoResumes, onStart, onResume, onResumeDno, onLinked, onWagersUpdated }) {
+  const [exportingPractice, setExportingPractice] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const exportPracticeHistory = async () => {
+    if (!profile?.id || exportingPractice) return;
+    setExportingPractice(true); setExportError("");
+    try {
+      const data = await db.getPracticeExportData(profile.id);
+      const columns = ["Record Type","Progression ID","Practice Game ID","Opponent","Practice Type","Game Type","Scoring Method","Format","Set Outcome","My Score","Opponent Score","Game Wins","Game Losses","Wager Amount","DNO Wager","DNO Earned Before","DNO Earned After","DNO Outcome","Progression Result","My Winnings","Opponent Winnings","Played At","Completed At","Game Number","Game Winner","My Points","Opponent Points","Rack ID","Set Number","Rack Number","Rack Winner","Runout","Break and Run","Winning Ball Pocketed","Balls Pocketed","Shot ID","Shot Category","Shot Outcome","Shot Intent","Execution Type","Foul","Scratch","Carom","Pocketed Ball Number","Pocketed Ball Group","Winning Ball"];
+      const rows = [columns];
+      const base = game => ({progressionId:game.dno_progression_id??"",gameId:game.id??"",opponent:game.opponent_name??"",practiceType:game.practice_type??"",gameType:game.game_type??"",scoring:game.scoring_method??"",format:game.format??"",outcome:game.winner??"",myScore:game.my_score??"",opponentScore:game.opponent_score??"",gameWins:game.game_wins??"",gameLosses:game.game_losses??"",wager:game.bet_amount??"",dnoWager:game.dno_wager_amount??"",earnedBefore:game.dno_earned_before??"",earnedAfter:game.dno_earned_after??"",dnoOutcome:game.dno_match_outcome??"",progressionResult:game.dno_progression_result??"",myWinnings:game.my_winnings??"",opponentWinnings:game.opponent_winnings??"",played:game.played_at??"",completed:game.completed_at??""});
+      const push=(type,v={})=>rows.push([type,v.progressionId,v.gameId,v.opponent,v.practiceType,v.gameType,v.scoring,v.format,v.outcome,v.myScore,v.opponentScore,v.gameWins,v.gameLosses,v.wager,v.dnoWager,v.earnedBefore,v.earnedAfter,v.dnoOutcome,v.progressionResult,v.myWinnings,v.opponentWinnings,v.played,v.completed,v.gameNumber,v.gameWinner,v.myPoints,v.opponentPoints,v.rackId,v.setNum,v.rackNumber,v.rackWinner,v.runout,v.breakAndRun,v.winningBallPocketed,v.ballsPocketed,v.shotId,v.shotCategory,v.shotOutcome,v.shotIntent,v.executionType,v.foul,v.scratch,v.carom,v.ballNumber,v.ballGroup,v.winningBall].map(value=>value??""));
+      data.games.forEach(game=>push("Practice session",base(game)));
+      data.results.forEach(result=>{const game=data.games.find(g=>g.id===result.practice_game_id)??{};push("Set/game result",{...base(game),gameNumber:result.game_number,gameWinner:result.winner,myPoints:result.my_points,opponentPoints:result.opponent_points});});
+      const racksById=new Map(data.racks.map(r=>[r.id,r]));
+      data.racks.forEach(r=>push("Track-a-Rack rack",{...base(data.games.find(g=>g.id===r.context_id)??{}),rackId:r.id,setNum:r.set_num,rackNumber:r.rack_number,rackWinner:r.winner_profile_id??r.winner_player_num,runout:r.runout,breakAndRun:r.break_and_run,winningBallPocketed:r.winning_ball_pocketed,ballsPocketed:r.balls_pocketed_total}));
+      data.shots.forEach(s=>push("Track-a-Rack shot",{...base(data.games.find(g=>g.id===s.context_id)??{}),rackId:s.rack_id,setNum:s.set_num,shotId:s.id,shotCategory:s.category,shotOutcome:s.outcome,shotIntent:s.shot_intent,executionType:s.execution_type,foul:s.is_foul,scratch:s.is_scratch,carom:s.carom}));
+      const shotsById=new Map(data.shots.map(s=>[s.id,s]));
+      data.balls.forEach(ball=>{const shot=shotsById.get(ball.shot_event_id),rack=racksById.get(ball.rack_id);push("Track-a-Rack pocketed ball",{...base(data.games.find(g=>g.id===shot?.context_id)??{}),rackId:ball.rack_id,setNum:rack?.set_num,shotId:ball.shot_event_id,ballNumber:ball.ball_number,ballGroup:ball.ball_group,winningBall:ball.is_winning_ball});});
+      const csv=rows.map(row=>row.map(value=>`"${String(value??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
+      const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8;"});
+      const url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;link.download=`practice-history-${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    } catch(error) { setExportError(error?.message||"Could not export practice history."); }
+    finally { setExportingPractice(false); }
+  };
   const dnoShares = allocateDnoProgressionShares(history ?? []);
   // DNO unfinished matches are resumed from the single progression entry,
   // which opens the saved match automatically when one exists. Do not show
@@ -893,12 +924,10 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         : Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0));
   });
   const opponents = Object.values(byOpponent).sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses));
-  const visibleGames = filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : showAllSessions ? (history ?? []) : (history ?? []).slice(0, 10);
-  const visibleEntries = groupPracticeHistoryEntries(visibleGames, dnoShares);
-  const allHistoryEntries = groupPracticeHistoryEntries(
-    filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : (history ?? []),
-    dnoShares
-  );
+  const filteredHistory = filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : (history ?? []);
+  const allHistoryEntries = groupPracticeHistoryEntries(filteredHistory, dnoShares);
+  // Apply the display limit after grouping so DNO progressions are never split.
+  const visibleEntries = showAllSessions || filterOpponent ? allHistoryEntries : allHistoryEntries.slice(0, 10);
   useEffect(() => {
     if (requestedGameOpenedRef.current || !requestedGameId || !history) return;
     if (history.some(g => String(g.id) === String(requestedGameId))) {
@@ -1034,7 +1063,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           <div className="card__title">{filterOpponent ? "Games vs This Opponent" : "My Practice Sessions"}</div>
           <div style={{fontSize:10.5,color:"#777",marginBottom:8}}>Select any session to view its saved game results and Track a Rack history. For Double or Nothing (DNO) sessions, financial amounts reflect the outcome of the DNO progression, not cumulative individual match winnings.</div>
           {history === undefined && <Loader />}
-          {history && visibleGames.length === 0 && <div className="dash-empty">No practice games yet.</div>}
+          {history && visibleEntries.length === 0 && <div className="dash-empty">No practice games yet.</div>}
           {history && <PracticeHistoryEntries entries={visibleEntries} expandedProgressionId={expandedProgressionId}
             setExpandedProgressionId={setExpandedProgressionId} selectedGameId={selectedGameId}
             setSelectedGameId={setSelectedGameId} profile={profile} onWagersUpdated={onWagersUpdated} />}
@@ -1049,6 +1078,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
               <div style={{fontSize:17,fontWeight:800,color:"#F5F5F5"}}>My Practice Sessions</div>
               <div style={{fontSize:11,color:"#929292",marginTop:3}}>{history === undefined ? "Loading your history…" : `${history.length} saved ${history.length === 1 ? "session" : "sessions"}`}</div>
             </div>
+            <button type="button" className="btn-icon" onClick={exportPracticeHistory} disabled={exportingPractice || !history?.length} aria-label="Export practice data to Excel" title="Export practice data to Excel" style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",opacity:exportingPractice ? 0.5 : 1}}><FileSpreadsheet size={18}/></button>
             <button type="button" className="btn-icon" aria-label="Close practice session history" onClick={() => { setShowAllSessions(false); setSelectedGameId(null); }} style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center"}}><X size={19}/></button>
           </div>
           <div style={{maxWidth:760,margin:"0 auto",padding:"14px 16px"}}>
