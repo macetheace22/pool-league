@@ -948,10 +948,10 @@ as $$
       with candidates as (
         select
           g.id, g.created_by, g.opponent_id, g.opponent_player_num,
-          g.completed_at, g.created_at, g.game_type, g.my_score, g.opponent_score,
+          g.completed_at, g.played_at, g.game_type, g.my_score, g.opponent_score,
           coalesce(
             nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-            nullif(trim(o.display_name), ''),
+            nullif(trim(o.name), ''),
             nullif(trim(o.name), ''),
             case when g.opponent_player_num is not null
               then 'IBA player #' || g.opponent_player_num
@@ -965,13 +965,13 @@ as $$
             case
               when coalesce(
                 nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-                nullif(trim(o.display_name), ''),
+                nullif(trim(o.name), ''),
                 nullif(trim(o.name), '')
               ) is not null
                 then 'name:' || lower(regexp_replace(
                   trim(coalesce(
                     nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-                    nullif(trim(o.display_name), ''),
+                    nullif(trim(o.name), ''),
                     nullif(trim(o.name), '')
                   )),
                   E'\\\\s+', ' ', 'g'
@@ -994,7 +994,7 @@ as $$
           candidate.identity_key,
           min(candidate.identity_name) as identity_name,
           count(distinct candidate.id)::integer as match_count,
-          max(coalesce(candidate.completed_at, candidate.created_at)) as latest_played_at
+          max(coalesce(candidate.completed_at, candidate.played_at)) as latest_played_at
         from candidates candidate
         group by candidate.identity_key
       )
@@ -1006,17 +1006,17 @@ as $$
         'examples', (
           select jsonb_agg(jsonb_build_object(
             'practice_game_id', sample.id,
-            'played_at', coalesce(sample.completed_at, sample.created_at),
+            'played_at', coalesce(sample.completed_at, sample.played_at),
             'game_type', sample.game_type,
             'my_score', sample.my_score,
             'opponent_score', sample.opponent_score
-          ) order by coalesce(sample.completed_at, sample.created_at) desc, sample.id)
+          ) order by coalesce(sample.completed_at, sample.played_at) desc, sample.id)
           from (
-            select candidate.id, candidate.completed_at, candidate.created_at,
+            select candidate.id, candidate.completed_at, candidate.played_at,
               candidate.game_type, candidate.my_score, candidate.opponent_score
             from candidates candidate
             where candidate.identity_key = grouped.identity_key
-            order by coalesce(candidate.completed_at, candidate.created_at) desc, candidate.id
+            order by coalesce(candidate.completed_at, candidate.played_at) desc, candidate.id
             limit 3
           ) sample
         )
