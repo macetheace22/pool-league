@@ -83,8 +83,6 @@ create table if not exists public.account_connections (
   legacy_opponent_ids uuid[] not null default '{}',
   legacy_practice_game_ids uuid[] not null default '{}',
   history_match_count integer not null default 0 check (history_match_count >= 0),
-  history_requested_by uuid references public.profiles(id) on delete set null,
-  history_pending_for uuid references public.profiles(id) on delete set null,
   history_opt_in_requested_by boolean not null default false,
   constraint account_connections_distinct_profiles
     check (profile_low_id < profile_high_id),
@@ -156,7 +154,9 @@ on conflict do nothing;
 
 -- Backfill only relationships already proven by an existing account link:
 -- (1) the existing shared-with account, or (2) a linked manual opponent owned
--- by the creator. Never infer identity from a display name. A unique verified IBA player number may establish identity, but not sharing permission.
+-- by the creator. Never infer identity from a display name alone. A unique
+-- official IBA player number may establish participant identity, but never
+-- grants history visibility without the account connection approval.
 insert into public.practice_match_participants(practice_game_id, profile_id, side)
 select g.id, g.created_by, 'creator_side'
 from public.practice_games g
@@ -698,39 +698,26 @@ begin
   from public.account_connections c
   where c.id = p_connection_id
     and v_me in (c.profile_low_id, c.profile_high_id)
-    and (
-      (c.status = 'pending' and c.requested_by <> v_me)
-      or (c.status = 'connected' and c.history_pending_for = v_me and c.history_requested_by <> v_me)
-    )
+    and c.status = 'pending'
+    and c.requested_by <> v_me
   for update;
 
   if not found then raise exception 'CONNECTION_REQUEST_NOT_FOUND'; end if;
 
   if p_accept then
-    if v_connection.status = 'pending' then
-      update public.account_connections
-      set status = 'connected', connected_at = now()
-      where id = p_connection_id
-      returning * into v_connection;
-    else
-      update public.account_connections
-      set history_pending_for = null, history_requested_by = null
-      where id = p_connection_id
-      returning * into v_connection;
+    update public.account_connections
+    set status = 'connected', connected_at = now()
+    where id = p_connection_id
+    returning * into v_connection;
+
+    if v_connection.history_opt_in_requested_by and v_connection.history_match_count > 0 then
+      perform private.share_account_connection_history(v_connection.id);
     end if;
-    perform private.share_account_connection_history(v_connection.id);
     return 'connected';
-  else
-    if v_connection.status = 'pending' then
-      delete from public.account_connections where id = p_connection_id;
-    else
-      update public.account_connections
-      set legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}',
-          history_match_count = 0, history_pending_for = null, history_requested_by = null
-      where id = p_connection_id;
-    end if;
-    return 'declined';
   end if;
+
+  delete from public.account_connections where id = p_connection_id;
+  return 'declined';
 end;
 $$;
 
@@ -760,23 +747,15 @@ as $$
     case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
     coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
     p.username, c.history_match_count,
-    case
-      when c.status = 'connected' then
-        case when c.history_requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end
-      when c.requested_by = (select auth.uid()) then 'outgoing'
-      else 'incoming'
-    end,
+    case when c.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
     c.created_at
   from public.account_connections c
   join public.profiles p on p.id = case
     when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end
   where (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
-    and (
-      c.status = 'pending'
-      or (c.status = 'connected' and c.history_pending_for = (select auth.uid()))
-    )
+    and c.status = 'pending'
   order by c.created_at desc;
-$;
+$$;
 
 revoke all on function public.list_account_connection_tasks() from public, anon;
 grant execute on function public.list_account_connection_tasks() to authenticated;
