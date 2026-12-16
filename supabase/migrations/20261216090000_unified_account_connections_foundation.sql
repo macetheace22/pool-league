@@ -83,6 +83,8 @@ create table if not exists public.account_connections (
   legacy_opponent_ids uuid[] not null default '{}',
   legacy_practice_game_ids uuid[] not null default '{}',
   history_match_count integer not null default 0 check (history_match_count >= 0),
+  history_requested_by uuid references public.profiles(id) on delete set null,
+  history_pending_for uuid references public.profiles(id) on delete set null,
   constraint account_connections_distinct_profiles
     check (profile_low_id < profile_high_id),
   constraint account_connections_pair_key
@@ -637,7 +639,8 @@ begin
         )
     where c.id = v_existing.id
     returning * into v_existing;
-  elsif v_existing.status = 'connected' and p_has_existing_history then
+  elsif v_existing.status = 'connected' and p_has_existing_history
+    and (v_existing.history_pending_for is null or v_existing.history_pending_for = v_me) then
     update public.account_connections c
     set legacy_opponent_ids = (
           select coalesce(array_agg(distinct x), '{}')
@@ -653,10 +656,11 @@ begin
           where g.practice_type = 'opponent'
             and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
               or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
-        )
+        ),
+        history_requested_by = v_me,
+        history_pending_for = v_other
     where c.id = v_existing.id
     returning * into v_existing;
-    perform private.share_account_connection_history(v_existing.id);
   end if;
 
   return query select v_existing.id, v_existing.status, v_other, v_existing.history_match_count;
@@ -684,22 +688,38 @@ begin
   select * into v_connection
   from public.account_connections c
   where c.id = p_connection_id
-    and c.status = 'pending'
-    and c.requested_by <> v_me
     and v_me in (c.profile_low_id, c.profile_high_id)
+    and (
+      (c.status = 'pending' and c.requested_by <> v_me)
+      or (c.status = 'connected' and c.history_pending_for = v_me and c.history_requested_by <> v_me)
+    )
   for update;
 
   if not found then raise exception 'CONNECTION_REQUEST_NOT_FOUND'; end if;
 
   if p_accept then
-    update public.account_connections
-    set status = 'connected', connected_at = now()
-    where id = p_connection_id
-    returning * into v_connection;
+    if v_connection.status = 'pending' then
+      update public.account_connections
+      set status = 'connected', connected_at = now()
+      where id = p_connection_id
+      returning * into v_connection;
+    else
+      update public.account_connections
+      set history_pending_for = null, history_requested_by = null
+      where id = p_connection_id
+      returning * into v_connection;
+    end if;
     perform private.share_account_connection_history(v_connection.id);
     return 'connected';
   else
-    delete from public.account_connections where id = p_connection_id;
+    if v_connection.status = 'pending' then
+      delete from public.account_connections where id = p_connection_id;
+    else
+      update public.account_connections
+      set legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}',
+          history_match_count = 0, history_pending_for = null, history_requested_by = null
+      where id = p_connection_id;
+    end if;
     return 'declined';
   end if;
 end;
@@ -737,9 +757,12 @@ as $$
   join public.profiles p on p.id = case
     when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end
   where (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
-    and c.status = 'pending'
+    and (
+      c.status = 'pending'
+      or (c.status = 'connected' and c.history_pending_for = (select auth.uid()))
+    )
   order by c.created_at desc;
-$$;
+$;
 
 revoke all on function public.list_account_connection_tasks() from public, anon;
 grant execute on function public.list_account_connection_tasks() to authenticated;
