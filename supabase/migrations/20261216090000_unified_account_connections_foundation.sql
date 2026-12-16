@@ -94,12 +94,16 @@ create table if not exists public.practice_history_link_confirmations (
   connection_id uuid not null references public.account_connections(id) on delete cascade,
   requested_by uuid not null references public.profiles(id) on delete cascade,
   legacy_opponent_ids uuid[] not null default '{}',
+  legacy_practice_game_ids uuid[] not null default '{}',
   status text not null default 'pending'
     check (status in ('pending', 'confirmed', 'declined')),
   match_count integer not null default 0 check (match_count >= 0),
   created_at timestamptz not null default now(),
   resolved_at timestamptz
 );
+
+alter table public.practice_history_link_confirmations
+  add column if not exists legacy_practice_game_ids uuid[] not null default '{}';
 
 create unique index if not exists practice_history_link_confirmations_one_pending_per_connection
   on public.practice_history_link_confirmations(connection_id, requested_by)
@@ -112,13 +116,28 @@ create table if not exists public.practice_match_participants (
   practice_game_id uuid not null references public.practice_games(id) on delete cascade,
   profile_id uuid not null references public.profiles(id) on delete cascade,
   side text not null check (side in ('creator_side', 'opponent_side')),
+  history_shared_at timestamptz,
   added_at timestamptz not null default now(),
   unique (practice_game_id, profile_id),
   unique (practice_game_id, side)
 );
 
+alter table public.practice_match_participants add column if not exists history_shared_at timestamptz;
+
 create index if not exists practice_match_participants_profile_idx
   on public.practice_match_participants(profile_id, practice_game_id);
+
+-- Preserve visibility only for history already explicitly shared in the legacy model.
+update public.practice_match_participants mp
+set history_shared_at = coalesce(mp.history_shared_at, now())
+from public.practice_games g
+where g.id = mp.practice_game_id
+  and g.practice_type = 'opponent'
+  and (g.shared_with_profile_id = mp.profile_id or
+       (g.created_by = mp.profile_id and exists (
+         select 1 from public.practice_match_participants other_mp
+         where other_mp.practice_game_id = g.id and other_mp.profile_id <> mp.profile_id
+       )));
 
 -- Preserve every already-established account relationship as connected.
 -- Existing shared sessions and explicit linked-opponent records are trusted
@@ -266,15 +285,18 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.practice_match_participants(practice_game_id, profile_id, side)
-  values (new.id, new.created_by, 'creator_side')
-  on conflict do nothing;
+  insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
+  values (new.id, new.created_by, 'creator_side',
+    case when new.practice_type = 'opponent' and new.shared_with_profile_id is not null then now() else null end)
+  on conflict (practice_game_id, profile_id) do update
+    set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
 
   if new.practice_type = 'opponent' and new.shared_with_profile_id is not null
      and new.shared_with_profile_id <> new.created_by then
-    insert into public.practice_match_participants(practice_game_id, profile_id, side)
-    values (new.id, new.shared_with_profile_id, 'opponent_side')
-    on conflict do nothing;
+    insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
+    values (new.id, new.shared_with_profile_id, 'opponent_side', now())
+    on conflict (practice_game_id, profile_id) do update
+      set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
   end if;
 
   return new;
@@ -397,6 +419,7 @@ create policy practice_games_select_participant
     select 1 from public.practice_match_participants mp
     where mp.practice_game_id = practice_games.id
       and mp.profile_id = (select auth.uid())
+      and (practice_games.created_by = (select auth.uid()) or mp.history_shared_at is not null)
   ));
 
 drop policy if exists practice_dno_progressions_select_participant on public.practice_dno_progressions;
@@ -427,6 +450,7 @@ declare
   v_connection_id uuid;
   v_status text;
   v_legacy_ids uuid[] := '{}';
+  v_legacy_game_ids uuid[] := '{}';
   v_match_count integer := 0;
   v_confirmation_id uuid;
   v_other_full_name text;
@@ -491,10 +515,22 @@ begin
       and v_other_full_name is not null
       and lower(trim(o.name)) = lower(v_other_full_name);
 
-    if cardinality(v_legacy_ids) > 0 then
+    -- Collect matches from either creator direction using unique official IBA player numbers.
+    -- This establishes participant identity only; visibility waits for explicit approval.
+    select coalesce(array_agg(g.id order by g.created_at, g.id), '{}')
+      into v_legacy_game_ids
+    from public.practice_games g
+    where g.practice_type = 'opponent'
+      and ((g.created_by = v_me and g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_other))
+        or (g.created_by = v_other and g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_me)))
+      and g.opponent_player_num is not null
+      and (select count(*) from public.profiles p2 where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1;
+
+    v_match_count := v_match_count + cardinality(v_legacy_game_ids);
+    if cardinality(v_legacy_ids) > 0 or cardinality(v_legacy_game_ids) > 0 then
       insert into public.practice_history_link_confirmations
-        (connection_id, requested_by, legacy_opponent_ids, match_count)
-      values (v_connection_id, v_me, v_legacy_ids, v_match_count)
+        (connection_id, requested_by, legacy_opponent_ids, legacy_practice_game_ids, match_count)
+      values (v_connection_id, v_me, v_legacy_ids, v_legacy_game_ids, v_match_count)
       on conflict do nothing
       returning id into v_confirmation_id;
     end if;
@@ -670,6 +706,21 @@ begin
         and g.practice_type = 'opponent'
       on conflict do nothing;
     end if;
+  end loop;
+
+  -- Approval grants both participants visibility for the exact grouped matches.
+  foreach v_opponent_id in array v_confirmation.legacy_practice_game_ids loop
+    insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
+    select g.id, g.created_by, 'creator_side', now()
+    from public.practice_games g where g.id = v_opponent_id
+    on conflict (practice_game_id, profile_id) do update
+      set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
+
+    insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
+    select g.id, case when g.created_by = v_me then v_other else v_me end, 'opponent_side', now()
+    from public.practice_games g where g.id = v_opponent_id
+    on conflict (practice_game_id, profile_id) do update
+      set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
   end loop;
 
   update public.practice_history_link_confirmations
