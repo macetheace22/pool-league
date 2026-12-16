@@ -395,7 +395,25 @@ as $$
         'match_count', cardinality(g.match_ids),
         'requester_approved', g.requester_approved,
         'recipient_approved', g.recipient_approved,
-        'examples', '[]'::jsonb
+        'examples', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'practice_game_id', sample.id,
+            'played_at', coalesce(sample.completed_at, sample.created_at),
+            'game_type', sample.game_type,
+            'my_score', case when sample.created_by = (select auth.uid())
+              then sample.my_score else sample.opponent_score end,
+            'opponent_score', case when sample.created_by = (select auth.uid())
+              then sample.opponent_score else sample.my_score end
+          ) order by coalesce(sample.completed_at, sample.created_at) desc, sample.id)
+          from (
+            select pg.id, pg.created_by, pg.completed_at, pg.created_at,
+              pg.game_type, pg.my_score, pg.opponent_score
+            from public.practice_games pg
+            where pg.id = any(g.match_ids)
+            order by coalesce(pg.completed_at, pg.created_at) desc, pg.id
+            limit 3
+          ) sample
+        ), '[]'::jsonb)
       ) order by g.identity_name)
       from public.account_connection_history_groups g
       where g.connection_id = c.id and g.shared_at is null
