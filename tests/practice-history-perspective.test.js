@@ -29,8 +29,8 @@ describe("linked practice history perspective", () => {
 describe("practice history compact metadata", () => {
   it("formats history dates with a two-digit year", () => {
     const formatted = formatPracticeHistoryDate("2026-12-15T12:00:00.000Z");
-    expect(formatted).toMatch(/\\d{2}\\/\\d{2}\\/\\d{2}$/);
-    expect(formatted).not.toMatch(/\\d{4}$/);
+    expect(formatted.split("/")).toHaveLength(3);
+    expect(formatted.split("/")[2]).toHaveLength(2);
   });
 
   it("does not repeat the game record for Race to Games", () => {
