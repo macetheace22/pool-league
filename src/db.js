@@ -3195,61 +3195,6 @@ export async function removeMyPracticeOpponent(opponentId) {
   return row ?? { ok: false, reason: "error" };
 }
 
-// Narrow practice-link identity search: full name and username only, never contact details.
-export async function searchProfilesByUsername(query) {
-  if (!query || query.trim().length < 2) return [];
-  const { data, error } = await supabase.rpc("search_profiles_for_practice_link", { p_query: query.trim() });
-  return error ? [] : (data ?? []);
-}
-// Practice opponent identity links require confirmation by the account holder.
-// Keep the guest row so historical practice_games retain their opponent_id.
-export async function requestPracticeOpponentLink(opponentId, targetProfileId) {
-  const { data, error } = await supabase.rpc("request_practice_opponent_link", {
-    p_opponent_id: opponentId, p_target_profile_id: targetProfileId,
-  });
-  if (error) return { ok: false, status: "ERROR" };
-  const row = data?.[0];
-  return row ? { ok: row.result_status === "PENDING", ...row } : { ok: false, status: "ERROR" };
-}
-export async function requestAccountConnection(accountCode, hasExistingHistory = false) {
-  const { data, error } = await supabase.rpc("request_account_connection", {
-    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
-    p_has_existing_history: !!hasExistingHistory,
-  });
-  if (error) return { error: error.message };
-  const row = data?.[0];
-  return row ? { ...row, history_match_count: Number(row.match_count ?? 0) } : { error: "The connection request could not be created." };
-}
-export async function listAccountConnectionTasks() {
-  const { data, error } = await supabase.rpc("list_account_connection_tasks");
-  if (error) throw error;
-  return data ?? [];
-}
-export async function respondAccountConnection(connectionId, accept) {
-  const { data, error } = await supabase.rpc("respond_account_connection", {
-    p_connection_id: connectionId, p_accept: !!accept,
-  });
-  return error ? { error: error.message } : { status: data };
-}
-export async function listPracticeOpponentLinkRequests() {
-  const { data, error } = await supabase.rpc("list_practice_opponent_link_requests_with_names");
-  return error ? [] : (data ?? []);
-}
-export async function createPracticeOpponentClaimCode(opponentId) {
-  const { data, error } = await supabase.rpc("create_practice_opponent_claim_code", {
-    p_opponent_id: opponentId,
-  });
-  return error ? null : data;
-}
-export async function redeemPracticeOpponentClaimCode(code) {
-  const { data, error } = await supabase.rpc("redeem_practice_opponent_claim_code", {
-    p_code: code.trim(),
-  });
-  if (error) return { ok: false, status: error.message || "ERROR" };
-  const row = data?.[0];
-  return row ? { ok: row.result_status === "PENDING", ...row } : { ok: false, status: "ERROR" };
-}
-
 // One Profile redemption entry point for both official IBA player invites and
 // manual Practice-opponent claim codes. Each code still uses its existing
 // server-side verification and confirmation workflow.
