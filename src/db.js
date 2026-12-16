@@ -4248,9 +4248,25 @@ export async function respondAccountConnection(connectionId, accept, shareHistor
   const { data, error } = await supabase.rpc("respond_account_connection", {
     p_connection_id: connectionId,
     p_accept: !!accept,
-    p_share_history: !!shareHistory,
+    p_share_history: false,
   });
   return error ? { error: error.message || "CONNECTION_RESPONSE_FAILED" } : { status: data };
+}
+
+export async function approveAccountConnectionHistoryGroups(connectionId, identityKeys = []) {
+  const { data, error } = await supabase.rpc("approve_account_connection_history_groups", {
+    p_connection_id: connectionId,
+    p_identity_keys: [...new Set((identityKeys ?? []).map(String))],
+  });
+  return error ? { error: error.message || "HISTORY_GROUP_APPROVAL_FAILED" } : (data ?? {});
+}
+
+export async function listAccountConnectionHistoryGroups(connectionId) {
+  const { data, error } = await supabase.rpc("list_account_connection_history_groups", {
+    p_connection_id: connectionId,
+  });
+  if (error) return { error: error.message || "HISTORY_GROUPS_LOAD_FAILED" };
+  return Array.isArray(data) ? data : [];
 }
 
 export async function listAccountConnectionTasks() {
