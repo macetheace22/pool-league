@@ -394,6 +394,15 @@ where d.opponent_id is null
        where p2.player_num = d.opponent_player_num and p2.is_active is true) = 1
   and (d.participant_low_id is null or d.participant_high_id is null);
 
+-- Preserve DNO history that was explicitly linked in the legacy opponent model.
+update public.practice_dno_progressions d
+set history_shared_at = coalesce(d.history_shared_at, now())
+from public.practice_opponents o
+where d.opponent_id = o.id
+  and o.created_by = d.created_by
+  and o.linked_profile_id is not null
+  and o.linked_profile_id in (d.participant_low_id, d.participant_high_id);
+
 -- Canonical participants can read their match regardless of who entered it.
 -- Creator ALL policy remains for writes until validated edit/result RPCs are migrated.
 drop policy if exists practice_games_select_participant on public.practice_games;
@@ -412,7 +421,8 @@ create policy practice_dno_progressions_select_participant
   using (
     created_by = (select auth.uid())
     or (
-      (participant_low_id = (select auth.uid()) or participant_high_id = (select auth.uid()))
+      history_shared_at is not null
+      and (participant_low_id = (select auth.uid()) or participant_high_id = (select auth.uid()))
       and exists (
         select 1 from public.account_connections c
         where c.status = 'connected'
@@ -491,6 +501,23 @@ begin
         set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
     end if;
   end loop;
+
+  -- DNO history is shared only for progressions represented by the
+  -- approved legacy match/opponent candidates. Future DNO matches between
+  -- connected accounts are marked by the participant-sync trigger.
+  update public.practice_dno_progressions d
+  set history_shared_at = coalesce(d.history_shared_at, now())
+  where d.created_by in (v_connection.profile_low_id, v_connection.profile_high_id)
+    and (
+      (d.opponent_id = any(coalesce(v_connection.legacy_opponent_ids, '{}'::uuid[])))
+      or exists (
+        select 1 from public.practice_games g
+        where g.dno_progression_id = d.id
+          and g.id = any(coalesce(v_connection.legacy_practice_game_ids, '{}'::uuid[]))
+      )
+    )
+    and d.participant_low_id in (v_connection.profile_low_id, v_connection.profile_high_id)
+    and d.participant_high_id in (v_connection.profile_low_id, v_connection.profile_high_id);
 
   foreach v_game_id in array coalesce(v_connection.legacy_practice_game_ids, '{}'::uuid[]) loop
     select g.created_by,
@@ -1229,20 +1256,7 @@ begin
   select d.* into v_progression
   from public.practice_dno_progressions d
   where d.id = p_progression_id
-    and (
-      d.created_by = v_user_id
-      or (
-        (d.participant_low_id = v_user_id or d.participant_high_id = v_user_id)
-        and exists (
-          select 1 from public.account_connections c
-          where c.status = 'connected'
-            and v_user_id in (c.profile_low_id, c.profile_high_id)
-            and (case when d.participant_low_id = v_user_id
-              then d.participant_high_id else d.participant_low_id end)
-              in (c.profile_low_id, c.profile_high_id)
-        )
-      )
-    )
+    and d.created_by = v_user_id
   for update;
 
   if not found then
@@ -1290,7 +1304,8 @@ begin
     and (
       d.created_by = v_caller_id
       or (
-        (d.participant_low_id = v_caller_id or d.participant_high_id = v_caller_id)
+        d.history_shared_at is not null
+        and (d.participant_low_id = v_caller_id or d.participant_high_id = v_caller_id)
         and exists (
           select 1 from public.account_connections c
           where c.status = 'connected'
