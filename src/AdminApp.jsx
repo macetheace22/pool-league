@@ -4413,9 +4413,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setAccountCodeInput("");
     setAccountCodeHasHistory(false);
     setAccountCodeMessage(result.connection_status === "connected"
-      ? (result.history_match_count > 0
-        ? `Accounts connected and ${result.history_match_count} prior match(es) were shared.`
-        : "Accounts connected.")
+      ? "Accounts connected. Any pending prior-history decision is included in the same connection request."
       : (result.history_match_count > 0
         ? `Connection request sent with ${result.history_match_count} prior match(es) included for one-step approval.`
         : "Connection request sent. The other person must approve it."));
