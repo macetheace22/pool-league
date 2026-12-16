@@ -411,6 +411,11 @@ create policy practice_dno_progressions_select_participant
 
 -- The RPC is the only write path for connection requests. Entering the
 -- recipient's code creates a pending request; a reciprocal request confirms it.
+-- Internal schema for narrowly scoped security-definer helpers.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
 create or replace function private.share_account_connection_history(p_connection_id uuid)
 returns void
 language plpgsql
@@ -596,30 +601,38 @@ begin
   for update;
 
   if v_existing.status = 'pending' and v_existing.requested_by <> v_me then
-    -- Reciprocal Account Code exchange confirms the relationship. Preserve
-    -- candidates discovered by the first requester and add this side's set.
-    update public.account_connections c
-    set status = 'connected',
-        connected_at = now(),
-        legacy_opponent_ids = (
-          select coalesce(array_agg(distinct x), '{}')
-          from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
-        ),
-        legacy_practice_game_ids = (
-          select coalesce(array_agg(distinct x), '{}')
-          from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
-        ),
-        history_match_count = (
-          select count(distinct g.id)::integer
-          from public.practice_games g
-          where g.practice_type = 'opponent'
-            and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
-              or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
-        )
-    where c.id = v_existing.id
-    returning * into v_existing;
-
-    perform private.share_account_connection_history(v_existing.id);
+    -- Reciprocal code entry connects the accounts. Prior history is shared
+    -- only when both people independently selected the prior-match option.
+    if p_has_existing_history then
+      update public.account_connections c
+      set status = 'connected',
+          connected_at = now(),
+          legacy_opponent_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
+          ),
+          legacy_practice_game_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
+          ),
+          history_match_count = (
+            select count(distinct g.id)::integer
+            from public.practice_games g
+            where g.practice_type = 'opponent'
+              and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
+                or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
+          )
+      where c.id = v_existing.id
+      returning * into v_existing;
+      perform private.share_account_connection_history(v_existing.id);
+    else
+      update public.account_connections
+      set status = 'connected', connected_at = now(),
+          legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}',
+          history_match_count = 0, history_pending_for = null, history_requested_by = null
+      where id = v_existing.id
+      returning * into v_existing;
+    end if;
   elsif v_existing.status = 'pending' and v_existing.requested_by = v_me and p_has_existing_history then
     update public.account_connections c
     set legacy_opponent_ids = (
