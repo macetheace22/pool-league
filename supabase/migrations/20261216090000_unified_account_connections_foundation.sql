@@ -828,6 +828,138 @@ $$;
 revoke all on function public.list_shared_active_dno_progressions() from public, anon;
 grant execute on function public.list_shared_active_dno_progressions() to authenticated;
 
+-- DNO continuation resolves the same progression from either account,
+-- including practice-only accounts with no IBA player number.
+create or replace function public.get_or_create_dno_progression(
+  p_opponent_player_num text,
+  p_opponent_id uuid,
+  p_opponent_name text,
+  p_starting_amount numeric
+)
+returns public.practice_dno_progressions
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_caller uuid := auth.uid();
+  v_opponent_profile uuid;
+  v_low uuid;
+  v_high uuid;
+  v_lock_key text;
+  v_progression public.practice_dno_progressions%rowtype;
+begin
+  if v_caller is null then raise exception 'Not authenticated'; end if;
+  if p_starting_amount is null or p_starting_amount <= 0 then
+    raise exception 'A valid DNO starting amount is required';
+  end if;
+
+  if p_opponent_id is not null then
+    select o.linked_profile_id into v_opponent_profile
+    from public.practice_opponents o
+    where o.id = p_opponent_id and o.created_by = v_caller;
+  end if;
+
+  if v_opponent_profile is null and p_opponent_player_num is not null then
+    select p.id into v_opponent_profile
+    from public.profiles p
+    where p.player_num = p_opponent_player_num
+      and p.id <> v_caller and p.is_active is true
+    limit 1;
+  end if;
+
+  if v_opponent_profile is not null and v_opponent_profile <> v_caller then
+    v_low := least(v_caller, v_opponent_profile);
+    v_high := greatest(v_caller, v_opponent_profile);
+    v_lock_key := v_low::text || ':' || v_high::text;
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
+
+    select d.* into v_progression
+    from public.practice_dno_progressions d
+    where d.status = 'active'
+      and d.participant_low_id = v_low
+      and d.participant_high_id = v_high
+    order by d.created_at desc
+    limit 1
+    for update;
+
+    if found then return v_progression; end if;
+  else
+    v_lock_key := v_caller::text || ':' ||
+      coalesce(p_opponent_id::text, 'player:' || coalesce(p_opponent_player_num, ''));
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
+
+    select d.* into v_progression
+    from public.practice_dno_progressions d
+    where d.status = 'active' and d.created_by = v_caller
+      and ((p_opponent_id is not null and d.opponent_id = p_opponent_id)
+        or (p_opponent_player_num is not null and d.opponent_player_num = p_opponent_player_num))
+    order by d.created_at desc limit 1 for update;
+    if found then return v_progression; end if;
+  end if;
+
+  insert into public.practice_dno_progressions
+    (created_by, opponent_player_num, opponent_id, opponent_name,
+     starting_amount, current_earned, status)
+  values
+    (v_caller, p_opponent_player_num, p_opponent_id, p_opponent_name,
+     p_starting_amount, 0, 'active')
+  returning * into v_progression;
+
+  return v_progression;
+end;
+$;
+
+revoke all on function public.get_or_create_dno_progression(text, uuid, text, numeric) from public, anon;
+grant execute on function public.get_or_create_dno_progression(text, uuid, text, numeric) to authenticated;
+
+create or replace function public.delete_dno_progression(p_progression_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_progression public.practice_dno_progressions%rowtype;
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  select d.* into v_progression
+  from public.practice_dno_progressions d
+  where d.id = p_progression_id
+    and (
+      d.created_by = v_user_id
+      or d.participant_low_id = v_user_id
+      or d.participant_high_id = v_user_id
+    )
+  for update;
+
+  if not found then
+    raise exception 'Double or Nothing progression not found or access denied'
+      using errcode = '42501';
+  end if;
+
+  delete from public.shot_events s
+  where s.context_type = 'practice_game'
+    and s.context_id in (
+      select g.id from public.practice_games g
+      where g.dno_progression_id = p_progression_id
+    );
+
+  delete from public.practice_games
+  where dno_progression_id = p_progression_id;
+
+  delete from public.practice_dno_progressions
+  where id = p_progression_id;
+end;
+$;
+
+revoke all on function public.delete_dno_progression(uuid) from public, anon;
+grant execute on function public.delete_dno_progression(uuid) to authenticated;
+
 -- Participant-based visibility is added before legacy policies are removed.
 -- The creator can still manage their own row; the second participant can read
 -- all active and completed sessions after a confirmed connection.
