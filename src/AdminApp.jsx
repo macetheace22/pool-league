@@ -4416,27 +4416,26 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setAccountCodeInput("");
     setAccountCodeHasHistory(false);
     setAccountCodeMessage(result.connection_status === "connected"
-      ? "Accounts connected. Any selected history will appear as a separate confirmation task."
-      : "Connection request sent. The other person must approve it.");
+      ? (result.history_match_count > 0
+        ? `Accounts connected and ${result.history_match_count} prior match(es) were shared.`
+        : "Accounts connected.")
+      : (result.history_match_count > 0
+        ? `Connection request sent with ${result.history_match_count} prior match(es) included for one-step approval.`
+        : "Connection request sent. The other person must approve it."));
     await refreshAccountConnectionTasks();
   };
 
   const respondToAccountTask = async (task) => {
-    if (task.task_type === "connection") {
-      const result = await db.respondAccountConnection(task.connection_id, true);
-      if (result.error) setAccountCodeMessage("That connection request could not be approved.");
-    } else if (task.task_type === "history") {
-      const result = await db.respondPracticeHistoryConfirmation(task.task_id, true);
-      if (result.error) setAccountCodeMessage("That history confirmation could not be completed.");
-    }
+    const result = await db.respondAccountConnection(task.connection_id, true);
+    if (result.error) setAccountCodeMessage("That connection and its selected history could not be approved.");
+    else setAccountCodeMessage(task.match_count > 0
+      ? `Accounts connected and ${task.match_count} prior match(es) were shared.`
+      : "Accounts connected.");
     await refreshAccountConnectionTasks();
   };
   const declineAccountTask = async (task) => {
-    if (task.task_type === "connection") {
-      await db.respondAccountConnection(task.connection_id, false);
-    } else if (task.task_type === "history") {
-      await db.respondPracticeHistoryConfirmation(task.task_id, false);
-    }
+    const result = await db.respondAccountConnection(task.connection_id, false);
+    if (result.error) setAccountCodeMessage("That connection request could not be declined.");
     await refreshAccountConnectionTasks();
   };
 
@@ -4705,15 +4704,17 @@ function AccountSettings({ profile, onProfileRefresh }) {
         </div>
         <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
           <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
-          We have played Practice matches before. Ask to review and connect matching historical entries.
+          We have played Practice matches before. Include matching prior matches in the same connection approval.
         </label>
         {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
         {accountConnectionTasks.length > 0 && <div style={{marginTop:12}}>
           <div className="form-label">Pending Account Tasks</div>
           {accountConnectionTasks.map(task => <div key={task.task_id} className="list-row" style={{alignItems:"center",gap:8}}>
             <div className="list-row__body">
-              <div className="list-row__name">{task.task_type === "connection" ? "Account connection" : "Practice history confirmation"} · {task.other_name || "Player"}</div>
-              <div className="list-row__sub">{task.task_type === "history" ? `${task.match_count} historical match(es) to review` : task.direction === "incoming" ? "This player wants to connect with you" : "Waiting for their approval"}</div>
+              <div className="list-row__name">Account connection · {task.other_name || "Player"}</div>
+              <div className="list-row__sub">{task.direction === "incoming"
+                ? (task.match_count > 0 ? `Connect and share ${task.match_count} prior match(es)` : "This player wants to connect with you")
+                : "Waiting for their approval"}</div>
             </div>
             {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
               <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label="Approve connection or history">Approve</button>
