@@ -589,7 +589,7 @@ describe("league player identity claim onboarding", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
     expect(db).toContain("claimInviteCode");
-    expect(admin).toContain("Your Account Code");
+    expect(admin).toContain("YOUR ACCOUNT CODE");
     expect(admin).toContain("Your IBA Player ID");
     expect(admin).toContain("This does not connect two accounts or share Practice history by itself.");
     expect(migration).toContain("public.preview_account_connection_history");
@@ -2002,7 +2002,7 @@ describe("unified account and practice participant contracts", () => {
     const admin = read("src/AdminApp.jsx");
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
-    expect(admin).toContain("Your Account Code");
+    expect(admin).toContain("YOUR ACCOUNT CODE");
     expect(admin).toContain("Your IBA Player ID");
     expect(admin).toContain("Connect Account");
     expect(migration).toContain("public.submit_account_connection");
