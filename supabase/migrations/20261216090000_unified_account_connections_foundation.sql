@@ -1660,6 +1660,80 @@ create policy "read shared Practice Track a Rack events"
     and public.can_write_practice_shot_event(context_id, player_num, profile_id)
   );
 
+
+-- Track-a-Rack permissions follow the same explicit history-sharing marker.
+-- The rack remains creator-owned; the connected participant can collaborate
+-- only on the exact Practice match whose history was shared.
+drop policy if exists "update Track a Rack racks" on public.track_a_rack_racks;
+create policy "update Track a Rack racks" on public.track_a_rack_racks
+for update to authenticated
+using (
+  owner_profile_id = (select auth.uid())
+  or (
+    context_type = 'practice_game'
+    and owner_profile_id = (select created_by from public.practice_games where id = context_id)
+    and exists (
+      select 1 from public.practice_match_participants mp
+      where mp.practice_game_id = context_id
+        and mp.profile_id = (select auth.uid())
+        and mp.history_shared_at is not null
+    )
+  )
+  or (context_type <> 'live_match' and public.current_role_name() = 'manager')
+)
+with check (
+  owner_profile_id = (select auth.uid())
+  or (
+    context_type = 'practice_game'
+    and owner_profile_id = (select created_by from public.practice_games where id = context_id)
+    and exists (
+      select 1 from public.practice_match_participants mp
+      where mp.practice_game_id = context_id
+        and mp.profile_id = (select auth.uid())
+        and mp.history_shared_at is not null
+    )
+  )
+  or (context_type <> 'live_match' and public.current_role_name() = 'manager')
+);
+
+drop policy if exists "manage Track a Rack pocketed balls" on public.track_a_rack_pocketed_balls;
+create policy "manage Track a Rack pocketed balls" on public.track_a_rack_pocketed_balls
+for all to authenticated
+using (
+  exists (
+    select 1 from public.track_a_rack_racks r
+    where r.id = rack_id and (
+      r.owner_profile_id = (select auth.uid())
+      or (
+        r.context_type = 'practice_game'
+        and exists (
+          select 1 from public.practice_match_participants mp
+          where mp.practice_game_id = r.context_id
+            and mp.profile_id = (select auth.uid())
+            and mp.history_shared_at is not null
+        )
+      )
+    )
+  )
+)
+with check (
+  exists (
+    select 1 from public.track_a_rack_racks r
+    where r.id = rack_id and (
+      r.owner_profile_id = (select auth.uid())
+      or (
+        r.context_type = 'practice_game'
+        and exists (
+          select 1 from public.practice_match_participants mp
+          where mp.practice_game_id = r.context_id
+            and mp.profile_id = (select auth.uid())
+            and mp.history_shared_at is not null
+        )
+      )
+    )
+  )
+);
+
 -- Participant records are the source of truth for match visibility and
 -- existing-match write access. The creator check is retained only for INSERT:
 -- a newly inserted session is immediately assigned its creator-side participant
