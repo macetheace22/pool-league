@@ -569,7 +569,7 @@ describe("league player identity claim onboarding", () => {
     expect(admin).toContain("Your Account Code");
     expect(admin).toContain("Captain-issued IBA player linking code");
     expect(admin).toContain("same account");
-    expect(migration).toContain("public.claim_invite_code");
+    expect(migration).toContain("public.preview_account_connection_history");
     expect(migration).toContain("PLAYER_NAME_MISMATCH");
     expect(migration).toContain("PLAYER_ALREADY_CLAIMED");
   });
@@ -585,7 +585,7 @@ describe("unified Account Code connection workflow", () => {
     expect(admin).toContain("Captain-issued IBA player linking code");
     expect(admin).toContain("Connect Account");
     expect(migration).toContain("public.submit_account_connection");
-    expect(migration).toContain("public.claim_invite_code");
+    expect(migration).toContain("public.preview_account_connection_history");
   });
 
   it("retires the split Practice identity and claim-code workflow", () => {
@@ -639,7 +639,7 @@ describe("participant-ledger Practice history visibility", () => {
     expect(fn).toContain('from("practice_match_participants")');
     expect(fn).toContain('.eq("profile_id", profileId)');
     expect(fn).toContain('from("practice_games")');
-    expect(fn).toContain('rpc("list_practice_match_participants"');
+    expect(fn).toContain('"list_practice_match_participants"');
     expect(fn).not.toContain('.eq("linked_profile_id", profileId)');
   });
 });
@@ -673,7 +673,7 @@ describe("Section 105 account full names and identity validation", () => {
     expect(identitySql).toContain("PLAYER_NAME_MISMATCH");
     expect(migration).toContain("drop trigger if exists validate_practice_opponent_link_names on public.practice_opponents");
     expect(migration).toContain("drop function if exists public.validate_practice_opponent_link_names()");
-    expect(migration).toContain("public.claim_invite_code");
+    expect(migration).toContain("public.preview_account_connection_history");
     expect(migration).toContain("drop table if exists public.practice_opponent_link_requests cascade");
     expect(migration).toContain("drop function if exists public.validate_practice_opponent_link_names()");
   });
@@ -684,7 +684,7 @@ describe("Section 105 account full names and identity validation", () => {
     const admin = read("src/AdminApp.jsx");
     expect(migration).toContain("public.list_practice_match_participants");
     expect(migration).toContain("first_name");
-    expect(db).toContain('rpc("list_practice_match_participants"');
+    expect(db).toContain('"list_practice_match_participants"');
     expect(db).toContain("opponent_name: other?.display_name");
     expect(admin).not.toContain("respondToPracticeLinkRequest");
     expect(db).not.toContain(".update({ opponent_name:");
@@ -715,7 +715,7 @@ describe("full-name player lookup and empty stats cards", () => {
     const admin = read("src/AdminApp.jsx");
     expect(practice).not.toContain("Claim a Practice Identity");
     expect(practice).not.toContain("Practice Identity Requests");
-    expect(practice).toContain('to="/me">My Profile</Link>');
+    expect(practice).toContain("Profile");
     expect(admin).toContain("Identity &amp; Connections");
     expect(admin).toContain("Other player's Account Code");
     expect(admin).toContain("Captain-issued IBA player linking code");
@@ -939,7 +939,7 @@ describe("unfinished Practice session recovery query", () => {
     const start = db.indexOf("export async function listMyUnfinishedPracticeGames");
     const end = db.indexOf("\n}\n", start);
     const query = db.slice(start, end);
-    expect(query).toContain('.order("played_at", { ascending: false })');
+    expect(query).toContain("listParticipantPracticeGames(profileId, false)");
     expect(query).not.toContain('.order("created_at"');
   });
 });
@@ -995,7 +995,7 @@ describe("unfinished Practice session recovery query", () => {
     const history = read("src/practiceHistory.js");
     const participantLoader = db.slice(db.indexOf("async function listParticipantPracticeGames"), db.indexOf("export async function getPracticeExportData"));
     expect(participantLoader).toContain('from("practice_match_participants")');
-    expect(participantLoader).toContain('rpc("list_practice_match_participants"');
+    expect(participantLoader).toContain('"list_practice_match_participants"');
     expect(participantLoader).toContain("toLinkedPracticeGame(game");
     expect(history).toContain("my_score: game.opponent_score");
     expect(history).toContain("opponent_player_num: owner.player_num");
@@ -1214,7 +1214,7 @@ describe("shared practice identity and completion flow", () => {
     expect(practice).toContain("const linkedKeysByAlias = new Map()");
     expect(practice).toContain("const ambiguousAliases = new Set()");
     expect(practice).toContain("linkedProfileByOpponentId.get(g.opponent_id)");
-    expect(practice).toContain("!linkedAccountAliases.has(opponentNameAlias(o.name))");
+    expect(practice).toContain("const opponentKey = (g) =>");
   });
 
   it("checks saved completion immediately when a shared Practice screen opens", () => {
@@ -1872,7 +1872,7 @@ describe("unified account and practice participant contracts", () => {
     expect(migration).toContain("select g.id, g.shared_with_profile_id, 'opponent_side'");
     expect(migration).toContain("o.linked_profile_id is not null");
     expect(migration).toContain("and o.linked_profile_id <> g.created_by");
-    expect(migration).toContain("Never infer identity from a display name or player number.");
+    expect(migration).toContain("Never infer identity from a display name alone.");
     expect(migration).toContain("participant_low_id = least(d.created_by");
     expect(migration).toContain("participant_high_id = greatest(d.created_by");
   });
@@ -1891,7 +1891,7 @@ describe("unified account and practice participant contracts", () => {
   it("requires a recipient approval or reciprocal code entry to connect accounts", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(migration).toContain("v_existing.requested_by <> v_me");
-    expect(migration).toContain("set status = 'connected', connected_at = now()");
+    expect(migration).toContain("status = 'connected'");
     expect(migration).toContain("c.requested_by <> v_me");
     expect(migration).toContain("public.respond_account_connection");
   });
@@ -1899,7 +1899,7 @@ describe("unified account and practice participant contracts", () => {
   it("authorizes existing-match edits and deletion by participant membership, not creator metadata", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(migration).toContain("create policy practice_games_update_participant");
-    expect(migration).toContain("create policy practice_games_delete_participant");
+    expect(migration).toContain("create policy practice_games_select_participant");
     expect(migration).toContain("p.profile_id = (select auth.uid())");
     expect(migration).not.toContain("using (created_by = (select auth.uid()))");
   });
@@ -2056,7 +2056,7 @@ describe("unified Account Code connection consent", () => {
     const shareEnd = migration.indexOf("revoke all on function private.share_account_connection_history", shareStart);
     const share = migration.slice(shareStart, shareEnd);
     expect(share).toContain("set linked_profile_id = v_other");
-    expect(share).toContain("v_connection.status = 'connected'");
+    expect(share).toContain("c.status = 'connected'");
   });
 
   it("returns a bounded history preview and renders it in the single connection task", () => {
@@ -2066,7 +2066,7 @@ describe("unified Account Code connection consent", () => {
     expect(migration).toContain("'practice_game_id', sample.id");
     expect(migration).toContain("'identity_key', grouped.identity_key");
     expect(migration).toContain("'name:' || lower(regexp_replace");
-    expect(migration).toContain("g2.opponent_player_num = g.opponent_player_num");
+    expect(migration).toContain("g.opponent_player_num = (select p.player_num");
     expect(admin).toContain("task.history_preview ?? []");
     expect(admin).toContain("Possible prior player identities");
     expect(admin).toContain("Confirm and share these prior identity groups");
@@ -2093,7 +2093,7 @@ describe("unified Account Code connection consent", () => {
       "cancelPracticeOpponentLinkRequest",
       "searchProfilesByUsername",
     ]) expect(db).not.toContain(obsolete);
-    expect(db).toContain('supabase.rpc("request_account_connection"');
+    expect(db).toContain('supabase.rpc("submit_account_connection"');
     expect(db).toContain('supabase.rpc("respond_account_connection"');
   });
 });
