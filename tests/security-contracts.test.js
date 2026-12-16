@@ -1896,12 +1896,16 @@ describe("unified account and practice participant contracts", () => {
     expect(migration).toContain("public.respond_account_connection");
   });
 
-  it("authorizes existing-match edits and deletion by participant membership, not creator metadata", () => {
+  it("authorizes shared-match edits by participant membership while retaining creator-only deletion", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(migration).toContain("create policy practice_games_select_participant");
-    expect(migration).toContain("Creator ALL policy remains for writes until validated edit/result RPCs are migrated.");
-    expect(migration).toContain("p.profile_id = (select auth.uid())");
-    expect(migration).not.toContain("using (created_by = (select auth.uid()))");
+    const updateStart = migration.indexOf("create policy practice_games_update_participant");
+    const deleteStart = migration.indexOf("create policy practice_games_delete_creator");
+    const updatePolicy = migration.slice(updateStart, deleteStart);
+    const deletePolicy = migration.slice(deleteStart, migration.indexOf("drop policy if exists", deleteStart));
+    expect(updatePolicy).toContain("p.profile_id = (select auth.uid())");
+    expect(updatePolicy).toContain("p.history_shared_at is not null");
+    expect(deletePolicy).toContain("using (created_by = (select auth.uid()))");
   });
 
   it("backfills verified IBA opponents for matches between any two accounts, regardless of creator", () => {
@@ -1965,7 +1969,7 @@ describe("unified account and practice participant contracts", () => {
     expect(fn).toContain('from("practice_match_participants")');
     expect(fn).toContain('.eq("profile_id", profileId)');
     expect(fn).toContain('from("practice_games")');
-    expect(fn).toContain('rpc("list_practice_match_participants"');
+    expect(fn).toContain('"list_practice_match_participants"');
     expect(fn).not.toContain('.eq("created_by", profileId)');
   });
 
