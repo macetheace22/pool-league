@@ -333,6 +333,29 @@ alter table public.practice_dno_progressions
   add column if not exists participant_low_id uuid references public.profiles(id) on delete cascade,
   add column if not exists participant_high_id uuid references public.profiles(id) on delete cascade;
 
+-- Backfill DNO pairs only where the old opponent identity is already tied to
+-- a real account (linked practice opponent or verified IBA player number).
+update public.practice_dno_progressions d
+set participant_low_id = least(d.created_by, coalesce(o.linked_profile_id, p.id)),
+    participant_high_id = greatest(d.created_by, coalesce(o.linked_profile_id, p.id))
+from public.practice_opponents o
+left join public.profiles p on p.player_num = d.opponent_player_num and p.is_active is true
+where d.opponent_id = o.id
+  and o.created_by = d.created_by
+  and coalesce(o.linked_profile_id, p.id) is not null
+  and coalesce(o.linked_profile_id, p.id) <> d.created_by
+  and (d.participant_low_id is null or d.participant_high_id is null);
+
+update public.practice_dno_progressions d
+set participant_low_id = least(d.created_by, p.id),
+    participant_high_id = greatest(d.created_by, p.id)
+from public.profiles p
+where d.opponent_id is null
+  and p.player_num = d.opponent_player_num
+  and p.is_active is true
+  and p.id <> d.created_by
+  and (d.participant_low_id is null or d.participant_high_id is null);
+
 -- Canonical participants can read their match regardless of who entered it.
 -- Creator ALL policy remains for writes until validated edit/result RPCs are migrated.
 drop policy if exists practice_games_select_participant on public.practice_games;
@@ -945,9 +968,11 @@ begin
 
   insert into public.practice_dno_progressions
     (created_by, opponent_player_num, opponent_id, opponent_name,
+     participant_low_id, participant_high_id,
      starting_amount, current_earned, status)
   values
     (v_caller, p_opponent_player_num, p_opponent_id, p_opponent_name,
+     v_low, v_high,
      p_starting_amount, 0, 'active')
   returning * into v_progression;
 
