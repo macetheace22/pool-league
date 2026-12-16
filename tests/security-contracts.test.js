@@ -612,9 +612,10 @@ describe("unified Account Code connection workflow", () => {
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
-    expect(admin).toContain("Confirm and share these prior identity groups");
+    expect(admin).toContain("Review possible prior Practice history");
     expect(admin).toContain("task.history_preview ?? []");
-    expect(db).toContain("respondAccountConnection(connectionId, accept, shareHistory = false)");
+    expect(admin).toContain("Select only the identity groups you approve sharing");
+    expect(db).toContain("approveAccountConnectionHistoryGroups(connectionId, identityKeys = [])");
     expect(migration).toContain("p_share_history boolean default false");
     expect(migration).not.toContain("practice_history_link_confirmations");
     expect(migration).not.toContain("history_pending_for");
@@ -2012,38 +2013,46 @@ describe("unified Account Code connection consent", () => {
     expect(tasks).not.toContain("history_pending_for");
   });
 
-  it("shares prior history during connection approval, not through a second response RPC", () => {
-    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+  it("separates account connection from per-identity legacy-history consent", () => {
+    const migration = read("supabase/migrations/20261216120000_account_connection_group_consent.sql");
     const responseStart = migration.indexOf("create or replace function public.respond_account_connection(");
     const responseEnd = migration.indexOf("revoke all on function public.respond_account_connection", responseStart);
     const response = migration.slice(responseStart, responseEnd);
-    expect(response).toContain("c.status = 'pending'");
-    expect(response).toContain("c.requested_by <> v_me");
-    expect(response).toContain("p_share_history boolean default false");
-    expect(response).toContain("p_share_history and history_opt_in_requested_by");
-    expect(response).toContain("perform private.share_account_connection_history(v_connection.id)");
-    expect(response).toContain("return 'connected'");
+    expect(migration).toContain("create table if not exists public.account_connection_history_groups");
+    expect(migration).toContain("requester_approved boolean not null default false");
+    expect(migration).toContain("recipient_approved boolean not null default false");
+    expect(migration).toContain("g.requester_approved and g.recipient_approved");
+    expect(migration).toContain("g.shared_at is null");
+    expect(response).toContain("set status = 'connected'");
+    expect(response).not.toContain("perform private.share_account_connection_history");
+    expect(migration).toContain("revoke all on function private.share_account_connection_history_legacy(uuid)");
     expect(migration).not.toContain("respond_practice_history_link_confirmation");
   });
 
-  it("lets the recipient connect without sharing, or explicitly opt in to the grouped history", () => {
+  it("lets either account holder review and revise each history group after connecting", () => {
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
-    expect(admin).toContain("Confirm and share these prior identity groups");
-    expect(admin).toContain("db.respondAccountConnection(task.connection_id, true, shareHistory)");
-    expect(admin).toContain("Accounts connected. Prior history was not shared.");
-    expect(db).toContain("respondAccountConnection(connectionId, accept, shareHistory = false)");
-    expect(db).toContain("p_share_history: !!shareHistory");
+    const migration = read("supabase/migrations/20261216120000_account_connection_group_consent.sql");
+    expect(admin).toContain("db.approveAccountConnectionHistoryGroups(task.connection_id, selectedKeys)");
+    expect(admin).toContain('task.task_status === "history_consent"');
+    expect(admin).toContain('task.direction === "incoming" || task.task_status === "history_consent"');
+    expect(db).toContain("approveAccountConnectionHistoryGroups(connectionId, identityKeys = [])");
+    expect(db).toContain('rpc("approve_account_connection_history_groups"');
+    expect(migration).toContain("not g.requester_reviewed");
+    expect(migration).toContain("g.requester_approved <> g.recipient_approved");
   });
 
-  it("requires both reciprocal Account Code entries to opt in before sharing prior history", () => {
-    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
-    const start = migration.indexOf("if v_existing.status = 'pending' and v_existing.requested_by <> v_me then");
-    const end = migration.indexOf("return query select v_existing.id", start);
-    const reciprocal = migration.slice(start, end);
-    expect(reciprocal).toContain("if p_has_existing_history and v_existing.history_opt_in_requested_by");
-    expect(reciprocal).toContain("perform private.share_account_connection_history(v_existing.id)");
-    expect(reciprocal).toContain("history_match_count = 0");
+  it("requires mutual approval of the exact same server-derived identity group", () => {
+    const migration = read("supabase/migrations/20261216120000_account_connection_group_consent.sql");
+    const approvalStart = migration.indexOf("create or replace function public.approve_account_connection_history_groups(");
+    const approvalEnd = migration.indexOf("revoke all on function public.approve_account_connection_history_groups", approvalStart);
+    const approval = migration.slice(approvalStart, approvalEnd);
+    expect(approval).toContain("v_me in (c.profile_low_id, c.profile_high_id)");
+    expect(approval).toContain("identity_key = any(coalesce(p_identity_keys, '{}'))");
+    expect(approval).toContain("requester_approved = identity_key");
+    expect(approval).toContain("recipient_approved = identity_key");
+    expect(approval).toContain("perform private.share_account_connection_history(p_connection_id)");
+    expect(approval).not.toContain("p_match_ids");
   });
 
   it("does not auto-associate legacy manual opponents using names alone", () => {
