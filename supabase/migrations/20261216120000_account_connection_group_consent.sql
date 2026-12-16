@@ -17,6 +17,10 @@ create table if not exists public.account_connection_history_groups (
   check (cardinality(match_ids) > 0)
 );
 
+alter table public.account_connection_history_groups
+  add column if not exists requester_reviewed boolean not null default false,
+  add column if not exists recipient_reviewed boolean not null default false;
+
 alter table public.account_connection_history_groups enable row level security;
 revoke all on public.account_connection_history_groups from public, anon, authenticated;
 
@@ -215,11 +219,13 @@ begin
   -- cannot set or clear the other account's approval.
   if v_requester then
     update public.account_connection_history_groups
-    set requester_approved = identity_key = any(coalesce(p_identity_keys, '{}'))
+    set requester_approved = identity_key = any(coalesce(p_identity_keys, '{}')),
+        requester_reviewed = true
     where connection_id = p_connection_id;
   else
     update public.account_connection_history_groups
-    set recipient_approved = identity_key = any(coalesce(p_identity_keys, '{}'))
+    set recipient_approved = identity_key = any(coalesce(p_identity_keys, '{}')),
+        recipient_reviewed = true
     where connection_id = p_connection_id;
   end if;
 
@@ -245,6 +251,8 @@ begin
         'match_count', cardinality(g.match_ids),
         'requester_approved', g.requester_approved,
         'recipient_approved', g.recipient_approved,
+        'requester_reviewed', g.requester_reviewed,
+        'recipient_reviewed', g.recipient_reviewed,
         'shared', g.shared_at is not null
       ) order by g.identity_name)
       from public.account_connection_history_groups g
@@ -331,8 +339,8 @@ as $$
         where g.connection_id = c.id
           and g.shared_at is null
           and (
-            ((select auth.uid()) = c.requested_by and not g.requester_approved)
-            or ((select auth.uid()) <> c.requested_by and not g.recipient_approved)
+            ((select auth.uid()) = c.requested_by and not g.requester_reviewed)
+            or ((select auth.uid()) <> c.requested_by and not g.recipient_reviewed)
           )
       )
   )
