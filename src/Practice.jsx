@@ -1085,20 +1085,21 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
       {showAllSessions && (
         <div role="dialog" aria-modal="true" aria-label="My Practice Sessions"
           style={{position:"fixed",inset:0,zIndex:2000,background:"#0B0B0B",overflowY:"auto",paddingBottom:"calc(24px + env(safe-area-inset-bottom))"}}>
-          <div style={{position:"sticky",top:0,zIndex:2,background:"#101010",borderBottom:"1px solid #292929",padding:"max(14px, env(safe-area-inset-top)) 16px 12px",display:"flex",alignItems:"center",gap:12}}>
+          <div style={{position:"sticky",top:0,zIndex:2,background:"#101010",borderBottom:"1px solid #292929",padding:"max(12px, env(safe-area-inset-top)) 16px 10px",display:"flex",alignItems:"center",gap:12}}>
             <div style={{flex:1,minWidth:0}}>
-              <div style={{fontSize:17,fontWeight:800,color:"#F5F5F5"}}>My Practice Sessions</div>
+              <div style={{fontSize:18,fontWeight:800,letterSpacing:"-0.02em",color:"#F5F5F5"}}>My Practice Sessions</div>
               <div style={{fontSize:11,color:"#929292",marginTop:3}}>{history === undefined ? "Loading your history…" : `${history.length} saved ${history.length === 1 ? "session" : "sessions"}`}</div>
             </div>
             <button type="button" className="btn-icon" onClick={exportPracticeHistory} disabled={exportingPractice || !history?.length} aria-label="Export practice data as an Excel-compatible CSV" title="Export practice data as an Excel-compatible CSV" style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",opacity:exportingPractice ? 0.5 : 1}}><FileSpreadsheet size={18}/></button>
             <button type="button" className="btn-icon" aria-label="Close practice session history" onClick={() => { setShowAllSessions(false); setSelectedGameId(null); }} style={{width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center"}}><X size={19}/></button>
           </div>
-          <div style={{maxWidth:760,margin:"0 auto",padding:"14px 16px"}}>
-            <div style={{fontSize:11,color:"#929292",marginBottom:12}}>Select a session to view its saved game results and Track a Rack history. For Double or Nothing (DNO) sessions, financial amounts reflect the outcome of the DNO progression, not cumulative individual match winnings.</div>
+          <div style={{maxWidth:760,margin:"0 auto",padding:"12px 16px 24px"}}>
+            <div style={{fontSize:10.5,lineHeight:1.45,color:"#A0A0A0",marginBottom:12,padding:"9px 11px",background:"#141414",border:"1px solid #292929",borderRadius:10}}>Open a session to view its results and Track a Rack history. Double or Nothing amounts show the overall progression result.</div>
             {opponents.length > 0 && (
-              <div className="field" style={{marginBottom:12}}>
-                <label className="practice-input-label" htmlFor="practice-history-opponent-filter">Filter by Opponent</label>
+              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+                <label htmlFor="practice-history-opponent-filter" style={{fontSize:11,fontWeight:800,color:"#A3A3A3",whiteSpace:"nowrap"}}>OPPONENT</label>
                 <select id="practice-history-opponent-filter" className="input practice-select-control" value={filterOpponent ?? ""}
+                  style={{flex:1,minWidth:0,minHeight:42,borderRadius:10,background:"#151515",border:"1px solid #333",fontSize:13}}
                   onChange={event => { setFilterOpponent(event.target.value || null); setSelectedGameId(null); setExpandedProgressionId(null); }}>
                   <option value="">All Opponents</option>
                   {opponents.map(opponent => <option key={opponent.key} value={opponent.key}>{opponent.name}</option>)}
@@ -1107,13 +1108,15 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
               </div>
             )}
             {history === undefined && <Loader />}
-            {history && allHistoryEntries.length === 0 && <div className="card" style={{textAlign:"center",padding:"28px 18px"}}>
+            {history && allHistoryEntries.length === 0 && <div className="card" style={{textAlign:"center",padding:"28px 18px",borderRadius:14,background:"#141414",borderColor:"#292929"}}>
               <div style={{fontSize:14,fontWeight:700,marginBottom:6}}>{filterOpponent ? "No practice sessions with this opponent" : "No practice sessions yet"}</div>
               <div style={{fontSize:11,color:"#929292",lineHeight:1.5}}>Completed practice sessions will appear here. Start a new practice session whenever you're ready.</div>
             </div>}
-            {history && <PracticeHistoryEntries entries={allHistoryEntries} expandedProgressionId={expandedProgressionId}
-              setExpandedProgressionId={setExpandedProgressionId} selectedGameId={selectedGameId}
-              setSelectedGameId={setSelectedGameId} profile={profile} onWagersUpdated={onWagersUpdated} />}
+            {history && allHistoryEntries.length > 0 && <div style={{border:"1px solid #292929",borderRadius:14,background:"#121212",overflow:"hidden",padding:"0 10px"}}>
+              <PracticeHistoryEntries entries={allHistoryEntries} expandedProgressionId={expandedProgressionId}
+                setExpandedProgressionId={setExpandedProgressionId} selectedGameId={selectedGameId}
+                setSelectedGameId={setSelectedGameId} profile={profile} onWagersUpdated={onWagersUpdated} />
+            </div>}
           </div>
         </div>
       )}
