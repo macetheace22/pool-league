@@ -806,7 +806,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_me uuid := auth.uid();
   v_other uuid;
@@ -830,7 +830,7 @@ begin
 
   return v_result;
 end;
-$;
+$$;
 
 revoke all on function public.get_active_dno_progression_for_account(uuid) from public, anon;
 grant execute on function public.get_active_dno_progression_for_account(uuid) to authenticated;
