@@ -4397,28 +4397,46 @@ function AccountSettings({ profile, onProfileRefresh }) {
   useEffect(() => { refreshAccountConnectionTasks(); }, [profile.id]);
 
   const connectAccountByCode = async () => {
-    if (!accountCodeInput.trim()) return;
+    if (!accountCodeInput.trim() && !linkCode.trim()) return;
     setAccountCodeBusy(true);
     setAccountCodeMessage("");
-    const result = await db.requestAccountConnection(accountCodeInput, accountCodeHasHistory);
+    const result = await db.submitAccountConnection({
+      accountCode: accountCodeInput,
+      ibaInviteCode: linkCode,
+      hasExistingHistory: accountCodeHasHistory,
+    });
     setAccountCodeBusy(false);
     if (result.error) {
       const message = result.error.includes("ACCOUNT_CODE_NOT_FOUND")
         ? "That Account Code wasn't found. Check the code and try again."
         : result.error.includes("CANNOT_CONNECT_SELF")
           ? "You can't connect your own account."
-          : result.error;
+          : result.error.includes("PLAYER_ALREADY_CLAIMED")
+            ? "That IBA player identity is already linked to another account. Ask the league manager to resolve an incorrect existing link."
+            : result.error.includes("PLAYER_NAME_MISMATCH")
+              ? "Your profile name must match the official IBA player record for that verification code."
+              : result.error.includes("PROFILE_FULL_NAME_REQUIRED")
+                ? "Add your first and last name before verifying your IBA identity."
+                : result.error;
       setAccountCodeMessage(message);
       return;
     }
     setAccountCodeInput("");
+    setLinkCode("");
     setAccountCodeHasHistory(false);
-    setAccountCodeMessage(result.connection_status === "connected"
-      ? "Accounts connected. Any mutually approved prior matches were included."
-      : (result.history_match_count > 0
-        ? `Connection request sent with ${result.history_match_count} prior match(es) included for one-step approval.`
-        : "Connection request sent. The other person must approve it."));
+    const connectionMessage = result.connection_status === "connected"
+      ? "Accounts connected."
+      : result.connection_id
+        ? (result.history_match_count > 0
+          ? `Connection request sent with ${result.history_match_count} possible prior match(es) for review.`
+          : "Connection request sent. The other person must approve it.")
+        : "";
+    const identityMessage = result.player_num
+      ? `IBA player identity ${result.player_num} verified.`
+      : "";
+    setAccountCodeMessage([identityMessage, connectionMessage].filter(Boolean).join(" "));
     await refreshAccountConnectionTasks();
+    if (result.player_num && onProfileRefresh) await onProfileRefresh();
   };
 
   const respondToAccountTask = async (task) => {
@@ -4635,31 +4653,26 @@ function AccountSettings({ profile, onProfileRefresh }) {
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
           Manage account connections, prior Practice history, and (if applicable) your official IBA player identity here. Account Code verifies the account-to-account connection; an IBA roster-issued code separately verifies the official league player number.
         </div>
-        <div className="field">
-          <Label>Claim your official IBA player identity</Label>
-          <div style={{display:"flex",gap:8}}>
-            <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value)} placeholder="Enter IBA player linking code" autoCapitalize="characters" />
-            <button className="btn-secondary" onClick={redeemLinkCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Redeem"}</button>
-          </div>
-          {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
-        </div>
-        <div style={{borderTop:"1px solid #2A2A2A",margin:"12px 0"}} />
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your Account Code</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Share this permanent code with another player, or enter theirs below. This connects accounts without changing IBA player verification.</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Enter the other player's Account Code. If you're also claiming an IBA roster identity, include its verification code below. Both actions are submitted together; practice-only accounts can leave the IBA field blank.</div>
         <div className="list-row" style={{alignItems:"center"}}>
           <div className="list-row__name" style={{fontSize:16,letterSpacing:2}}>{profile.account_code || "Available after migration"}</div>
           {profile.account_code && <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(profile.account_code)}>Copy code</button>}
         </div>
         <div className="field" style={{marginTop:10}}>
-          <Label>Connect using their Account Code</Label>
-          <div style={{display:"flex",gap:8}}>
-            <input className="input input--code" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
-            <button className="btn-secondary" onClick={connectAccountByCode} disabled={!accountCodeInput.trim()||accountCodeBusy}>{accountCodeBusy?"Connecting…":"Connect"}</button>
-          </div>
+          <Label>Other player's Account Code</Label>
+          <input className="input input--code" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
         </div>
+        <div className="field" style={{marginTop:8}}>
+          <Label>IBA roster verification code (optional)</Label>
+          <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value.toUpperCase())} placeholder="Enter IBA player code" autoCapitalize="characters" />
+        </div>
+        <button className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={connectAccountByCode} disabled={(!accountCodeInput.trim()&&!linkCode.trim())||accountCodeBusy}>
+          {accountCodeBusy?"Submitting…":"Submit Account & Identity"}
+        </button>
         <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
           <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
-          We have played Practice matches before. Include prior matches that can be matched using a verified IBA player number in this connection approval.
+          We have played Practice matches before. Include likely prior matches for grouped review. Names are only candidate clues; they do not automatically identify or share a match.
         </label>
         {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
         {accountConnectionTasks.length > 0 && <div style={{marginTop:12}}>
