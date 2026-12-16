@@ -605,7 +605,7 @@ describe("Section 101 practice opponent identity confirmation", () => {
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
-    expect(db).toContain('supabase.rpc("request_account_connection"');
+    expect(db).toContain('supabase.rpc("submit_account_connection"');
     expect(db).toContain('supabase.rpc("respond_account_connection"');
     expect(practice).not.toContain("LinkOpponentPanel");
     expect(practice).not.toContain("PracticeLinkCodeEntry");
@@ -2009,6 +2009,7 @@ describe("unified account and practice participant contracts", () => {
     expect(migration).toContain("create or replace function public.list_account_connection_tasks");
     expect(migration).not.toContain("practice_history_link_confirmations");
     expect(migration).not.toContain("respond_practice_history_link_confirmation");
+    expect(migration).toContain("p_share_history and history_opt_in_requested_by");
     expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_other)");
     expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_me)");
     expect(migration).toContain("count(distinct g.id)");
@@ -2049,14 +2050,16 @@ describe("unified account and practice participant contracts", () => {
     expect(fn).not.toContain('.eq("created_by", profileId)');
   });
 
-  it("keeps Account Code lookup separate from official IBA player-number verification", () => {
+  it("submits account connection and optional official IBA verification through one workflow", () => {
     const db = read("src/db.js");
     const admin = read("src/AdminApp.jsx");
-    expect(db).toContain('rpc("request_account_connection"');
-    expect(db).toContain('rpc("claim_invite_code"');
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
     expect(admin).toContain("Your Account Code");
-    expect(admin).toContain("Save Player Number");
-    expect(admin).toContain("Connect using their Account Code");
+    expect(admin).toContain("IBA roster verification code (optional)");
+    expect(admin).toContain("Submit Account & Identity");
+    expect(migration).toContain("public.submit_account_connection");
+    expect(migration).toContain("public.claim_invite_code");
   });
 
   it("does not expose the signed-in account code while viewing another profile", () => {
@@ -2067,6 +2070,8 @@ describe("unified account and practice participant contracts", () => {
     expect(fn).toContain('supabase.auth.getUser()');
     expect(fn).toContain("authData?.user?.id === userId");
   });
+
+});
 
 describe("unified Account Code connection consent", () => {
   it("keeps grouped history consent on the connection request and exposes one pending task", () => {
@@ -2169,6 +2174,4 @@ describe("unified Account Code connection consent", () => {
     expect(db).toContain('supabase.rpc("request_account_connection"');
     expect(db).toContain('supabase.rpc("respond_account_connection"');
   });
-});
-
 });
