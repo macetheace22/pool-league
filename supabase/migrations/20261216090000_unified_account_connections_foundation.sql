@@ -662,6 +662,7 @@ begin
     where id = v_existing.id
     returning * into v_existing;
   elsif v_existing.status = 'connected' and p_has_existing_history
+    and (cardinality(v_new_opponent_ids) > 0 or cardinality(v_new_game_ids) > 0)
     and (v_existing.history_pending_for is null or v_existing.history_pending_for = v_me) then
     update public.account_connections c
     set legacy_opponent_ids = (
