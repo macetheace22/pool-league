@@ -130,6 +130,15 @@ export async function setOwnPlayerNumber(playerNum) {
   if (error.message?.includes("PLAYER_NAME_MISMATCH")) return { ok: false, reason: "name_mismatch" };
   return { ok: false, reason: "error" };
 }
+export async function claimOwnIbaPlayerNumber(playerNum) {
+  const { error } = await supabase.rpc("claim_own_iba_player_number", { p_player_num: playerNum });
+  if (!error) return { ok: true };
+  if (error.message?.includes("PLAYER_NOT_FOUND")) return { ok: false, reason: "not_found" };
+  if (error.message?.includes("PLAYER_ALREADY_CLAIMED")) return { ok: false, reason: "already_claimed" };
+  if (error.message?.includes("PLAYER_NUMBER_ALREADY_LINKED")) return { ok: false, reason: "already_linked" };
+  if (error.message?.includes("PLAYER_NAME_MISMATCH")) return { ok: false, reason: "name_mismatch" };
+  return { ok: false, reason: "error" };
+}
 // Manager-only self-service: sets or clears the manager's own team_id (the
 // team they personally play on, separate from admin scope, which role
 // alone governs). Captains/players get team_id through invite codes or
