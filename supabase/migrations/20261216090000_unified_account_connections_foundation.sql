@@ -1,7 +1,9 @@
 -- Unified account identity and practice participant foundation.
--- This migration is intentionally additive: the application must be switched to
--- participant-based reads/writes before legacy columns/RPCs are removed.
--- IBA player_num remains an independent, verified league identity.
+-- Introduces the unified Account Code connection workflow, participant ledger,
+-- explicit legacy-history consent, and connection-gated future sharing.
+-- Legacy match columns remain as compatibility/audit fields until all app paths
+-- are migrated; obsolete split identity-link tables and RPCs are retired here.
+-- IBA player_num remains a separate, verified league identity.
 
 alter table public.profiles
   add column if not exists account_code text;
@@ -560,6 +562,7 @@ begin
       where g.opponent_id = v_opponent_id
         and g.created_by = v_creator
         and g.practice_type = 'opponent'
+        and (g.shared_with_profile_id is null or g.shared_with_profile_id = v_other)
         and (g.shared_with_profile_id is null or g.shared_with_profile_id = v_other);
 
       insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
@@ -567,6 +570,7 @@ begin
       from public.practice_games g
       where g.opponent_id = v_opponent_id and g.created_by = v_creator
         and g.practice_type = 'opponent'
+        and (g.shared_with_profile_id is null or g.shared_with_profile_id = v_other)
       on conflict (practice_game_id, profile_id) do update
         set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
 
@@ -575,6 +579,7 @@ begin
       from public.practice_games g
       where g.opponent_id = v_opponent_id and g.created_by = v_creator
         and g.practice_type = 'opponent'
+        and (g.shared_with_profile_id is null or g.shared_with_profile_id = v_other)
       on conflict (practice_game_id, profile_id) do update
         set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
     end if;
@@ -715,7 +720,15 @@ begin
       )
       and g.opponent_player_num is not null
       and (select count(*) from public.profiles p2
-           where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1;
+           where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1
+      and (g.shared_with_profile_id is null or g.shared_with_profile_id =
+        case when g.created_by = v_me then v_other else v_me end)
+      and not exists (
+        select 1 from public.practice_opponents o
+        where o.id = g.opponent_id
+          and o.linked_profile_id is not null
+          and o.linked_profile_id <> case when g.created_by = v_me then v_other else v_me end
+      );
 
     select count(distinct g.id)::integer into v_new_match_count
     from public.practice_games g
@@ -1932,6 +1945,12 @@ begin
   end if;
 
   perform 1 from public.profiles p where p.id = v_me for update;
+  if exists (
+    select 1 from public.profiles p
+    where p.id = v_me and p.player_num is not null and p.player_num <> v_num
+  ) then
+    raise exception 'PLAYER_NUMBER_ALREADY_LINKED';
+  end if;
   if exists (
     select 1 from public.profiles p
     where p.player_num = v_num and p.id <> v_me
