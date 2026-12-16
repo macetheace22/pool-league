@@ -1055,9 +1055,10 @@ describe("unfinished Practice session recovery query", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const history = read("src/practiceHistory.js");
-    expect(db).toContain('shared_with_profile_id.eq.${profileId}');
-    expect(db).toContain('.eq("shared_with_profile_id", profileId)');
-    expect(db).toContain("toLinkedPracticeGame(game");
+    const participantLoader = db.slice(db.indexOf("async function listParticipantPracticeGames"), db.indexOf("export async function getPracticeExportData"));
+    expect(participantLoader).toContain('from("practice_match_participants")');
+    expect(participantLoader).toContain('rpc("list_practice_match_participants"');
+    expect(participantLoader).toContain("toLinkedPracticeGame(game");
     expect(history).toContain("my_score: game.opponent_score");
     expect(history).toContain("opponent_player_num: owner.player_num");
     expect(practice).toContain("viewerIsSharedParticipant");
