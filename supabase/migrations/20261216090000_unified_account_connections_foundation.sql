@@ -92,6 +92,40 @@ create table if not exists public.practice_match_participants (
 create index if not exists practice_match_participants_profile_idx
   on public.practice_match_participants(profile_id, practice_game_id);
 
+-- Preserve every already-established account relationship as connected.
+-- Existing shared sessions and explicit linked-opponent records are trusted
+-- account links; creator is retained only as audit metadata on each game.
+insert into public.account_connections
+  (profile_low_id, profile_high_id, requested_by, status, connected_at)
+select distinct
+  least(g.created_by, g.shared_with_profile_id),
+  greatest(g.created_by, g.shared_with_profile_id),
+  least(g.created_by, g.shared_with_profile_id),
+  'connected',
+  now()
+from public.practice_games g
+where g.practice_type = 'opponent'
+  and g.shared_with_profile_id is not null
+  and g.shared_with_profile_id <> g.created_by
+on conflict (profile_low_id, profile_high_id) do update
+set status = 'connected',
+    connected_at = coalesce(public.account_connections.connected_at, excluded.connected_at);
+
+insert into public.account_connections
+  (profile_low_id, profile_high_id, requested_by, status, connected_at)
+select distinct
+  least(o.created_by, o.linked_profile_id),
+  greatest(o.created_by, o.linked_profile_id),
+  least(o.created_by, o.linked_profile_id),
+  'connected',
+  now()
+from public.practice_opponents o
+where o.linked_profile_id is not null
+  and o.linked_profile_id <> o.created_by
+on conflict (profile_low_id, profile_high_id) do update
+set status = 'connected',
+    connected_at = coalesce(public.account_connections.connected_at, excluded.connected_at);
+
 -- Backfill only relationships already proven by an existing account link:
 -- (1) the existing shared-with account, or (2) a linked manual opponent owned
 -- by the creator. Never infer identity from a display name or player number.
