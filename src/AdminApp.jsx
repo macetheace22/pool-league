@@ -4339,6 +4339,8 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [phone, setPhone]       = useState(profile.phone_number ?? "");
   const [playerNum, setPlayerNum] = useState(profile.player_num ?? "");
   const [savingPlayerNum, setSavingPlayerNum] = useState(false);
+  const [ibaPlayerNum, setIbaPlayerNum] = useState("");
+  const [claimingIbaPlayerNum, setClaimingIbaPlayerNum] = useState(false);
   const [newPassword, setNewPassword]   = useState("");
   const [newPassword2, setNewPassword2] = useState("");
   const [showPw, setShowPw]   = useState(false);
@@ -4635,6 +4637,23 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setError(""); setSuccess("Player number updated."); setTimeout(()=>setSuccess(""),2500);
     if (onProfileRefresh) await onProfileRefresh();
   };
+  const claimIbaPlayerNumber = async () => {
+    if (!ibaPlayerNum.trim()) return;
+    setClaimingIbaPlayerNum(true);
+    const result = await db.claimOwnIbaPlayerNumber(ibaPlayerNum.trim());
+    setClaimingIbaPlayerNum(false);
+    if (!result.ok) {
+      setError(result.reason === "not_found" ? "We couldn't find that IBA Player ID in the league records."
+        : result.reason === "already_claimed" ? "That IBA Player ID is already connected to another account. Contact the league manager if this is an error."
+        : result.reason === "already_linked" ? "Your account is already connected to a different IBA Player ID."
+        : result.reason === "name_mismatch" ? "Your profile first and last name don't match the imported IBA player record. Check your name or use the verification option below."
+        : "We couldn't verify that IBA player identity.");
+      return;
+    }
+    setIbaPlayerNum("");
+    setError(""); setSuccess("Your IBA player identity is connected. Your current roster memberships have been added."); setTimeout(()=>setSuccess(""),3500);
+    if (onProfileRefresh) await onProfileRefresh();
+  };
   const savePassword = async () => {
     if (newPassword.length < 6) { setError("New password must be 6+ characters."); return; }
     if (newPassword !== newPassword2) { setError("Passwords don't match."); return; }
@@ -4761,27 +4780,37 @@ function AccountSettings({ profile, onProfileRefresh }) {
           </div>)}
         </div>}
         <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>IBA league identity</div>
-        {!profile.player_num && <div className="field" style={{marginTop:8}}>
-          <Label>Captain-issued IBA player linking code</Label>
-          <div style={{display:"flex",gap:8}}>
-            <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value.toUpperCase())} placeholder="Enter IBA invite code" autoCapitalize="characters" />
-            <button className="btn-secondary" onClick={redeemIbaInviteCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Redeem"}</button>
-          </div>
-          {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
-        </div>}
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your IBA Player ID</div>
         {profile.player_num ? (
           <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-            <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · Official IBA player number <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity, including when you play on multiple teams.
-            {profile.role !== "manager" && " If it is incorrect, ask your captain to verify the roster entry; a league manager can resolve an incorrect existing account link."}
+            <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · IBA Player ID <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity across all teams.
           </div>
         ) : (
           <>
-            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:7}}>
-              <span style={{color:"#D6A85C",fontWeight:700}}>Not connected</span> · Already on an IBA roster? Ask your team captain for a player linking code. Redeem it in the shared field above to connect your existing player number, roster membership, and league history. This links your existing player record; it does not create a new player record. Practice-only users can leave this blank.
+            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>
+              If you play in the IBA, enter the Player ID shown on your league roster or ratings. We'll compare it with the imported league record and your profile name. If both match and the ID is unclaimed, we'll connect it automatically. Practice-only players can leave this blank.
             </div>
+            <div className="field">
+              <Label>IBA Player ID</Label>
+              <div style={{display:"flex",gap:8}}>
+                <input className="input input--code" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" />
+                <button className="btn-secondary" onClick={claimIbaPlayerNumber} disabled={!ibaPlayerNum.trim()||claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>
+              </div>
+            </div>
+            <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:6}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
           </>
         )}
+        {!profile.player_num && <details style={{marginTop:10}}>
+          <summary style={{fontSize:11.5,color:"#B8B8B8",cursor:"pointer"}}>Need help verifying your IBA identity?</summary>
+          <div className="field" style={{marginTop:8}}>
+            <Label>Captain-issued verification code</Label>
+            <div style={{display:"flex",gap:8}}>
+              <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value.toUpperCase())} placeholder="Enter verification code" autoCapitalize="characters" />
+              <button className="btn-secondary" onClick={redeemIbaInviteCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Verify"}</button>
+            </div>
+            {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
+          </div>
+        </details>}
         {(profile.role === "manager" || profile.role === "captain") && (
           <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
             <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Issue an IBA player linking code</div>
