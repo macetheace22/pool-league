@@ -127,18 +127,6 @@ alter table public.practice_match_participants add column if not exists history_
 create index if not exists practice_match_participants_profile_idx
   on public.practice_match_participants(profile_id, practice_game_id);
 
--- Preserve visibility only for history already explicitly shared in the legacy model.
-update public.practice_match_participants mp
-set history_shared_at = coalesce(mp.history_shared_at, now())
-from public.practice_games g
-where g.id = mp.practice_game_id
-  and g.practice_type = 'opponent'
-  and (g.shared_with_profile_id = mp.profile_id or
-       (g.created_by = mp.profile_id and exists (
-         select 1 from public.practice_match_participants other_mp
-         where other_mp.practice_game_id = g.id and other_mp.profile_id <> mp.profile_id
-       )));
-
 -- Preserve every already-established account relationship as connected.
 -- Existing shared sessions and explicit linked-opponent records are trusted
 -- account links; creator is retained only as audit metadata on each game.
@@ -241,6 +229,17 @@ where g.practice_type = 'opponent'
   ) = 1
 on conflict do nothing;
 
+-- Preserve visibility only for history already explicitly shared in the legacy model.
+update public.practice_match_participants mp
+set history_shared_at = coalesce(mp.history_shared_at, now())
+from public.practice_games g
+where g.id = mp.practice_game_id
+  and g.practice_type = 'opponent'
+  and (g.shared_with_profile_id = mp.profile_id or
+       (g.created_by = mp.profile_id and exists (
+         select 1 from public.practice_match_participants other_mp
+         where other_mp.practice_game_id = g.id and other_mp.profile_id <> mp.profile_id
+       )));
 
 -- Maintain the participant ledger for all newly-created sessions and for
 -- existing sessions when an explicit legacy opponent link is approved.
@@ -1459,6 +1458,7 @@ create policy practice_games_select_participant
     select 1 from public.practice_match_participants p
     where p.practice_game_id = practice_games.id
       and p.profile_id = (select auth.uid())
+      and (practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null)
   ));
 
 -- Creator-write compatibility is temporary; scoring, editing, wager, and delete
