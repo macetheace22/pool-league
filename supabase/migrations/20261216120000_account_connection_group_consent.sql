@@ -33,42 +33,104 @@ set search_path = ''
 as $$
 declare
   v_group public.account_connection_history_groups%rowtype;
-  v_original_opponents uuid[];
-  v_original_games uuid[];
+  v_creator uuid;
+  v_other uuid;
 begin
-  select c.legacy_opponent_ids, c.legacy_practice_game_ids
-    into v_original_opponents, v_original_games
-  from public.account_connections c
-  where c.id = p_connection_id and c.status = 'connected'
-  for update;
-  if not found then raise exception 'ACCOUNT_NOT_CONNECTED'; end if;
-
+  perform set_config('app.account_history_share_authorized', 'true', true);
   for v_group in
     select g.*
     from public.account_connection_history_groups g
+    join public.account_connections c on c.id = g.connection_id
     where g.connection_id = p_connection_id
+      and c.status = 'connected'
       and g.requester_approved
       and g.recipient_approved
       and g.shared_at is null
     order by g.identity_key
-    for update
+    for update of g
   loop
-    update public.account_connections
-    set legacy_opponent_ids = v_group.opponent_ids,
-        legacy_practice_game_ids = v_group.match_ids
-    where id = p_connection_id;
+    -- Share only the exact opponent and match IDs persisted for this mutually
+    -- approved identity group. No name or player-number fallback grants access.
+    for v_creator, v_other in
+      select o.created_by,
+        case when o.created_by = c.profile_low_id then c.profile_high_id
+             else c.profile_low_id end
+      from public.practice_opponents o
+      join public.account_connections c on c.id = p_connection_id
+      where o.id = any(coalesce(v_group.opponent_ids, '{}'::uuid[]))
+        and o.created_by in (c.profile_low_id, c.profile_high_id)
+        and (o.linked_profile_id is null or o.linked_profile_id =
+          case when o.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end)
+    loop
+      update public.practice_opponents
+      set linked_profile_id = v_other
+      where id = any(coalesce(v_group.opponent_ids, '{}'::uuid[]))
+        and created_by = v_creator and linked_profile_id is null;
 
-    perform private.share_account_connection_history_legacy(p_connection_id);
+      update public.practice_games g
+      set shared_with_profile_id = v_other
+      where g.id = any(coalesce(v_group.match_ids, '{}'::uuid[]))
+        and g.created_by = v_creator and g.practice_type = 'opponent'
+        and (g.shared_with_profile_id is null or g.shared_with_profile_id = v_other);
+    end loop;
+
+    insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
+    select g.id, g.created_by, 'creator_side', now()
+    from public.practice_games g
+    join public.account_connections c on c.id = p_connection_id
+    where g.id = any(coalesce(v_group.match_ids, '{}'::uuid[]))
+      and g.created_by in (c.profile_low_id, c.profile_high_id)
+      and g.practice_type = 'opponent'
+      and (g.shared_with_profile_id is null or g.shared_with_profile_id =
+        case when g.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end)
+    on conflict (practice_game_id, profile_id) do update
+      set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
+
+    insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
+    select g.id,
+      case when g.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end,
+      'opponent_side', now()
+    from public.practice_games g
+    join public.account_connections c on c.id = p_connection_id
+    where g.id = any(coalesce(v_group.match_ids, '{}'::uuid[]))
+      and g.created_by in (c.profile_low_id, c.profile_high_id)
+      and g.practice_type = 'opponent'
+      and (g.shared_with_profile_id is null or g.shared_with_profile_id =
+        case when g.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end)
+    on conflict (practice_game_id, profile_id) do update
+      set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
+
+    update public.practice_dno_progressions d
+    set history_shared_at = coalesce(d.history_shared_at, now())
+    where d.created_by in (
+        select c.profile_low_id from public.account_connections c where c.id = p_connection_id
+        union
+        select c.profile_high_id from public.account_connections c where c.id = p_connection_id
+      )
+      and (
+        d.opponent_id = any(coalesce(v_group.opponent_ids, '{}'::uuid[]))
+        or exists (
+          select 1 from public.practice_games g
+          where g.dno_progression_id = d.id
+            and g.id = any(coalesce(v_group.match_ids, '{}'::uuid[]))
+        )
+      )
+      and d.participant_low_id in (
+        select c.profile_low_id from public.account_connections c where c.id = p_connection_id
+        union
+        select c.profile_high_id from public.account_connections c where c.id = p_connection_id
+      )
+      and d.participant_high_id in (
+        select c.profile_low_id from public.account_connections c where c.id = p_connection_id
+        union
+        select c.profile_high_id from public.account_connections c where c.id = p_connection_id
+      );
 
     update public.account_connection_history_groups
     set shared_at = now()
     where id = v_group.id;
   end loop;
-
-  update public.account_connections
-  set legacy_opponent_ids = coalesce(v_original_opponents, '{}'),
-      legacy_practice_game_ids = coalesce(v_original_games, '{}')
-  where id = p_connection_id;
+  perform set_config('app.account_history_share_authorized', 'false', true);
 end;
 $$;
 
