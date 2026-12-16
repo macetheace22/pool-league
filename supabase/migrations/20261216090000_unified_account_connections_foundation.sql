@@ -1022,7 +1022,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $preview$
 declare
   v_me uuid := auth.uid();
   v_other uuid;
@@ -1153,7 +1153,7 @@ begin
   ) into v_result;
   return v_result;
 end;
-$$;
+$preview$;
 revoke all on function public.preview_account_connection_history(text) from public, anon;
 grant execute on function public.preview_account_connection_history(text) to authenticated;
 
