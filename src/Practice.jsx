@@ -752,7 +752,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
     const amount = net !== 0 ? net : (outcome === "Won" ? Number(game.bet_amount ?? 0) : outcome === "Lost" ? -Number(game.bet_amount ?? 0) : 0);
     const status = game.bet_mode === "double_or_nothing" ? dnoProgressionHistoryStatus(game) : null;
     const rightLabel = status
-      ? `${outcome} · ${status.label.replace(" · TBD", "").replace(/(?<![$])(?=\\d)/, "$")}`
+      ? `${outcome} · ${status.label.replace(" · TBD", "").replace(/\$?(\d+(?:\.\d{2})?)/, (_, value) => `${value}`)}`
       : game.practice_type === "skills_drills" ? null
       : game.winner == null ? `${outcome} · ${hasWager ? `Wager ${Number(game.bet_amount).toFixed(2)}` : "$0.00"}`
       : `${outcome} · ${money(hasWager ? amount : 0)}`;
@@ -795,7 +795,6 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
     const progressionOutcome = entry.settled
       ? entry.finalAmount > 0 ? "Won" : entry.finalAmount < 0 ? "Lost" : "Even"
       : null;
-    const progressionOutcomeColor = entry.finalAmount > 0 ? "#5FCF9E" : entry.finalAmount < 0 ? "#F87171" : "#A3A3A3";
     return (
       <section key={entry.key} style={{borderBottom:"1px solid #292929",paddingBottom:8,marginBottom:8,minHeight:74,display:"flex",flexDirection:"column",justifyContent:"center"}}>
         <button type="button" className="match-row practice-history-button" aria-expanded={expanded}
