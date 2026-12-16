@@ -2106,6 +2106,17 @@ describe("unified Account Code connection consent", () => {
     expect(reciprocal).toContain("history_match_count = 0");
   });
 
+  it("does not auto-associate legacy manual opponents using names alone", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const requestStart = migration.indexOf("create or replace function public.request_account_connection(");
+    const requestEnd = migration.indexOf("revoke all on function public.request_account_connection", requestStart);
+    const request = migration.slice(requestStart, requestEnd);
+    expect(request).toContain("g.opponent_player_num");
+    expect(request).toContain("count(*)");
+    expect(request).not.toContain("lower(trim(o.name))");
+    expect(request).not.toContain("into v_new_opponent_ids");
+  });
+
   it("does not retain obsolete practice identity-link client wrappers", () => {
     const db = read("src/db.js");
     for (const obsolete of [
