@@ -2067,4 +2067,59 @@ describe("unified account and practice participant contracts", () => {
     expect(fn).toContain('supabase.auth.getUser()');
     expect(fn).toContain("authData?.user?.id === userId");
   });
+
+describe("unified Account Code connection consent", () => {
+  it("keeps grouped history consent on the connection request and exposes one pending task", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const taskStart = migration.indexOf("create or replace function public.list_account_connection_tasks()");
+    const taskEnd = migration.indexOf("revoke all on function public.list_account_connection_tasks", taskStart);
+    const tasks = migration.slice(taskStart, taskEnd);
+    expect(migration).toContain("legacy_opponent_ids uuid[] not null default '{}'");
+    expect(migration).toContain("legacy_practice_game_ids uuid[] not null default '{}'");
+    expect(migration).toContain("history_opt_in_requested_by boolean not null default false");
+    expect(migration).not.toContain("history_pending_for");
+    expect(migration).not.toContain("history_requested_by");
+    expect(migration).not.toContain("practice_history_link_confirmations");
+    expect(tasks).toContain("and c.status = 'pending'");
+    expect(tasks).not.toContain("history_pending_for");
+  });
+
+  it("shares prior history during connection approval, not through a second response RPC", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const responseStart = migration.indexOf("create or replace function public.respond_account_connection(");
+    const responseEnd = migration.indexOf("revoke all on function public.respond_account_connection", responseStart);
+    const response = migration.slice(responseStart, responseEnd);
+    expect(response).toContain("c.status = 'pending'");
+    expect(response).toContain("c.requested_by <> v_me");
+    expect(response).toContain("if v_connection.history_opt_in_requested_by");
+    expect(response).toContain("perform private.share_account_connection_history(v_connection.id)");
+    expect(migration).not.toContain("respond_practice_history_link_confirmation");
+  });
+
+  it("requires both reciprocal Account Code entries to opt in before sharing prior history", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const start = migration.indexOf("if v_existing.status = 'pending' and v_existing.requested_by <> v_me then");
+    const end = migration.indexOf("return query select v_existing.id", start);
+    const reciprocal = migration.slice(start, end);
+    expect(reciprocal).toContain("if p_has_existing_history and v_existing.history_opt_in_requested_by");
+    expect(reciprocal).toContain("perform private.share_account_connection_history(v_existing.id)");
+    expect(reciprocal).toContain("history_match_count = 0");
+  });
+
+  it("does not retain obsolete practice identity-link client wrappers", () => {
+    const db = read("src/db.js");
+    for (const obsolete of [
+      "requestPracticeOpponentLink",
+      "listPracticeOpponentLinkRequests",
+      "createPracticeOpponentClaimCode",
+      "redeemPracticeOpponentClaimCode",
+      "respondPracticeOpponentLink",
+      "cancelPracticeOpponentLinkRequest",
+      "searchProfilesByUsername",
+    ]) expect(db).not.toContain(obsolete);
+    expect(db).toContain('supabase.rpc("request_account_connection"');
+    expect(db).toContain('supabase.rpc("respond_account_connection"');
+  });
+});
+
 });
