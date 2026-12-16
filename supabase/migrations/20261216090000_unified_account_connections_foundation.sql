@@ -412,6 +412,8 @@ where d.opponent_id is null
   and p.player_num = d.opponent_player_num
   and p.is_active is true
   and p.id <> d.created_by
+  and (select count(*) from public.profiles p2
+       where p2.player_num = d.opponent_player_num and p2.is_active is true) = 1
   and (d.participant_low_id is null or d.participant_high_id is null);
 
 -- Canonical participants can read their match regardless of who entered it.
@@ -530,7 +532,14 @@ begin
       and g.opponent_player_num is not null
       and (select count(*) from public.profiles p2 where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1;
 
-    v_match_count := v_match_count + cardinality(v_legacy_game_ids);
+    select count(distinct g.id)::integer into v_match_count
+    from public.practice_games g
+    where g.practice_type = 'opponent'
+      and (
+        g.opponent_id = any(v_legacy_ids)
+        or g.id = any(v_legacy_game_ids)
+      );
+
     if cardinality(v_legacy_ids) > 0 or cardinality(v_legacy_game_ids) > 0 then
       insert into public.practice_history_link_confirmations
         (connection_id, requested_by, legacy_opponent_ids, legacy_practice_game_ids, match_count)
