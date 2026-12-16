@@ -70,8 +70,13 @@ export async function getProfile(userId) {
   if (!data) return data;
   // Account codes are permanent and generated server-side by the migration.
   // This call also backfills accounts created after the migration if needed.
-  const { data: codeData, error: codeError } = await supabase.rpc("ensure_my_account_code");
-  if (!codeError && codeData) data.account_code = codeData;
+  // Never overwrite a viewed/impersonated profile's code with the signed-in
+  // administrator's code. The RPC only returns auth.uid()'s own code.
+  const { data: authData } = await supabase.auth.getUser();
+  if (authData?.user?.id === userId) {
+    const { data: codeData, error: codeError } = await supabase.rpc("ensure_my_account_code");
+    if (!codeError && codeData) data.account_code = codeData;
+  }
   const { data: memberships } = await supabase
     .from("profile_team_memberships")
     .select("id, team_id, joined_at, ended_at, teams(id, name, team_num, division_id, venue, is_bye, divisions(id, num, name, season_id, format, day, seasons(id, type, year, format, day, is_active)))")
