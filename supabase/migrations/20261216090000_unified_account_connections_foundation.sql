@@ -917,9 +917,9 @@ alter table public.practice_dno_progressions
   add column if not exists participant_low_id uuid references public.profiles(id) on delete cascade,
   add column if not exists participant_high_id uuid references public.profiles(id) on delete cascade;
 
-create unique index if not exists practice_dno_progressions_participant_pair_active_idx
-  on public.practice_dno_progressions(participant_low_id, participant_high_id)
-  where status = 'active' and participant_low_id is not null and participant_high_id is not null;
+-- Do not impose a new unique constraint on historical active progressions.
+-- Existing duplicate/overlapping records must remain intact; the RPC's advisory
+-- lock serializes future progression creation.
 
 create or replace function public.sync_dno_progression_participants()
 returns trigger
