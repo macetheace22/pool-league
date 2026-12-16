@@ -831,10 +831,10 @@ grant execute on function public.list_shared_active_dno_progressions() to authen
 -- DNO continuation resolves the same progression from either account,
 -- including practice-only accounts with no IBA player number.
 create or replace function public.get_or_create_dno_progression(
-  p_opponent_player_num text,
-  p_opponent_id uuid,
-  p_opponent_name text,
-  p_starting_amount numeric
+  p_opponent_player_num text default null,
+  p_opponent_id uuid default null,
+  p_opponent_name text default null,
+  p_starting_amount numeric default null
 )
 returns public.practice_dno_progressions
 language plpgsql
