@@ -13,7 +13,7 @@ import { getActiveTeamIds, getCaptainTeamIds, isCaptainOfTeam } from "./teamMemb
 import { listCaptainPendingMakeups } from "./captainMakeups";
 import TeamContextSelector from "./TeamContextSelector";
 import Scoresheet from "./Scoresheet";
-import { dnoProgressionHistoryStatus } from "./practiceOpponentShortcuts";
+import { dnoProgressionHistoryStatus, allocateDnoProgressionShares, groupPracticeHistoryEntries } from "./practiceOpponentShortcuts";
 
 // Free-text schedule dates are typically M/D/YYYY (same format used
 // throughout the rest of the app) -- an unparseable value is treated as
@@ -106,13 +106,29 @@ export function buildRecentActivity(teamOverviews, practiceGames, playerNum = nu
       };
     })
   );
-  const practiceItems = (practiceGames ?? []).map(game => {
+  const dnoShares = allocateDnoProgressionShares(practiceGames ?? []);
+  const groupedPractice = groupPracticeHistoryEntries(practiceGames ?? [], dnoShares);
+  const practiceItems = groupedPractice.map(entry => {
+    if (entry.type === "dno") {
+      const amount = entry.finalAmount ?? entry.runningStatus?.amount ?? 0;
+      const outcomeLabel = entry.settled ? amount > 0 ? "Won" : amount < 0 ? "Lost" : "Even" : "In progress";
+      const wagerLabel = entry.settled
+        ? `${amount > 0 ? "+" : amount < 0 ? "−" : ""}$${Math.abs(amount).toFixed(2)}`
+        : (entry.runningStatus?.label ?? "In progress");
+      return {
+        key: `practice-dno:${entry.progressionId}`, type: "practice", timestamp: entry.timestamp, typeLabel: "Practice",
+        title: `Double or Nothing vs ${entry.opponentName}`, dateLabel: new Date(entry.timestamp).toLocaleDateString(),
+        scoreLabel: `Sets ${entry.setsWon}–${entry.setsLost}`, gamesLabel: `Games ${entry.gamesWon}–${entry.gamesLost}`,
+        wagerLabel, wagerColor: amount > 0 ? "#5FCF9E" : amount < 0 ? "#F87171" : "#A3A3A3",
+        outcomeLabel, isDnoProgression: true, progressionGames: entry.games,
+      };
+    }
+    const game = entry.game;
     const timestamp = game.played_at || game.completed_at || game.created_at || null;
-    const dnoStatus = dnoProgressionHistoryStatus(game);
     const net = Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
-    const wagerAmount = game.bet_mode === "double_or_nothing" ? dnoStatus?.amount : game.winner != null ? net : null;
-    const outcomeLabel = game.bet_mode === "double_or_nothing" && game.dno_match_outcome === "interrupted" ? "Interrupted" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed";
-    const wagerColor = outcomeLabel === "Won" ? "#5FCF9E" : outcomeLabel === "Lost" ? "#F87171" : dnoStatus?.color;
+    const wagerAmount = game.winner != null ? net : null;
+    const outcomeLabel = game.dno_match_outcome === "interrupted" ? "Interrupted" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "In progress";
+    const wagerColor = outcomeLabel === "Won" ? "#5FCF9E" : outcomeLabel === "Lost" ? "#F87171" : "#A3A3A3";
     return {
       key: `practice:${game.id}`, type: "practice", timestamp, typeLabel: "Practice",
       title: game.practice_type === "skills_drills" ? "Skills & Drills" : `Practice vs ${game.opponent_name || "Opponent"}`,
@@ -120,9 +136,7 @@ export function buildRecentActivity(teamOverviews, practiceGames, playerNum = nu
       scoreLabel: game.practice_type !== "skills_drills" ? `${game.my_score ?? 0} – ${game.opponent_score ?? 0}` : null,
       gamesLabel: game.practice_type !== "skills_drills" ? `${game.game_wins ?? 0}–${game.game_losses ?? 0}` : null,
       wagerLabel: game.practice_type === "opponent" && wagerAmount != null ? `${wagerAmount > 0 ? "+" : wagerAmount < 0 ? "−" : ""}$${Math.abs(wagerAmount).toFixed(2)}` : null,
-      wagerColor,
-      outcomeLabel,
-      resultLabel: game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "Completed",
+      wagerColor, outcomeLabel, resultLabel: outcomeLabel,
     };
   });
   return [...leagueItems, ...practiceItems].sort((a, b) => (b.timestamp ? new Date(b.timestamp).getTime() : 0) - (a.timestamp ? new Date(a.timestamp).getTime() : 0));
@@ -303,17 +317,34 @@ export function Home() {
                               </button>
                               {expandedRecentActivityKey === item.key && (
                                 <div className="recent-activity-detail" onClick={event => event.stopPropagation()}>
-                                  <Scoresheet
-                                    match={item.type === "league"
-                                      ? (teamOverviews ?? []).flatMap(overview => overview.myCompleted ?? []).find(match => String(match.id) === String(item.key.split(":")[1]))
-                                      : null}
-                                    practiceGame={item.type === "practice"
-                                      ? (recentPracticeGames ?? []).find(game => String(game.id) === String(item.key.split(":")[1]))
-                                      : null}
-                                    profile={profile}
-                                    onClose={() => setExpandedRecentActivityKey(null)}
-                                    closeLabel="Collapse details"
-                                  />
+                                  {item.isDnoProgression ? (
+                                    <div style={{padding:"8px 12px"}}>
+                                      {item.progressionGames.map((game,index) => {
+                                        const status = dnoProgressionHistoryStatus(game);
+                                        const outcome = game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "In progress";
+                                        const color = outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3";
+                                        return <div key={game.id} style={{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid #292929"}}>
+                                          <span style={{minWidth:0}}>
+                                            <strong style={{color}}>{`Match ${index + 1} · ${outcome}`}</strong>
+                                            <span className="match-row__meta" style={{display:"block"}}>{game.game_type === "8ball" ? "8-Ball" : game.game_type === "9ball" ? "9-Ball" : game.game_type === "10ball" ? "10-Ball" : game.game_type || "Practice"} · `${game.my_score ?? 0}–${game.opponent_score ?? 0}` · Games `${game.game_wins ?? 0}–${game.game_losses ?? 0}`</span>
+                                          </span>
+                                          {status && <strong style={{color:status.color,whiteSpace:"nowrap",fontSize:12}}>{status.label}</strong>}
+                                        </div>;
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <Scoresheet
+                                      match={item.type === "league"
+                                        ? (teamOverviews ?? []).flatMap(overview => overview.myCompleted ?? []).find(match => String(match.id) === String(item.key.split(":")[1]))
+                                        : null}
+                                      practiceGame={item.type === "practice"
+                                        ? (recentPracticeGames ?? []).find(game => String(game.id) === String(item.key.split(":")[1]))
+                                        : null}
+                                      profile={profile}
+                                      onClose={() => setExpandedRecentActivityKey(null)}
+                                      closeLabel="Collapse details"
+                                    />
+                                  )}
                                 </div>
                               )}
                             </div>
