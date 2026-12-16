@@ -4356,6 +4356,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [accountCodeBusy, setAccountCodeBusy] = useState(false);
   const [accountCodeMessage, setAccountCodeMessage] = useState("");
   const [accountConnectionTasks, setAccountConnectionTasks] = useState([]);
+  const [shareHistoryChoices, setShareHistoryChoices] = useState({});
 
   const [trackRackPreferences, setTrackRackPreferences] = useState({ trackingProfile: "standard", settings: getTrackARackPresetSettings("standard") });
   const [trackRackPreferencesLoading, setTrackRackPreferencesLoading] = useState(true);
@@ -4421,11 +4422,17 @@ function AccountSettings({ profile, onProfileRefresh }) {
   };
 
   const respondToAccountTask = async (task) => {
-    const result = await db.respondAccountConnection(task.connection_id, true);
-    if (result.error) setAccountCodeMessage("That connection and its selected history could not be approved.");
-    else setAccountCodeMessage(task.match_count > 0
+    const shareHistory = !!shareHistoryChoices[task.connection_id];
+    const result = await db.respondAccountConnection(task.connection_id, true, shareHistory);
+    if (result.error) setAccountCodeMessage("That connection request could not be approved.");
+    else setAccountCodeMessage(result.status === "connected_and_shared"
       ? `Accounts connected and ${task.match_count} prior match(es) were shared.`
-      : "Accounts connected.");
+      : "Accounts connected. Prior history was not shared.");
+    setShareHistoryChoices(current => {
+      const next = { ...current };
+      delete next[task.connection_id];
+      return next;
+    });
     await refreshAccountConnectionTasks();
   };
   const declineAccountTask = async (task) => {
@@ -4661,11 +4668,15 @@ function AccountSettings({ profile, onProfileRefresh }) {
             <div className="list-row__body">
               <div className="list-row__name">Account connection · {task.other_name || "Player"}</div>
               <div className="list-row__sub">{task.direction === "incoming"
-                ? (task.match_count > 0 ? `Connect and share ${task.match_count} prior match(es)` : "This player wants to connect with you")
+                ? (task.match_count > 0 ? `${task.match_count} possible prior match(es) found` : "This player wants to connect with you")
                 : "Waiting for their approval"}</div>
+              {task.direction === "incoming" && task.match_count > 0 && <label style={{display:"flex",gap:7,alignItems:"center",fontSize:11,color:"#B8B8B8",marginTop:7}}>
+                <input type="checkbox" checked={!!shareHistoryChoices[task.connection_id]} onChange={e=>setShareHistoryChoices(current=>({...current,[task.connection_id]:e.target.checked}))} />
+                Also share these prior matches
+              </label>}
             </div>
             {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
-              <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label="Approve connection or history">Approve</button>
+              <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label="Approve account connection">Connect</button>
               <button className="btn-icon" onClick={() => declineAccountTask(task)}>Decline</button>
             </div> : <span className="list-row__sub">Pending</span>}
           </div>)}
