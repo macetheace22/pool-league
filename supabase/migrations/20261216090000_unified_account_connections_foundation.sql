@@ -743,7 +743,7 @@ begin
 
     -- A unique active IBA player number can identify a historical opponent
     -- from either creator direction. It does not independently grant access.
-    select coalesce(array_agg(g.id order by g.created_at, g.id), '{}')
+    select coalesce(array_agg(g.id order by g.played_at, g.id), '{}')
       into v_new_game_ids
     from public.practice_games g
     where g.practice_type = 'opponent'
@@ -1072,23 +1072,23 @@ begin
       (o.created_by = v_me and lower(regexp_replace(trim(coalesce(
         nullif(trim(o.name), ''),
         nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-        nullif(trim(o.display_name), '')
+        nullif(trim(o.name), '')
       )), '\s+', ' ', 'g')) = lower(regexp_replace(trim(v_other_name), '\s+', ' ', 'g')))
       or
       (o.created_by = v_other and lower(regexp_replace(trim(coalesce(
         nullif(trim(o.name), ''),
         nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-        nullif(trim(o.display_name), '')
+        nullif(trim(o.name), '')
       )), '\s+', ' ', 'g')) = lower(regexp_replace(trim(v_me_name), '\s+', ' ', 'g')))
     )
       and (o.linked_profile_id is null or o.linked_profile_id in (v_me, v_other))
   ),
   candidates as (
     select
-      g.id, g.completed_at, g.created_at, g.game_type, g.my_score, g.opponent_score,
+      g.id, g.completed_at, g.played_at, g.game_type, g.my_score, g.opponent_score,
       coalesce(
         nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-        nullif(trim(o.display_name), ''),
+        nullif(trim(o.name), ''),
         nullif(trim(o.name), ''),
         nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), ''),
         case when g.opponent_player_num is not null then 'IBA player #' || g.opponent_player_num
@@ -1097,13 +1097,13 @@ begin
       case
         when coalesce(
           nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-          nullif(trim(o.display_name), ''),
+          nullif(trim(o.name), ''),
           nullif(trim(o.name), ''),
           nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), '')
         ) is not null
         then 'name:' || lower(regexp_replace(trim(coalesce(
           nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-          nullif(trim(o.display_name), ''),
+          nullif(trim(o.name), ''),
           nullif(trim(o.name), ''),
           nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), '')
         )), '\s+', ' ', 'g'))
@@ -1154,17 +1154,17 @@ begin
         'examples', (
           select jsonb_agg(jsonb_build_object(
             'practice_game_id', sample.id,
-            'played_at', coalesce(sample.completed_at, sample.created_at),
+            'played_at', coalesce(sample.completed_at, sample.played_at),
             'game_type', sample.game_type,
             'my_score', sample.my_score,
             'opponent_score', sample.opponent_score
-          ) order by coalesce(sample.completed_at, sample.created_at) desc, sample.id)
+          ) order by coalesce(sample.completed_at, sample.played_at) desc, sample.id)
           from (
-            select candidates.id, candidates.completed_at, candidates.created_at,
+            select candidates.id, candidates.completed_at, candidates.played_at,
               candidates.game_type, candidates.my_score, candidates.opponent_score
             from candidates
             where candidates.identity_key = grouped.identity_key
-            order by coalesce(candidates.completed_at, candidates.created_at) desc, candidates.id
+            order by coalesce(candidates.completed_at, candidates.played_at) desc, candidates.id
             limit 3
           ) sample
         )
