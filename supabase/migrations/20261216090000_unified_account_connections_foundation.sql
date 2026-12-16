@@ -1309,23 +1309,31 @@ end;
 $function$;
 
 
--- Participant-based visibility is added before legacy policies are removed.
--- The creator can still manage their own row; the second participant can read
--- all active and completed sessions after a confirmed connection.
+-- Participant records are now the sole source of practice-game read access.
+-- Keep the current creator-write contract separate while write RPCs are migrated;
+-- creator metadata no longer grants visibility or defines match participants.
+drop policy if exists "manage own practice games" on public.practice_games;
+create policy practice_games_insert_creator_compat
+  on public.practice_games for insert to authenticated
+  with check (created_by = (select auth.uid()));
+create policy practice_games_update_creator_compat
+  on public.practice_games for update to authenticated
+  using (created_by = (select auth.uid()))
+  with check (created_by = (select auth.uid()));
+create policy practice_games_delete_creator_compat
+  on public.practice_games for delete to authenticated
+  using (created_by = (select auth.uid()));
+
 drop policy if exists "read linked practice games" on public.practice_games;
 drop policy if exists "read shared practice games" on public.practice_games;
 drop policy if exists practice_games_select_participant on public.practice_games;
 create policy practice_games_select_participant
   on public.practice_games for select to authenticated
-  using (
-    created_by = (select auth.uid())
-    or exists (
-      select 1 from public.practice_match_participants p
-      where p.practice_game_id = practice_games.id
-        and p.profile_id = (select auth.uid())
-    )
-    or shared_with_profile_id = (select auth.uid())
-  );
+  using (exists (
+    select 1 from public.practice_match_participants p
+    where p.practice_game_id = practice_games.id
+      and p.profile_id = (select auth.uid())
+  ));
 
--- Legacy shared-session compatibility remains until DNO, Track-a-Rack,
--- history edits, and all permission RPCs are converted in the follow-up.
+-- Creator-write compatibility is temporary; scoring, editing, wager, and delete
+-- RPCs must be migrated before the legacy write policy and columns are removed.
