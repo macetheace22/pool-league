@@ -1291,8 +1291,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
         // that link into setup so we don't offer a redundant IBA invite.
         opponentLinkedProfileId: person.practiceOpponent?.linked_profile_id ?? null,
         opponentPlayerAccountLinked: false,
-        opponentClaimCode: "",
-        opponentPlayerInviteCode: "",
+                opponentPlayerInviteCode: "",
       }));
     } else if (person.practiceOpponent) {
       const o = person.practiceOpponent;
@@ -1944,34 +1943,9 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
 // ─── Step 2: game type ──────────────────────────────────────────────────────
 function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
   const isSkills = session.practiceType === "skills_drills";
-  const [claimCode, setClaimCode] = useState(session.opponentClaimCode ?? "");
-  const [claimCodeLoading, setClaimCodeLoading] = useState(false);
-  const [claimCodeError, setClaimCodeError] = useState("");
   const [playerInviteCode, setPlayerInviteCode] = useState(session.opponentPlayerInviteCode ?? "");
   const [playerInviteLoading, setPlayerInviteLoading] = useState(false);
   const [playerInviteError, setPlayerInviteError] = useState("");
-
-  useEffect(() => {
-    if (isSkills || session.opponentType !== "manual" || !session.opponentId || session.opponentLinkedProfileId || session.opponentClaimCode) return undefined;
-    let cancelled = false;
-    setClaimCodeLoading(true);
-    db.createPracticeOpponentClaimCode(session.opponentId).then(code => {
-      if (cancelled) return;
-      if (code) {
-        setClaimCode(code);
-        setSession(current => ({ ...current, opponentClaimCode: code }));
-      } else {
-        setClaimCodeError("A linking code could not be generated for this Practice identity.");
-      }
-      setClaimCodeLoading(false);
-    }).catch(error => {
-      if (!cancelled) {
-        setClaimCodeError(error?.message || "A linking code could not be generated for this Practice identity.");
-        setClaimCodeLoading(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [isSkills, session.opponentType, session.opponentId, session.opponentLinkedProfileId, session.opponentClaimCode]);
 
   useEffect(() => {
     if (isSkills || session.opponentType !== "player" || !session.opponentPlayerNum ||
@@ -2001,21 +1975,6 @@ function GameTypeStep({ session, setSession, onNext, onBack, onCancel }) {
     <>
       <PageHeader title="Practice" subtitle={isSkills ? "Skills & Drills" : `vs ${session.opponentName}`} onBack={onBack} />
       <div className="tab-content">
-        {!isSkills && session.opponentType === "manual" && !session.opponentLinkedProfileId && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
-            <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to this Practice identity</div>
-            <div style={{fontSize:11.5,color:"#B7D2C6",lineHeight:1.5,marginTop:4}}>
-              Send this code to your opponent. They can enter it on the Practice page to connect these sessions to their account. You can manage linking codes in <Link to="/me" style={{color:"#9FC4B4",textDecoration:"underline",textUnderlineOffset:2}}>My Profile</Link>.
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:9}}>
-              <div style={{flex:1,fontSize:16,fontWeight:800,letterSpacing:2,color:"#FFFFFF",background:"#1C1C1C",border:"1px solid #2E2E2E",borderRadius:8,padding:"9px 10px"}}>
-                {claimCodeLoading ? "Generating…" : claimCode || "Unavailable"}
-              </div>
-              {claimCode && <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(claimCode)}>Copy</button>}
-            </div>
-            {claimCodeError && <div style={{fontSize:10.5,color:"#F3A0A0",marginTop:7}}>{claimCodeError}</div>}
-          </div>
-        )}
         {!session.isResumingDno && !isSkills && session.opponentType === "player" && session.opponentPlayerNum && (
           <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
             <div className="card__title" style={{color:"#5FCF9E"}}>Connect {session.opponentName} to their IBA account</div>
