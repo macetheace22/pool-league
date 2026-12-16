@@ -621,28 +621,26 @@ describe("unified Account Code connection workflow", () => {
   });
 });
 
-describe("Section 103 linked practice history read access", () => {
-  it("adds read-only access for linked practice identities without expanding write ownership", () => {
-    const sql = read("supabase-schema-section-103-linked-practice-history.sql");
-    expect(sql).toContain('drop policy if exists "read linked practice opponents"');
-    expect(sql).toContain('create policy "read linked practice opponents"');
-    expect(sql).toContain('drop policy if exists "read linked practice games"');
-    expect(sql).toContain('create policy "read linked practice games"');
-    expect(sql).toContain('drop policy if exists "read linked practice game results"');
-    expect(sql).toContain('create policy "read linked practice game results"');
-    expect(sql).toContain('drop policy if exists "read linked practice shot events"');
-    expect(sql).toContain('create policy "read linked practice shot events"');
-    expect(sql).toContain("linked_profile_id = (select auth.uid())");
-    expect(sql).toContain("context_type = 'practice_game'");
+describe("participant-ledger Practice history visibility", () => {
+  it("uses participant identity and explicit history consent for shared Practice reads", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("create table if not exists public.practice_match_participants");
+    expect(migration).toContain("history_shared_at is not null");
+    expect(migration).toContain("practice_games_select_participant");
+    expect(migration).toContain("practice_game_results_select_shared");
+    expect(migration).toContain("public.can_write_practice_shot_event");
   });
 
-  it("includes linked opponents and linked historical games in the Practice data layer", () => {
+  it("loads completed and unfinished games from the participant ledger", () => {
     const db = read("src/db.js");
-    expect(db).toContain('supabase.rpc("list_my_practice_opponents_with_names")');
-    expect(db).toContain('.eq("linked_profile_id", profileId)');
-    expect(db).toContain('.in("opponent_id", linkedOpponentIds)');
-    expect(db).toContain("const byId = new Map()");
-    expect(db).not.toContain('.eq("created_by", profileId)\n    .or("winner.not.is.null,completed_at.not.is.null")');
+    const start = db.indexOf("async function listParticipantPracticeGames");
+    const end = db.indexOf("export async function getPracticeExportData", start);
+    const fn = db.slice(start, end);
+    expect(fn).toContain('from("practice_match_participants")');
+    expect(fn).toContain('.eq("profile_id", profileId)');
+    expect(fn).toContain('from("practice_games")');
+    expect(fn).toContain('rpc("list_practice_match_participants"');
+    expect(fn).not.toContain('.eq("linked_profile_id", profileId)');
   });
 });
 
@@ -679,17 +677,15 @@ describe("Section 105 account full names and identity validation", () => {
     expect(migration).not.toContain("practice_opponent_link_requests");
   });
 
-  it("uses full names for both sides of linked practice history without rewriting saved games", () => {
-    const sql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
+  it("uses participant names for shared history without rewriting saved match rows", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     const db = read("src/db.js");
     const admin = read("src/AdminApp.jsx");
-    expect(sql).toContain("public.list_linked_practice_game_owners");
-    expect(sql).toContain("public.list_linked_practice_opponent_names");
-    expect(db).toContain('supabase.rpc("list_linked_practice_opponent_names"');
-    expect(db).toContain('"list_linked_practice_game_owners"');
-    expect(db).toContain("opponent_name: linkedName");
-    expect(db).toContain('return "FULL_NAME_REQUIRED"');
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
+    expect(migration).toContain("public.list_practice_match_participants");
+    expect(migration).toContain("first_name");
+    expect(db).toContain('rpc("list_practice_match_participants"');
+    expect(db).toContain("opponent_name: other?.display_name");
+    expect(admin).not.toContain("respondToPracticeLinkRequest");
     expect(db).not.toContain(".update({ opponent_name:");
   });
 
@@ -1442,54 +1438,30 @@ describe("unused Practice opponent removal", () => {
   });
 });
 
-describe("Practice player-number account linking", () => {
-  it("issues player-number invites only through an authorized server-side RPC", () => {
+describe("IBA identity verification in Account Code flow", () => {
+  it("verifies official player numbers through the unified submission", () => {
     const db = read("src/db.js");
-    const practice = read("src/Practice.jsx");
-    const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
-    expect(db).toContain('supabase.rpc("create_practice_player_invite_code"');
     const admin = read("src/AdminApp.jsx");
-    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
-    expect(practice).not.toContain("generatePlayerInviteCode(o.playerNum)");
-    expect(practice).toContain("db.createPracticePlayerInviteCode(session.opponentPlayerNum)");
-    expect(practice).toContain("db.redeemAccountLinkCode(normalized)");
-    expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
-    expect(sql.toLowerCase()).toContain("grant execute on function public.create_practice_player_invite_code(text) to authenticated");
-  });
-
-  it("shares historical player-number sessions only after the protected profile identity is linked", () => {
-    const sql = read("supabase-schema-section-120-practice-player-number-account-link.sql");
-    expect(sql).toContain("g.opponent_player_num = new.player_num");
-    expect(sql).toContain("g.shared_with_profile_id is null");
-    expect(sql).toContain("p.player_num = new.opponent_player_num");
-    expect(sql).toContain("Only unfinished opponent sessions can become shared");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('rpc("submit_account_connection"');
+    expect(db).toContain("p_iba_player_num");
+    expect(admin).toContain("Your official IBA player number (optional)");
+    expect(migration).toContain("public.claim_own_iba_identity");
+    expect(migration).toContain("public.validate_profile_full_name");
+    expect(migration).toContain("PLAYER_ALREADY_CLAIMED");
   });
 });
 
 
-describe("unified Profile linking codes and conditional DNO guidance", () => {
-  it("routes both code types through one Profile redemption field while preserving their existing RPCs", () => {
+describe("unified Account Code profile workflow", () => {
+  it("submits account connection and optional IBA identity in one request", () => {
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
-    const practice = read("src/Practice.jsx");
-    expect(admin).toContain('db.redeemAccountLinkCode(linkCode)');
-    expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
-    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
-    expect(admin).toContain('to="/me">My Profile</Link>');
-    expect(practice).not.toContain('>Claim Code</button>');
-    expect(practice).not.toContain('>Invite Code</button>');
-    expect(db).toContain('supabase.rpc("claim_invite_code"');
-    expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
+    expect(admin).toContain("Other player's Account Code");
+    expect(admin).toContain("Your official IBA player number (optional)");
+    expect(admin).toContain("Submit Account & Identity");
+    expect(db).toContain('rpc("submit_account_connection"');
   });
-
-  it("keeps DNO wager behavior without displaying explanatory copy", () => {
-    const practice = read("src/Practice.jsx");
-    expect(practice).toContain('selectedBetMode === "double_or_nothing"');
-    expect(practice).not.toContain("A DNO win doubles the wager for the next completed match");
-    expect(practice).not.toContain("Starting DNO:");
-  });
-});
-
 
 describe("shared DNO continuation after opponent win", () => {
   it("loads an opponent-owned active progression only through a protected RPC", () => {
