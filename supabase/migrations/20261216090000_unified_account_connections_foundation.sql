@@ -1167,6 +1167,89 @@ $function$;
 revoke all on function public.finish_practice_game(uuid) from public, anon;
 grant execute on function public.finish_practice_game(uuid) to authenticated;
 
+-- Track-a-Rack shared-match creation validates the participant ledger.
+create or replace function public.get_or_create_shared_practice_track_rack(
+  p_context_id uuid,
+  p_set_num integer,
+  p_rack_number integer,
+  p_game_type text
+)
+returns public.track_a_rack_racks
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_caller uuid := (select auth.uid());
+  v_game public.practice_games%rowtype;
+  v_rack public.track_a_rack_racks%rowtype;
+  v_preferences public.track_a_rack_preferences%rowtype;
+begin
+  if v_caller is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  end if;
+
+  select * into v_game
+  from public.practice_games pg
+  where pg.id = p_context_id
+    and pg.practice_type = 'opponent'
+    and exists (
+      select 1 from public.practice_match_participants mp
+      where mp.practice_game_id = pg.id and mp.profile_id = v_caller
+    );
+
+  if not found then
+    raise exception 'NOT_A_SHARED_PRACTICE_PARTICIPANT' using errcode = '42501';
+  end if;
+
+  if p_rack_number < 1 or p_game_type not in ('8ball', '9ball', '10ball') then
+    raise exception 'INVALID_TRACK_A_RACK_INPUT' using errcode = '22023';
+  end if;
+
+  -- Serialize first-open races for this exact match/set/rack.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(
+      p_context_id::text || ':' || coalesce(p_set_num::text, 'null') || ':' || p_rack_number::text,
+      0
+    )
+  );
+
+  select * into v_rack
+  from public.track_a_rack_racks r
+  where r.context_type = 'practice_game'
+    and r.context_id = p_context_id
+    and r.set_num is not distinct from p_set_num
+    and r.rack_number = p_rack_number
+  order by (r.owner_profile_id = v_game.created_by) desc, r.created_at
+  limit 1
+  for update;
+
+  if found then
+    return v_rack;
+  end if;
+
+  select * into v_preferences
+  from public.track_a_rack_preferences pref
+  where pref.profile_id = v_game.created_by;
+
+  insert into public.track_a_rack_racks (
+    context_type, context_id, set_num, rack_number, game_type,
+    owner_profile_id, team_id, opponent_tracking_enabled,
+    tracking_profile, settings_snapshot, ball_identification_enabled
+  ) values (
+    'practice_game', p_context_id, p_set_num, p_rack_number, p_game_type,
+    v_game.created_by, null, true,
+    coalesce(v_preferences.tracking_profile, 'standard'),
+    coalesce(v_preferences.settings, '{}'::jsonb),
+    coalesce(v_preferences.ball_identification_enabled, false)
+  )
+  returning * into v_rack;
+
+  return v_rack;
+end;
+$function$;
+
+
 -- Participant-based visibility is added before legacy policies are removed.
 -- The creator can still manage their own row; the second participant can read
 -- all active and completed sessions after a confirmed connection.
