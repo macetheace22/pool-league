@@ -1972,7 +1972,7 @@ declare
 begin
   if v_me is null then raise exception 'Authentication required'; end if;
   if nullif(trim(p_account_code), '') is null
-     and nullif(trim(p_iba_invite_code), '') is null then
+     and nullif(trim(p_iba_player_num), '') is null then
     raise exception 'ACCOUNT_CODE_OR_IBA_CODE_REQUIRED';
   end if;
 
