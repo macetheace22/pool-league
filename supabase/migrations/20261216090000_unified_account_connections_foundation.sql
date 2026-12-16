@@ -1825,6 +1825,16 @@ with check (
   )
 );
 
+-- Remove all legacy linked-profile read policies. They predate the explicit
+-- history_shared_at consent marker and would otherwise bypass the new policy.
+drop policy if exists "read linked practice opponents" on public.practice_opponents;
+drop policy if exists "read linked practice games" on public.practice_games;
+drop policy if exists "read shared practice games" on public.practice_games;
+drop policy if exists "read linked practice game results" on public.practice_game_results;
+drop policy if exists "read shared practice game results" on public.practice_game_results;
+drop policy if exists "read linked practice shot events" on public.shot_events;
+drop policy if exists "read shared Practice Track a Rack events" on public.shot_events;
+
 -- Participant records are the source of truth for match visibility and
 -- existing-match write access. The creator check is retained only for INSERT:
 -- a newly inserted session is immediately assigned its creator-side participant
@@ -1852,14 +1862,9 @@ create policy practice_games_update_participant
       and p.profile_id = (select auth.uid())
       and (practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null)
   ));
-create policy practice_games_delete_participant
+create policy practice_games_delete_creator
   on public.practice_games for delete to authenticated
-  using (exists (
-    select 1 from public.practice_match_participants p
-    where p.practice_game_id = practice_games.id
-      and p.profile_id = (select auth.uid())
-      and (practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null)
-  ));
+  using (created_by = (select auth.uid()));
 
 drop policy if exists "read linked practice games" on public.practice_games;
 drop policy if exists "read shared practice games" on public.practice_games;
