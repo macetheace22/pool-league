@@ -1920,63 +1920,14 @@ drop function if exists public.cancel_practice_opponent_link_request(uuid);
 drop function if exists public.create_practice_opponent_claim_code(uuid);
 drop function if exists public.redeem_practice_opponent_claim_code(text);
 drop function if exists public.search_profiles_for_practice_link(text);
-drop function if exists public.create_practice_player_invite_code(text);
 
 drop table if exists public.practice_opponent_claim_codes cascade;
 drop table if exists public.practice_opponent_link_requests cascade;
 
--- One atomic submission for account connection and optional IBA identity claim.
--- The roster invite remains the proof of league identity; this wrapper ensures
--- the identity claim and account request either both succeed or both roll back.
-create or replace function public.claim_own_iba_identity(p_player_num text)
-returns text
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_me uuid := auth.uid();
-  v_num text := nullif(trim(p_player_num), '');
-begin
-  if v_me is null then raise exception 'Authentication required'; end if;
-  if v_num is null then raise exception 'PLAYER_NUMBER_REQUIRED'; end if;
-  if not exists (select 1 from public.players p where p.num = v_num) then
-    raise exception 'PLAYER_NOT_FOUND';
-  end if;
-
-  perform 1 from public.profiles p where p.id = v_me for update;
-  if exists (
-    select 1 from public.profiles p
-    where p.id = v_me and p.player_num is not null and p.player_num <> v_num
-  ) then
-    raise exception 'PLAYER_NUMBER_ALREADY_LINKED';
-  end if;
-  if exists (
-    select 1 from public.profiles p
-    where p.player_num = v_num and p.id <> v_me
-  ) then
-    raise exception 'PLAYER_ALREADY_CLAIMED';
-  end if;
-
-  -- The profile trigger validates the submitted first/last name against the
-  -- canonical IBA player record. The bypass only permits this trusted RPC to
-  -- set the protected identity field; it does not bypass name validation.
-  perform set_config('app.bypass_privilege_check', 'true', true);
-  update public.profiles
-  set player_num = v_num, is_claimed = true
-  where id = v_me;
-  perform set_config('app.bypass_privilege_check', 'false', true);
-
-  return v_num;
-end;
-$$;
-
-revoke all on function public.claim_own_iba_identity(text) from public, anon;
-grant execute on function public.claim_own_iba_identity(text) to authenticated;
-
+-- Account Code connects app accounts only. It never claims or changes an IBA player identity.
+-- IBA player verification remains on the existing captain-issued invite-code path.
 create or replace function public.submit_account_connection(
-  p_account_code text default null,
-  p_iba_player_num text default null,
+  p_account_code text,
   p_has_existing_history boolean default false
 )
 returns jsonb
@@ -1985,36 +1936,28 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_me uuid := auth.uid();
-  v_player_num text := null;
   v_connection record;
 begin
-  if v_me is null then raise exception 'Authentication required'; end if;
-  if nullif(trim(p_account_code), '') is null
-     and nullif(trim(p_iba_player_num), '') is null then
-    raise exception 'ACCOUNT_CODE_OR_IBA_CODE_REQUIRED';
+  if (select auth.uid()) is null then
+    raise exception 'Authentication required';
+  end if;
+  if nullif(trim(p_account_code), '') is null then
+    raise exception 'ACCOUNT_CODE_REQUIRED';
   end if;
 
-  if nullif(trim(p_iba_player_num), '') is not null then
-    v_player_num := public.claim_own_iba_identity(p_iba_player_num);
-  end if;
-
-  if nullif(trim(p_account_code), '') is not null then
-    select * into v_connection
-    from public.request_account_connection(
-      p_account_code,
-      coalesce(p_has_existing_history, false)
-    );
-  end if;
+  select * into v_connection
+  from public.request_account_connection(
+    p_account_code,
+    coalesce(p_has_existing_history, false)
+  );
 
   return jsonb_build_object(
-    'player_num', v_player_num,
-    'connection_id', case when nullif(trim(p_account_code), '') is null then null else v_connection.connection_id end,
-    'connection_status', case when nullif(trim(p_account_code), '') is null then null else v_connection.connection_status end,
-    'history_match_count', case when nullif(trim(p_account_code), '') is null then 0 else v_connection.match_count end
+    'connection_id', v_connection.connection_id,
+    'connection_status', v_connection.connection_status,
+    'history_match_count', v_connection.match_count
   );
 end;
 $$;
 
-revoke all on function public.submit_account_connection(text, text, boolean) from public, anon;
-grant execute on function public.submit_account_connection(text, text, boolean) to authenticated;
+revoke all on function public.submit_account_connection(text, boolean) from public, anon;
+grant execute on function public.submit_account_connection(text, boolean) to authenticated;
