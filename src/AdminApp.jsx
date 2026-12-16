@@ -4670,10 +4670,20 @@ function AccountSettings({ profile, onProfileRefresh }) {
               <div className="list-row__sub">{task.direction === "incoming"
                 ? (task.match_count > 0 ? `${task.match_count} possible prior match(es) found` : "This player wants to connect with you")
                 : "Waiting for their approval"}</div>
-              {task.direction === "incoming" && task.match_count > 0 && <label style={{display:"flex",gap:7,alignItems:"center",fontSize:11,color:"#B8B8B8",marginTop:7}}>
-                <input type="checkbox" checked={!!shareHistoryChoices[task.connection_id]} onChange={e=>setShareHistoryChoices(current=>({...current,[task.connection_id]:e.target.checked}))} />
-                Also share these prior matches
-              </label>}
+              {task.direction === "incoming" && task.match_count > 0 && <>
+                <div style={{marginTop:7,padding:"7px 8px",borderRadius:7,background:"#141414",border:"1px solid #2A2A2A"}}>
+                  <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible prior matches to review</div>
+                  {(task.history_preview ?? []).slice(0,5).map(match => <div key={match.practice_game_id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10.5,color:"#999",padding:"3px 0"}}>
+                    <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{match.opponent_name || "Practice opponent"} · {match.played_at ? new Date(match.played_at).toLocaleDateString() : "Date unavailable"}</span>
+                    <span style={{flexShrink:0,color:"#C8C8C8",fontVariantNumeric:"tabular-nums"}}>{match.my_score ?? 0}–{match.opponent_score ?? 0}</span>
+                  </div>)}
+                  {task.match_count > 5 && <div style={{fontSize:10,color:"#777",marginTop:3}}>And {task.match_count - 5} more match(es)</div>}
+                </div>
+                <label style={{display:"flex",gap:7,alignItems:"center",fontSize:11,color:"#B8B8B8",marginTop:7}}>
+                  <input type="checkbox" checked={!!shareHistoryChoices[task.connection_id]} onChange={e=>setShareHistoryChoices(current=>({...current,[task.connection_id]:e.target.checked}))} />
+                  Also share these prior matches
+                </label>
+              </>}
             </div>
             {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
               <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label="Approve account connection">Connect</button>
