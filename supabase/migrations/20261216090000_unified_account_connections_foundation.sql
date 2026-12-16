@@ -772,23 +772,9 @@ create policy practice_dno_progressions_select_participant
     or participant_high_id = (select auth.uid())
   );
 
-create policy practice_dno_progressions_update_participant
-  on public.practice_dno_progressions for update to authenticated
-  using (
-    participant_low_id = (select auth.uid())
-    or participant_high_id = (select auth.uid())
-  )
-  with check (
-    participant_low_id = (select auth.uid())
-    or participant_high_id = (select auth.uid())
-  );
-
-create policy practice_dno_progressions_delete_participant
-  on public.practice_dno_progressions for delete to authenticated
-  using (
-    participant_low_id = (select auth.uid())
-    or participant_high_id = (select auth.uid())
-  );
+-- Writes and deletes continue through the existing owner policy or the
+-- participant-validating security-definer RPCs; do not grant broad row writes
+-- to the second participant merely because they can see the progression.
 
 create or replace function public.list_shared_active_dno_progressions()
 returns table (
