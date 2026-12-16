@@ -764,10 +764,10 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
         : money(hasWager ? amount : 0)}`;
     const rightColor = status?.color ?? (outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3");
     return (
-    <div key={game.id} style={{borderBottom:"1px solid #242424",minHeight:62,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
+    <div key={game.id} style={{borderBottom:"1px solid #242424",minHeight:68,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
       <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
         onClick={() => setSelectedGameId(current => current === game.id ? null : game.id)}
-        style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"0px 4px 12px",minHeight:62,boxSizing:"border-box"}}>
+        style={{display:"flex",alignItems:"center",alignSelf:"stretch",gap:10,flex:1,minWidth:0,width:"100%",textAlign:"left",padding:"10px 8px",minHeight:68,boxSizing:"border-box"}}>
         <span style={{flex:1,minWidth:0,textAlign:"left"}}>
           <span className="match-row__opponent" style={{display:"block"}}>
             {inProgression ? `Match ${index + 1}` : game.practice_type === "skills_drills" ? "Skills & Drills" : `${game.scoring_method ? `${scoringMethodLabel(game.scoring_method)} ` : ""}vs ${game.opponent_name}`}
@@ -804,7 +804,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       <section key={entry.key} style={{borderBottom:"1px solid #292929",margin:0,minHeight:62,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
         <button type="button" className="match-row practice-history-button" aria-expanded={expanded}
           onClick={() => setExpandedProgressionId(current => current === entry.progressionId ? null : entry.progressionId)}
-          style={{width:"100%",display:"flex",alignItems:"center",minHeight:62,boxSizing:"border-box",gap:10,textAlign:"left",padding:"0px 4px 12px"}}>
+          style={{width:"100%",display:"flex",alignItems:"center",minHeight:62,boxSizing:"border-box",gap:10,textAlign:"left",padding:"10px 8px"}}>
           <span style={{flex:1,minWidth:0}}>
             <span className="match-row__opponent" style={{display:"block"}}>
               Double or Nothing vs {entry.opponentName}
@@ -820,7 +820,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
           <ChevronRight size={16} style={{transform:expanded ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
         </button>
         {expanded && (
-          <div style={{marginLeft:12,paddingLeft:10,paddingTop:6,borderLeft:"2px solid #333"}}>
+          <div style={{margin:"0 0 10px 10px",padding:"8px 0 8px 10px",borderLeft:"2px solid #3A3A3A",background:"#151515",borderRadius:"0 10px 10px 0"}}>
             {entry.games.map((game,index) => renderGame(game,index,true))}
             <div style={{display:"flex",alignItems:"center",gap:10,minHeight:62,boxSizing:"border-box",padding:"0 4px",borderTop:"1px solid #242424",fontSize:12,fontWeight:800}}>
               <span style={{flex:1,minWidth:0}}>Net result</span>
