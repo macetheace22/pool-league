@@ -23,6 +23,10 @@ alter table public.account_connection_history_groups
 
 alter table public.account_connection_history_groups enable row level security;
 revoke all on public.account_connection_history_groups from public, anon, authenticated;
+-- Authenticated users receive no direct rows because this table intentionally
+-- has no client-facing RLS policy; SECURITY DEFINER RPCs expose only each
+-- connection participant's approved, grouped summary.
+grant select on public.account_connection_history_groups to authenticated;
 
 -- Preserve the vetted row-sharing implementation, but make the public/internal
 -- entry point share only groups approved by both account holders.
@@ -150,6 +154,7 @@ end;
 $$;
 
 revoke all on function private.share_account_connection_history(uuid) from public, anon, authenticated;
+revoke all on function private.share_account_connection_history_legacy(uuid) from public, anon, authenticated;
 
 -- Populate the immutable server-derived match membership once, then record the
 -- caller's selections. The client submits identity keys only, never match IDs.
@@ -574,7 +579,6 @@ begin
       where id = v_existing.id
       returning * into v_existing;
     end if;
-  end if;
 
   elsif v_existing.status = 'connected' and p_has_existing_history then
     -- A linked pair may begin legacy-history review later. Candidate discovery
