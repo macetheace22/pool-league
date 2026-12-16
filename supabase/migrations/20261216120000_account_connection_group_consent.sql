@@ -373,3 +373,229 @@ $$;
 
 revoke all on function public.list_account_connection_tasks() from public, anon;
 grant execute on function public.list_account_connection_tasks() to authenticated;
+
+
+-- Replace the request RPC to stop reciprocal Account Code entry from sharing
+-- history. It only establishes the connection and preserves candidate IDs.
+create or replace function public.request_account_connection(
+  p_account_code text,
+  p_has_existing_history boolean default false
+)
+returns table(connection_id uuid, connection_status text, other_profile_id uuid, match_count integer)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_other uuid;
+  v_low uuid;
+  v_high uuid;
+  v_existing public.account_connections%rowtype;
+  v_new_opponent_ids uuid[] := '{}';
+  v_new_game_ids uuid[] := '{}';
+  v_new_match_count integer := 0;
+  v_me_name text;
+  v_other_name text;
+begin
+  if v_me is null then raise exception 'Authentication required'; end if;
+  if nullif(trim(p_account_code), '') is null then raise exception 'ACCOUNT_CODE_REQUIRED'; end if;
+
+  select p.id into v_other
+  from public.profiles p
+  where upper(trim(p.account_code)) = upper(trim(p_account_code))
+    and p.is_active = true;
+
+  if v_other is null then raise exception 'ACCOUNT_CODE_NOT_FOUND'; end if;
+  if v_other = v_me then raise exception 'CANNOT_CONNECT_SELF'; end if;
+
+  v_low := least(v_me, v_other);
+  v_high := greatest(v_me, v_other);
+
+  if p_has_existing_history then
+    select nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '')
+      into v_me_name from public.profiles p where p.id = v_me;
+    select nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '')
+      into v_other_name from public.profiles p where p.id = v_other;
+
+    -- Exact normalized names discover candidate legacy opponent rows only.
+    -- They do NOT establish participant identity or grant access. Both account
+    -- holders must opt into history sharing in this same connection flow.
+    -- A row already linked to a different account is never considered.
+    select coalesce(array_agg(distinct o.id order by o.id), '{}')
+      into v_new_opponent_ids
+    from public.practice_opponents o
+    where (
+      (o.created_by = v_me and
+        lower(regexp_replace(trim(o.name), '\s+', ' ', 'g')) =
+        lower(regexp_replace(trim(v_other_name), '\s+', ' ', 'g')))
+      or
+      (o.created_by = v_other and
+        lower(regexp_replace(trim(o.name), '\s+', ' ', 'g')) =
+        lower(regexp_replace(trim(v_me_name), '\s+', ' ', 'g')))
+    )
+      and (o.linked_profile_id is null or o.linked_profile_id in (v_me, v_other));
+
+    -- A unique active IBA player number can identify a historical opponent
+    -- from either creator direction. It does not independently grant access.
+    select coalesce(array_agg(g.id order by g.created_at, g.id), '{}')
+      into v_new_game_ids
+    from public.practice_games g
+    where g.practice_type = 'opponent'
+      and g.created_by in (v_me, v_other)
+      and (
+        (g.created_by = v_me and g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_other))
+        or
+        (g.created_by = v_other and g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_me))
+      )
+      and g.opponent_player_num is not null
+      and (select count(*) from public.profiles p2
+           where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1
+      and (g.shared_with_profile_id is null or g.shared_with_profile_id =
+        case when g.created_by = v_me then v_other else v_me end)
+      and not exists (
+        select 1 from public.practice_opponents o
+        where o.id = g.opponent_id
+          and o.linked_profile_id is not null
+          and o.linked_profile_id <> case when g.created_by = v_me then v_other else v_me end
+      );
+
+    select count(distinct g.id)::integer into v_new_match_count
+    from public.practice_games g
+    where g.practice_type = 'opponent'
+      and g.created_by in (v_me, v_other)
+      and (g.opponent_id = any(v_new_opponent_ids) or g.id = any(v_new_game_ids));
+  end if;
+
+  insert into public.account_connections
+    (profile_low_id, profile_high_id, requested_by, status,
+     legacy_opponent_ids, legacy_practice_game_ids, history_match_count, history_opt_in_requested_by)
+  values (v_low, v_high, v_me, 'pending',
+          v_new_opponent_ids, v_new_game_ids, v_new_match_count, p_has_existing_history)
+  on conflict (profile_low_id, profile_high_id) do nothing;
+
+  select * into v_existing
+  from public.account_connections c
+  where c.profile_low_id = v_low and c.profile_high_id = v_high
+  for update;
+
+  if v_existing.status = 'pending' and v_existing.requested_by <> v_me then
+    -- Reciprocal code entry confirms the account connection immediately.
+    -- Legacy history is shared only when both people opted in during this
+    -- same Account Code exchange; either person's "no" means connect only.
+    if p_has_existing_history and v_existing.history_opt_in_requested_by then
+      update public.account_connections c
+      set status = 'connected',
+          connected_at = now(),
+          legacy_opponent_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
+          ),
+          legacy_practice_game_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
+          ),
+          history_match_count = (
+            select count(distinct g.id)::integer
+            from public.practice_games g
+            where g.practice_type = 'opponent'
+              and g.created_by in (c.profile_low_id, c.profile_high_id)
+              and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
+                or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
+          )
+      where c.id = v_existing.id
+      returning * into v_existing;
+      -- History remains private until both participants approve each identity group.
+    else
+      update public.account_connections
+      set status = 'connected',
+          connected_at = now(),
+          legacy_opponent_ids = '{}',
+          legacy_practice_game_ids = '{}',
+          history_match_count = 0,
+          history_opt_in_requested_by = false
+      where id = v_existing.id
+      returning * into v_existing;
+    end if;
+  elsif v_existing.status = 'pending' and v_existing.requested_by = v_me then
+    -- The original requester may revise their history choice before the
+    -- recipient responds. No second task or post-connection history request.
+    if p_has_existing_history then
+      update public.account_connections c
+      set history_opt_in_requested_by = true,
+          legacy_opponent_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
+          ),
+          legacy_practice_game_ids = (
+            select coalesce(array_agg(distinct x), '{}')
+            from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
+          ),
+          history_match_count = (
+            select count(distinct g.id)::integer
+            from public.practice_games g
+            where g.practice_type = 'opponent'
+              and g.created_by in (c.profile_low_id, c.profile_high_id)
+              and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
+                or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
+          )
+      where c.id = v_existing.id
+      returning * into v_existing;
+    else
+      update public.account_connections
+      set legacy_opponent_ids = '{}',
+          legacy_practice_game_ids = '{}',
+          history_match_count = 0,
+          history_opt_in_requested_by = false
+      where id = v_existing.id
+      returning * into v_existing;
+    end if;
+  end if;
+
+  return query select v_existing.id, v_existing.status, v_other, v_existing.history_match_count;
+end;
+$$;
+
+
+revoke all on function public.request_account_connection(text, boolean) from public, anon;
+grant execute on function public.request_account_connection(text, boolean) to authenticated;
+
+-- Connecting and legacy-history consent are separate decisions. This RPC never
+-- clears candidate IDs or shares history; group approvals do that later.
+create or replace function public.respond_account_connection(
+  p_connection_id uuid,
+  p_accept boolean,
+  p_share_history boolean default false
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_connection public.account_connections%rowtype;
+begin
+  if v_me is null then raise exception 'Authentication required'; end if;
+  select * into v_connection
+  from public.account_connections c
+  where c.id = p_connection_id
+    and v_me in (c.profile_low_id, c.profile_high_id)
+    and c.status = 'pending'
+    and c.requested_by <> v_me
+  for update;
+  if not found then raise exception 'CONNECTION_REQUEST_NOT_FOUND'; end if;
+  if not p_accept then
+    delete from public.account_connections where id = p_connection_id;
+    return 'declined';
+  end if;
+  update public.account_connections
+  set status = 'connected',
+      connected_at = now()
+  where id = p_connection_id;
+  return 'connected';
+end;
+$$;
+
+revoke all on function public.respond_account_connection(uuid, boolean, boolean) from public, anon;
+grant execute on function public.respond_account_connection(uuid, boolean, boolean) to authenticated;
