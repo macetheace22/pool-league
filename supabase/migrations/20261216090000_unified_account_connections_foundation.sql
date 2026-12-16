@@ -197,6 +197,40 @@ on conflict do nothing;
 
 -- Maintain the participant ledger for all newly-created sessions and for
 -- existing sessions when an explicit legacy opponent link is approved.
+-- When a connected account is selected in Practice, translate its profile
+-- identity into the legacy opponent reference expected by current scoring and
+-- DNO flows, while making both accounts canonical participants.
+create or replace function public.attach_connected_practice_opponent()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_linked_profile_id uuid;
+begin
+  if new.practice_type = 'opponent' and new.opponent_id is not null then
+    select o.linked_profile_id into v_linked_profile_id
+    from public.practice_opponents o
+    where o.id = new.opponent_id and o.created_by = new.created_by;
+
+    if v_linked_profile_id is not null and v_linked_profile_id <> new.created_by then
+      if new.shared_with_profile_id is null then
+        new.shared_with_profile_id := v_linked_profile_id;
+      elsif new.shared_with_profile_id <> v_linked_profile_id then
+        raise exception 'PRACTICE_OPPONENT_PARTICIPANT_MISMATCH';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists practice_game_attach_connected_opponent on public.practice_games;
+create trigger practice_game_attach_connected_opponent
+before insert on public.practice_games
+for each row execute function public.attach_connected_practice_opponent();
+
 create or replace function public.sync_practice_game_participants()
 returns trigger
 language plpgsql
