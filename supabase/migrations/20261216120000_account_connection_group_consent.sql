@@ -192,22 +192,34 @@ begin
           nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
           nullif(trim(o.display_name), ''),
           nullif(trim(o.name), ''),
+          nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), ''),
           case when g.opponent_player_num is not null then 'IBA player #' || g.opponent_player_num
                else 'Practice opponent' end
         ) as identity_name,
         case
-          when coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-                        nullif(trim(o.display_name), ''), nullif(trim(o.name), '')) is not null
+          when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
+          when coalesce(
+            nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+            nullif(trim(o.display_name), ''),
+            nullif(trim(o.name), ''),
+            nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), '')
+          ) is not null
           then 'name:' || lower(regexp_replace(trim(coalesce(
             nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
-            nullif(trim(o.display_name), ''), nullif(trim(o.name), '')
+            nullif(trim(o.display_name), ''),
+            nullif(trim(o.name), ''),
+            nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), '')
           )), '\s+', ' ', 'g'))
-          when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
           else 'game:' || g.id::text
         end as identity_key
       from public.practice_games g
       left join public.practice_opponents o
         on o.id = g.opponent_id and o.created_by = g.created_by
+      left join public.profiles player_profile
+        on player_profile.player_num = g.opponent_player_num
+        and player_profile.is_active is true
+        and (select count(*) from public.profiles p2
+             where p2.player_num = g.opponent_player_num and p2.is_active is true) = 1
       where g.practice_type = 'opponent'
         and g.created_by in (v_connection.profile_low_id, v_connection.profile_high_id)
         and (g.id = any(coalesce(v_connection.legacy_practice_game_ids, '{}'))
