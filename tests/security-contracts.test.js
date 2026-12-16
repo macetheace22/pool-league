@@ -600,20 +600,19 @@ describe("Section 101 practice opponent identity confirmation", () => {
     }
   });
 
-  it("uses request, response, and cancellation RPCs instead of direct opponent linking", () => {
+  it("routes practice-history identity linking through the single Account Code workflow", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
-    expect(db).toContain('supabase.rpc("request_practice_opponent_link"');
-    expect(db).toContain('supabase.rpc("list_practice_opponent_link_requests_with_names")');
-    expect(db).toContain('supabase.rpc("respond_practice_opponent_link"');
-    expect(db).toContain('supabase.rpc("cancel_practice_opponent_link_request"');
-    expect(db).not.toContain("export async function linkPracticeOpponent(");
-    expect(practice).toContain("they must confirm before your practice history is linked.");
-    expect(admin).toContain("Pending Practice Identity Requests");
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,false)");
-    expect(admin).toContain("cancelPracticeLinkRequest(request.request_id)");
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(db).toContain('supabase.rpc("request_account_connection"');
+    expect(db).toContain('supabase.rpc("respond_account_connection"');
+    expect(practice).not.toContain("LinkOpponentPanel");
+    expect(practice).not.toContain("PracticeLinkCodeEntry");
+    expect(admin).toContain("Connect using their Account Code");
+    expect(admin).not.toContain("Pending Practice Identity Requests");
+    expect(admin).not.toContain("Practice history confirmation");
+    expect(migration).not.toContain("practice_history_link_confirmations");
   });
 });
 
@@ -641,19 +640,16 @@ describe("Section 102 practice opponent claim codes", () => {
     }
   });
 
-  it("exposes both claim-code APIs and generation in Profile", () => {
+  it("keeps official IBA identity claim codes separate from practice account connections", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
     const admin = read("src/AdminApp.jsx");
-    expect(db).toContain('supabase.rpc("create_practice_opponent_claim_code"');
-    expect(db).toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
-    expect(admin).toContain("Redeem a Linking Code");
-    expect(admin).toContain("The owner must approve before the history is linked.");
-    expect(admin).toContain('db.createPracticeOpponentClaimCode(target.id)');
-    expect(admin).toContain('db.createPracticePlayerInviteCode(target.num)');
-    expect(practice).not.toContain("generateClaimCode(o.opponentId)");
-    expect(admin).toContain('request.link_type === "claim"');
-    expect(admin).toContain("respondToPracticeLinkRequest(request.request_id,true)");
+    expect(db).toContain('supabase.rpc("claim_invite_code"');
+    expect(db).not.toContain('supabase.rpc("redeem_practice_opponent_claim_code"');
+    expect(admin).toContain("Connect using their Account Code");
+    expect(admin).toContain("IBA roster players");
+    expect(admin).not.toContain("Practice opponents</div>");
+    expect(practice).not.toContain("PracticeLinkCodeEntry");
   });
 });
 
