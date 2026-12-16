@@ -535,6 +535,37 @@ $$;
 revoke all on function public.respond_practice_history_link_confirmation(uuid, boolean) from public, anon;
 grant execute on function public.respond_practice_history_link_confirmation(uuid, boolean) to authenticated;
 
+-- Safely expose the other participant's display identity only for matches
+-- the caller already participates in. This avoids broad profile directory access.
+create or replace function public.list_practice_match_participants(p_practice_game_ids uuid[])
+returns table(
+  practice_game_id uuid,
+  profile_id uuid,
+  side text,
+  display_name text,
+  player_num text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select mp.practice_game_id, mp.profile_id, mp.side,
+    coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
+    p.player_num
+  from public.practice_match_participants mp
+  join public.profiles p on p.id = mp.profile_id
+  where mp.practice_game_id = any(coalesce(p_practice_game_ids, '{}'::uuid[]))
+    and exists (
+      select 1 from public.practice_match_participants mine
+      where mine.practice_game_id = mp.practice_game_id
+        and mine.profile_id = (select auth.uid())
+    );
+$;
+
+revoke all on function public.list_practice_match_participants(uuid[]) from public, anon;
+grant execute on function public.list_practice_match_participants(uuid[]) to authenticated;
+
 -- Participant-based visibility is added before legacy policies are removed.
 -- The creator can still manage their own row; the second participant can read
 -- all active and completed sessions after a confirmed connection.
