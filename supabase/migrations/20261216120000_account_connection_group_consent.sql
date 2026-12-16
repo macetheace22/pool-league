@@ -78,6 +78,17 @@ begin
         and (g.shared_with_profile_id is null or g.shared_with_profile_id = v_other);
     end loop;
 
+    update public.practice_games g
+    set shared_with_profile_id = case
+      when g.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end
+    from public.account_connections c
+    where c.id = p_connection_id
+      and g.id = any(coalesce(v_group.match_ids, '{}'::uuid[]))
+      and g.created_by in (c.profile_low_id, c.profile_high_id)
+      and g.practice_type = 'opponent'
+      and (g.shared_with_profile_id is null or g.shared_with_profile_id =
+        case when g.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end);
+
     insert into public.practice_match_participants(practice_game_id, profile_id, side, history_shared_at)
     select g.id, g.created_by, 'creator_side', now()
     from public.practice_games g
