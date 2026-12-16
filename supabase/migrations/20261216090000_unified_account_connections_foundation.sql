@@ -1599,6 +1599,67 @@ end;
 $function$;
 
 
+
+-- Final consent-aware policies for normalized results and shot details.
+-- A participant identity row alone never grants visibility or write access.
+create policy practice_game_results_select_shared
+  on public.practice_game_results for select to authenticated
+  using (exists (
+    select 1
+    from public.practice_match_participants mp
+    where mp.practice_game_id = practice_game_results.practice_game_id
+      and mp.profile_id = (select auth.uid())
+      and mp.history_shared_at is not null
+  ));
+
+drop policy if exists "read shared practice game results" on public.practice_game_results;
+drop policy if exists "read linked practice game results" on public.practice_game_results;
+
+create or replace function public.can_write_practice_shot_event(
+  p_context_id uuid,
+  p_player_num text,
+  p_profile_id uuid default null
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.practice_games pg
+    join public.practice_match_participants mine
+      on mine.practice_game_id = pg.id
+     and mine.profile_id = (select auth.uid())
+    where pg.id = p_context_id
+      and (pg.created_by = (select auth.uid()) or mine.history_shared_at is not null)
+      and (
+        (p_player_num is not null and p_player_num in (
+          (select creator.player_num from public.profiles creator where creator.id = pg.created_by),
+          pg.opponent_player_num
+        ))
+        or
+        (p_profile_id is not null and p_profile_id in (
+          select mp.profile_id from public.practice_match_participants mp
+          where mp.practice_game_id = pg.id
+        ))
+      )
+  );
+$;
+
+revoke all on function public.can_write_practice_shot_event(uuid, text, uuid) from public, anon;
+grant execute on function public.can_write_practice_shot_event(uuid, text, uuid) to authenticated;
+
+drop policy if exists "read linked practice shot events" on public.shot_events;
+drop policy if exists "read shared Practice Track a Rack events" on public.shot_events;
+create policy "read shared Practice Track a Rack events"
+  on public.shot_events for select to authenticated
+  using (
+    context_type = 'practice_game'
+    and public.can_write_practice_shot_event(context_id, player_num, profile_id)
+  );
+
 -- Participant records are the source of truth for match visibility and
 -- existing-match write access. The creator check is retained only for INSERT:
 -- a newly inserted session is immediately assigned its creator-side participant
