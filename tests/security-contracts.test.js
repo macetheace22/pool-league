@@ -2021,7 +2021,8 @@ describe("unified Account Code connection consent", () => {
     expect(migration).toContain("create table if not exists public.account_connection_history_groups");
     expect(migration).toContain("requester_approved boolean not null default false");
     expect(migration).toContain("recipient_approved boolean not null default false");
-    expect(migration).toContain("g.requester_approved and g.recipient_approved");
+    expect(migration).toContain("and g.requester_approved");
+    expect(migration).toContain("and g.recipient_approved");
     expect(migration).toContain("g.shared_at is null");
     expect(response).toContain("set status = 'connected'");
     expect(response).not.toContain("perform private.share_account_connection_history");
