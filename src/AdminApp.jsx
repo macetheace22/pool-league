@@ -4709,10 +4709,10 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
-          This is your one account connection area. Your Account Code connects you with another player's app account and Practice history. If you play in the IBA league, your captain can also verify your official player record here on the same account. Practice-only accounts do not need an IBA player identity.
+          This is your one account connection area. Your Account Code connects you with another player's app account and Practice history. If you play in the IBA league, enter your own IBA Player ID below to connect your official player record to this account. Practice-only accounts do not need an IBA player identity.
         </div>
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your Account Code</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Enter the other player's Account Code to connect your app accounts. If you play in the IBA league, your captain can verify your official player identity in the IBA section below. Practice-only accounts can skip that step.</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Enter the other player's Account Code to connect your app accounts. If you play in the IBA league, connect your own Player ID in the IBA section below. Practice-only accounts can skip that step.</div>
         <div className="list-row" style={{alignItems:"center"}}>
           <div className="list-row__name" style={{fontSize:16,letterSpacing:2}}>{profile.account_code || "Available after migration"}</div>
           {profile.account_code && <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(profile.account_code)}>Copy code</button>}
