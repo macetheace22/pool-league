@@ -120,6 +120,29 @@ describe("player identity linking requires trusted invites", () => {
 });
 
 
+describe("self-service IBA player identity claims", () => {
+  it("automatically connects only an unclaimed canonical player record with a matching account name", () => {
+    const sql = read("supabase/migrations/20261216150000_self_service_iba_player_identity_claim.sql");
+    expect(sql).toContain("public.claim_own_iba_player_number(p_player_num text)");
+    expect(sql).toContain("auth.uid() is null");
+    expect(sql).toContain("from public.players player");
+    expect(sql).toContain("for update");
+    expect(sql).toContain("PLAYER_NAME_MISMATCH");
+    expect(sql).toContain("PLAYER_ALREADY_CLAIMED");
+    expect(sql).toContain("set_config('app.bypass_privilege_check', 'true', true)");
+    expect(sql).toContain("insert into public.profile_team_memberships");
+    expect(sql).toContain("grant execute on function public.claim_own_iba_player_number(text) to authenticated");
+  });
+  it("makes entering the player's own IBA Player ID the primary Profile flow", () => {
+    const admin = read("src/AdminApp.jsx");
+    const db = read("src/db.js");
+    expect(admin).toContain("Your IBA Player ID");
+    expect(admin).toContain("claimIbaPlayerNumber");
+    expect(admin).toContain("db.claimOwnIbaPlayerNumber");
+    expect(db).toContain('supabase.rpc("claim_own_iba_player_number"');
+  });
+});
+
 describe("division trigger search path hardening", () => {
   it("pins the trigger function search_path without changing its validation", () => {
     const sql = read("supabase-schema-section-79-harden-division-context-trigger.sql");
