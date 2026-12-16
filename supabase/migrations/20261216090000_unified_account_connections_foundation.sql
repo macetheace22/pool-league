@@ -128,6 +128,68 @@ where g.practice_type = 'opponent'
   and o.linked_profile_id <> g.created_by
 on conflict do nothing;
 
+
+-- Maintain the participant ledger for all newly-created sessions and for
+-- existing sessions when an explicit legacy opponent link is approved.
+create or replace function public.sync_practice_game_participants()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  insert into public.practice_match_participants(practice_game_id, profile_id, side)
+  values (new.id, new.created_by, 'creator_side')
+  on conflict do nothing;
+
+  if new.practice_type = 'opponent' and new.shared_with_profile_id is not null
+     and new.shared_with_profile_id <> new.created_by then
+    insert into public.practice_match_participants(practice_game_id, profile_id, side)
+    values (new.id, new.shared_with_profile_id, 'opponent_side')
+    on conflict do nothing;
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists practice_game_sync_participants on public.practice_games;
+create trigger practice_game_sync_participants
+after insert or update of shared_with_profile_id on public.practice_games
+for each row execute function public.sync_practice_game_participants();
+
+create or replace function public.sync_linked_opponent_participants()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.linked_profile_id is not null
+     and new.linked_profile_id <> new.created_by then
+    insert into public.practice_match_participants(practice_game_id, profile_id, side)
+    select g.id, g.created_by, 'creator_side'
+    from public.practice_games g
+    where g.opponent_id = new.id and g.created_by = new.created_by
+    on conflict do nothing;
+
+    insert into public.practice_match_participants(practice_game_id, profile_id, side)
+    select g.id, new.linked_profile_id, 'opponent_side'
+    from public.practice_games g
+    where g.opponent_id = new.id and g.created_by = new.created_by
+    on conflict do nothing;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists practice_opponent_sync_participants on public.practice_opponents;
+create trigger practice_opponent_sync_participants
+after update of linked_profile_id on public.practice_opponents
+for each row
+when (old.linked_profile_id is distinct from new.linked_profile_id)
+execute function public.sync_linked_opponent_participants();
+
 alter table public.account_connections enable row level security;
 alter table public.practice_history_link_confirmations enable row level security;
 alter table public.practice_match_participants enable row level security;
@@ -181,6 +243,7 @@ declare
   v_legacy_ids uuid[] := '{}';
   v_match_count integer := 0;
   v_confirmation_id uuid;
+  v_other_full_name text;
 begin
   if v_me is null then raise exception 'Authentication required'; end if;
   if nullif(trim(p_account_code), '') is null then raise exception 'ACCOUNT_CODE_REQUIRED'; end if;
@@ -220,6 +283,13 @@ begin
   -- Existing unlinked opponent entries owned by the requester are grouped
   -- into one confirmation, rather than presenting one task per match.
   if p_has_existing_history is true then
+    select nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '')
+      into v_other_full_name
+    from public.profiles p where p.id = v_other;
+
+    -- Name is used only to suggest narrowly scoped legacy candidates. It is
+    -- never enough to link them: the other account must explicitly approve
+    -- this single grouped confirmation.
     select coalesce(array_agg(o.id order by o.created_at, o.id), '{}'),
            coalesce(sum(games.match_count), 0)::integer
       into v_legacy_ids, v_match_count
@@ -231,7 +301,9 @@ begin
         and g.practice_type = 'opponent'
     ) games on games.match_count > 0
     where o.created_by = v_me
-      and o.linked_profile_id is null;
+      and o.linked_profile_id is null
+      and v_other_full_name is not null
+      and lower(trim(o.name)) = lower(v_other_full_name);
 
     if cardinality(v_legacy_ids) > 0 then
       insert into public.practice_history_link_confirmations
