@@ -1154,7 +1154,6 @@ begin
   return v_result;
 end;
 $;
-
 revoke all on function public.preview_account_connection_history(text) from public, anon;
 grant execute on function public.preview_account_connection_history(text) to authenticated;
 
