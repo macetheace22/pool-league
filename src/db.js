@@ -3623,6 +3623,25 @@ export async function listMyPracticeGames(profileId) {
     });
   }
 
+  // Canonical participant membership is the source of truth for the new
+  // account-link model. This also includes matches entered by the opponent.
+  const { data: participantRows, error: participantError } = await supabase
+    .from("practice_match_participants").select("practice_game_id,side")
+    .eq("profile_id", profileId);
+  if (participantError) throw participantError;
+  const participantGameIds = [...new Set((participantRows ?? []).map(row => row.practice_game_id))];
+  let participantGames = [];
+  if (participantGameIds.length > 0) {
+    const { data, error } = await supabase.from("practice_games").select("*")
+      .in("id", participantGameIds)
+      .or("winner.not.is.null,completed_at.not.is.null");
+    if (error) throw error;
+    participantGames = (data ?? []).map(game => ({
+      ...game,
+      viewer_perspective: game.created_by === profileId ? "creator" : "shared",
+    }));
+  }
+
   const { data: sharedGames, error: sharedError } = await supabase.from("practice_games").select("*")
     .eq("shared_with_profile_id", profileId)
     .or("winner.not.is.null,completed_at.not.is.null");
@@ -3644,6 +3663,7 @@ export async function listMyPracticeGames(profileId) {
   ownGamesWithLinkedNames.forEach(game => byId.set(game.id, { ...game, viewer_perspective: "creator" }));
   linkedGamesWithOwners.forEach(game => byId.set(game.id, game));
   sharedGamesWithOwners.forEach(game => byId.set(game.id, game));
+  participantGames.forEach(game => { if (!byId.has(game.id)) byId.set(game.id, game); });
   const allGames = [...byId.values()];
   const practiceGameIds = allGames.map(game => game.id).filter(Boolean);
   const dnoProgressionOwnerById = new Map();
