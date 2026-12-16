@@ -676,7 +676,8 @@ grant execute on function public.request_account_connection(text, boolean) to au
 
 create or replace function public.respond_account_connection(
   p_connection_id uuid,
-  p_accept boolean
+  p_accept boolean,
+  p_share_history boolean default false
 )
 returns text
 language plpgsql
@@ -699,25 +700,35 @@ begin
 
   if not found then raise exception 'CONNECTION_REQUEST_NOT_FOUND'; end if;
 
-  if p_accept then
-    update public.account_connections
-    set status = 'connected', connected_at = now()
-    where id = p_connection_id
-    returning * into v_connection;
-
-    if v_connection.history_opt_in_requested_by and v_connection.history_match_count > 0 then
-      perform private.share_account_connection_history(v_connection.id);
-    end if;
-    return 'connected';
+  if not p_accept then
+    delete from public.account_connections where id = p_connection_id;
+    return 'declined';
   end if;
 
-  delete from public.account_connections where id = p_connection_id;
-  return 'declined';
+  update public.account_connections
+  set status = 'connected',
+      connected_at = now(),
+      legacy_opponent_ids = case
+        when p_share_history and history_opt_in_requested_by then legacy_opponent_ids else '{}'::uuid[] end,
+      legacy_practice_game_ids = case
+        when p_share_history and history_opt_in_requested_by then legacy_practice_game_ids else '{}'::uuid[] end,
+      history_match_count = case
+        when p_share_history and history_opt_in_requested_by then history_match_count else 0 end,
+      history_opt_in_requested_by = (p_share_history and history_opt_in_requested_by)
+  where id = p_connection_id
+  returning * into v_connection;
+
+  if v_connection.history_opt_in_requested_by and v_connection.history_match_count > 0 then
+    perform private.share_account_connection_history(v_connection.id);
+    return 'connected_and_shared';
+  end if;
+
+  return 'connected';
 end;
 $$;
 
-revoke all on function public.respond_account_connection(uuid, boolean) from public, anon;
-grant execute on function public.respond_account_connection(uuid, boolean) to authenticated;
+revoke all on function public.respond_account_connection(uuid, boolean, boolean) from public, anon;
+grant execute on function public.respond_account_connection(uuid, boolean, boolean) to authenticated;
 
 create or replace function public.list_account_connection_tasks()
 returns table(
