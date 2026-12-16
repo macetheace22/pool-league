@@ -551,14 +551,13 @@ describe("league player identity claim onboarding", () => {
     expect(admin).toContain("This is your league-wide player identity");
     const accountSettings = admin.slice(admin.indexOf("function AccountSettings"), admin.indexOf("// ─── Manage My Team"));
     expect(accountSettings).toContain("Identity &amp; Connections");
-    expect(accountSettings).toContain("Redeem a Linking Code");
-    expect(accountSettings).toContain("it does not create a new player record");
-    expect(accountSettings).not.toContain('<div className="card__title">Redeem Player Invite Code</div>');
-    expect(accountSettings).not.toContain('<div className="card__title">Player Number</div>');
-    expect(admin).toContain("account not linked");
-    expect(admin).toContain("player linking code generated from");
-    expect(db).toContain("Ask your captain to verify that the roster entry is correct.");
-    expect(db).toContain("league manager will need to resolve that exceptional conflict");
+    expect(accountSettings).toContain("Other player's Account Code");
+    expect(accountSettings).toContain("Your official IBA player number (optional)");
+    expect(accountSettings).toContain("Submit Account & Identity");
+    expect(accountSettings).not.toContain("Redeem a Linking Code");
+    expect(accountSettings).not.toContain("Create Linking Codes");
+    expect(admin).toContain("Practice-only users can leave this blank.");
+    expect(db).toContain("submitAccountConnection");
   });
 
   it("claims an official IBA identity through the combined Account Code submission", () => {
@@ -674,7 +673,8 @@ describe("Section 105 account full names and identity validation", () => {
     expect(migration).toContain("drop trigger if exists validate_practice_opponent_link_names on public.practice_opponents");
     expect(migration).toContain("drop function if exists public.validate_practice_opponent_link_names()");
     expect(migration).toContain("public.claim_own_iba_identity");
-    expect(migration).not.toContain("practice_opponent_link_requests");
+    expect(migration).toContain("drop table if exists public.practice_opponent_link_requests cascade");
+    expect(migration).toContain("drop function if exists public.validate_practice_opponent_link_names()");
   });
 
   it("uses participant names for shared history without rewriting saved match rows", () => {
