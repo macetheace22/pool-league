@@ -712,7 +712,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_opponent_profile uuid;
 begin
@@ -738,7 +738,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists practice_dno_sync_participants on public.practice_dno_progressions;
 create trigger practice_dno_sync_participants
@@ -800,7 +800,7 @@ language sql
 security definer
 set search_path = ''
 stable
-as $
+as $$
   select to_jsonb(d),
     owner_profile.player_num,
     coalesce(
@@ -823,7 +823,7 @@ as $
     )
     and d.created_by <> (select auth.uid())
   order by d.created_at desc;
-$;
+$$;
 
 revoke all on function public.list_shared_active_dno_progressions() from public, anon;
 grant execute on function public.list_shared_active_dno_progressions() to authenticated;
