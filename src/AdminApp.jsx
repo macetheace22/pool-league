@@ -4481,16 +4481,10 @@ function AccountSettings({ profile, onProfileRefresh }) {
       return;
     }
     setLinkCode("");
-    if (result.type === "practice") {
-      setLinkCodeMessage("Practice identity request sent. The owner must approve before the history is linked.");
-      await refreshPracticeLinkRequests();
-    } else if (result.player_num) {
-      setLinkCodeMessage("Your IBA player identity is now connected. Matching historical Practice sessions will be available in your account.");
-      if (onProfileRefresh) await onProfileRefresh();
-    } else {
-      setLinkCodeMessage(`Account access updated — you're now ${ROLES[result.role]?.label ?? result.role}.`);
-      if (onProfileRefresh) await onProfileRefresh();
-    }
+    setLinkCodeMessage(result.player_num
+      ? "Your official IBA player identity is now connected."
+      : `Account access updated — you're now ${ROLES[result.role]?.label ?? result.role}.`);
+    if (onProfileRefresh) await onProfileRefresh();
   };
   const [allTeamsForManager, setAllTeamsForManager] = useState(null);
   const [teamSearch, setTeamSearch] = useState("");
@@ -4632,12 +4626,12 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
-          Your account is your permanent identity. Connect your Practice history and, if you play in the IBA league, your official league player identity here. These connections are independent—an IBA player number is not required to use Practice.
+          Your Account Code connects accounts and shares Practice history. Your official IBA player identity is claimed separately with a roster-issued code.
         </div>
         <div className="field">
-          <Label>Redeem a Linking Code</Label>
+          <Label>Claim your official IBA player identity</Label>
           <div style={{display:"flex",gap:8}}>
-            <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value)} placeholder="Enter Practice or IBA code" autoCapitalize="characters" />
+            <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value)} placeholder="Enter IBA player linking code" autoCapitalize="characters" />
             <button className="btn-secondary" onClick={redeemLinkCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Redeem"}</button>
           </div>
           {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
