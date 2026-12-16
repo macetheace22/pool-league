@@ -911,26 +911,50 @@ as $$
     p.username, c.history_match_count,
     coalesce((
       select jsonb_agg(jsonb_build_object(
-        'practice_game_id', preview.id,
-        'played_at', coalesce(preview.completed_at, preview.created_at),
-        'game_type', preview.game_type,
-        'opponent_name', preview.opponent_name,
-        'my_score', preview.my_score,
-        'opponent_score', preview.opponent_score
-      ) order by coalesce(preview.completed_at, preview.created_at) desc, preview.id)
+        'identity_name', grouped.identity_name,
+        'match_count', grouped.match_count,
+        'latest_played_at', grouped.latest_played_at,
+        'examples', grouped.examples
+      ))
       from (
-        select g.id, g.completed_at, g.created_at, g.game_type,
-          g.opponent_name, g.my_score, g.opponent_score
+        select
+          coalesce(nullif(trim(concat_ws(' ', other_profile.first_name, other_profile.last_name)), ''),
+            other_profile.username, 'Practice opponent') as identity_name,
+          count(distinct g.id)::integer as match_count,
+          max(coalesce(g.completed_at, g.created_at)) as latest_played_at,
+          (
+            select jsonb_agg(jsonb_build_object(
+              'practice_game_id', sample.id,
+              'played_at', coalesce(sample.completed_at, sample.created_at),
+              'game_type', sample.game_type,
+              'my_score', sample.my_score,
+              'opponent_score', sample.opponent_score
+            ) order by coalesce(sample.completed_at, sample.created_at) desc, sample.id)
+            from (
+              select g2.id, g2.completed_at, g2.created_at, g2.game_type,
+                g2.my_score, g2.opponent_score
+              from public.practice_games g2
+              where g2.practice_type = 'opponent'
+                and g2.created_by in (c.profile_low_id, c.profile_high_id)
+                and (
+                  g2.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
+                  or g2.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}'::uuid[]))
+                )
+              order by coalesce(g2.completed_at, g2.created_at) desc, g2.id
+              limit 3
+            ) sample
+          ) as examples
         from public.practice_games g
+        join public.profiles other_profile on other_profile.id =
+          case when g.created_by = c.profile_low_id then c.profile_high_id else c.profile_low_id end
         where g.practice_type = 'opponent'
           and g.created_by in (c.profile_low_id, c.profile_high_id)
           and (
             g.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
             or g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}'::uuid[]))
           )
-        order by coalesce(g.completed_at, g.created_at) desc, g.id
-        limit 5
-      ) preview
+        group by other_profile.id, other_profile.first_name, other_profile.last_name, other_profile.username
+      ) grouped
     ), '[]'::jsonb),
     case when c.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
     c.created_at
