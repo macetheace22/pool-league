@@ -269,7 +269,7 @@ export function Home() {
                 </div>
               </div>
             </div>
-            <button type="button" className="btn-primary" onClick={() => navigate("/me")}>
+            <button type="button" className="btn-primary" onClick={() => navigate("/me?identity=1")}>
               Review Identity &amp; Connections <ChevronRight size={15}/>
             </button>
             <button type="button" className="link-btn" onClick={() => {
