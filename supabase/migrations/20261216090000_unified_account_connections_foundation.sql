@@ -637,6 +637,26 @@ begin
         )
     where c.id = v_existing.id
     returning * into v_existing;
+  elsif v_existing.status = 'connected' and p_has_existing_history then
+    update public.account_connections c
+    set legacy_opponent_ids = (
+          select coalesce(array_agg(distinct x), '{}')
+          from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
+        ),
+        legacy_practice_game_ids = (
+          select coalesce(array_agg(distinct x), '{}')
+          from unnest(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids) x
+        ),
+        history_match_count = (
+          select count(distinct g.id)::integer
+          from public.practice_games g
+          where g.practice_type = 'opponent'
+            and (g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids)
+              or g.id = any(coalesce(c.legacy_practice_game_ids, '{}') || v_new_game_ids))
+        )
+    where c.id = v_existing.id
+    returning * into v_existing;
+    perform private.share_account_connection_history(v_existing.id);
   end if;
 
   return query select v_existing.id, v_existing.status, v_other, v_existing.history_match_count;
