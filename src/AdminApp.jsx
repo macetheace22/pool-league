@@ -4351,7 +4351,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [linkCodeBusy, setLinkCodeBusy] = useState(false);
   const [linkCodeMessage, setLinkCodeMessage] = useState("");
   const [accountCodeInput, setAccountCodeInput] = useState("");
-  const [identityConnectionsOpen, setIdentityConnectionsOpen] = useState(false);
+  const [identityConnectionsOpen, setIdentityConnectionsOpen] = useState(() => new URLSearchParams(window.location.search).get("identity") === "1");
   const [accountCodeCopied, setAccountCodeCopied] = useState(false);
   const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
   const [accountCodeBusy, setAccountCodeBusy] = useState(false);
