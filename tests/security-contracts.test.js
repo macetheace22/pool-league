@@ -2125,8 +2125,34 @@ describe("unified Account Code connection consent", () => {
     const request = migration.slice(requestStart, requestEnd);
     expect(request).toContain("g.opponent_player_num");
     expect(request).toContain("count(*)");
-    expect(request).not.toContain("lower(trim(o.name))");
-    expect(request).not.toContain("into v_new_opponent_ids");
+    expect(request).toContain("into v_new_opponent_ids");
+    expect(request).toContain("regexp_replace(trim(o.name)");
+    expect(request).not.toContain("set linked_profile_id");
+    const shareStart = migration.indexOf("create or replace function private.share_account_connection_history(");
+    const shareEnd = migration.indexOf("revoke all on function private.share_account_connection_history", shareStart);
+    const share = migration.slice(shareStart, shareEnd);
+    expect(share).toContain("set linked_profile_id = v_other");
+    expect(share).toContain("v_connection.status = 'connected'");
+  });
+
+  it("returns a bounded history preview and renders it in the single connection task", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const admin = read("src/AdminApp.jsx");
+    expect(migration).toContain("history_preview jsonb");
+    expect(migration).toContain("'practice_game_id', g.id");
+    expect(admin).toContain("task.history_preview ?? []");
+    expect(admin).toContain("Possible prior matches to review");
+    expect(admin).toContain("Also share these prior matches");
+  });
+
+  it("requires a confirmed connection for shared DNO progression visibility", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const start = migration.indexOf("create policy practice_dno_progressions_select_participant");
+    const end = migration.indexOf(";", start);
+    const policy = migration.slice(start, end);
+    expect(policy).toContain("c.status = 'connected'");
+    expect(policy).toContain("account_connections");
+    expect(policy).toContain("created_by = (select auth.uid())");
   });
 
   it("does not retain obsolete practice identity-link client wrappers", () => {
