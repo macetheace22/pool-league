@@ -4352,6 +4352,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
   const [accountCodeBusy, setAccountCodeBusy] = useState(false);
   const [accountCodeMessage, setAccountCodeMessage] = useState("");
+  const [accountHistoryPreview, setAccountHistoryPreview] = useState(null);
   const [accountConnectionTasks, setAccountConnectionTasks] = useState([]);
   const [shareHistoryChoices, setShareHistoryChoices] = useState({});
   const [linkingLeaguePlayers, setLinkingLeaguePlayers] = useState([]);
@@ -4437,9 +4438,29 @@ function AccountSettings({ profile, onProfileRefresh }) {
     if (!accountCodeInput.trim()) return;
     setAccountCodeBusy(true);
     setAccountCodeMessage("");
+    setAccountHistoryPreview(null);
+    if (accountCodeHasHistory) {
+      const preview = await db.previewAccountConnectionHistory(accountCodeInput);
+      if (preview.error) {
+        setAccountCodeBusy(false);
+        setAccountCodeMessage(preview.error.includes("ACCOUNT_CODE_NOT_FOUND")
+          ? "That Account Code wasn't found. Check the code and try again."
+          : preview.error);
+        return;
+      }
+      setAccountHistoryPreview(preview);
+      setAccountCodeBusy(false);
+      return;
+    }
+    await submitAccountCodeConnection(false);
+  };
+
+  const submitAccountCodeConnection = async (includeHistory) => {
+    setAccountCodeBusy(true);
+    setAccountCodeMessage("");
     const result = await db.submitAccountConnection({
       accountCode: accountCodeInput,
-      hasExistingHistory: accountCodeHasHistory,
+      hasExistingHistory: includeHistory,
     });
     setAccountCodeBusy(false);
     if (result.error) {
@@ -4453,6 +4474,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
     }
     setAccountCodeInput("");
     setAccountCodeHasHistory(false);
+    setAccountHistoryPreview(null);
     const connectionMessage = result.connection_status === "connected"
       ? (result.history_match_count > 0 ? "Accounts connected and prior Practice history shared." : "Accounts connected.")
       : result.connection_id
@@ -4661,6 +4683,22 @@ function AccountSettings({ profile, onProfileRefresh }) {
           <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
           We have played Practice matches before. Look for likely prior matches and ask the other person to confirm the identity groups before sharing.
         </label>
+        {accountHistoryPreview && <div style={{marginTop:10,padding:9,border:"1px solid #3A3A3A",borderRadius:8,background:"#141414"}}>
+          <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0"}}>Review possible prior Practice history</div>
+          <div style={{fontSize:11,color:"#9A9A9A",lineHeight:1.45,marginTop:4}}>These are candidate identity groups, not confirmed matches. No history is shared until both accounts confirm. Review the groups before continuing.</div>
+          {(accountHistoryPreview.groups ?? []).length === 0
+            ? <div style={{fontSize:11,color:"#9A9A9A",marginTop:7}}>No likely prior Practice history was found. You can still connect the accounts.</div>
+            : (accountHistoryPreview.groups ?? []).map(group => <div key={group.identity_key} style={{padding:"7px 0",borderTop:"1px solid #292929",marginTop:6}}>
+                <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:11,color:"#D0D0D0"}}><strong>{group.identity_name}</strong><span>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span></div>
+                {(group.examples ?? []).map(example => <div key={example.practice_game_id} style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#888",paddingTop:3}}>
+                  <span>{example.played_at ? new Date(example.played_at).toLocaleDateString() : "Date unavailable"}</span><span>{example.my_score ?? 0}–{example.opponent_score ?? 0}</span>
+                </div>)}
+              </div>)}
+          <div style={{display:"flex",gap:7,marginTop:9}}>
+            <button className="btn-secondary" style={{flex:1}} onClick={() => { setAccountHistoryPreview(null); setAccountCodeHasHistory(false); }}>Back</button>
+            <button className="btn-primary" style={{flex:1}} onClick={() => submitAccountCodeConnection(true)} disabled={accountCodeBusy}>Continue with these groups</button>
+          </div>
+        </div>}
         {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
         {accountConnectionTasks.length > 0 && <div style={{marginTop:12}}>
           <div className="form-label">Pending Account Tasks</div>
