@@ -555,12 +555,23 @@ begin
     select nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '')
       into v_other_name from public.profiles p where p.id = v_other;
 
-    -- Name matches are candidate discovery only. No history becomes visible
-    -- until the same connection approval that accepts this request.
-    -- Do not auto-associate legacy manual opponent rows by name. Names are
-    -- candidate clues, not identity proof. Already-linked manual opponents
-    -- were preserved by the migration backfill; any unlinked manual history
-    -- must remain private until an explicit match-level review is implemented.
+    -- Exact normalized names discover candidate legacy opponent rows only.
+    -- They do NOT establish participant identity or grant access. Both account
+    -- holders must opt into history sharing in this same connection flow.
+    -- A row already linked to a different account is never considered.
+    select coalesce(array_agg(distinct o.id order by o.id), '{}')
+      into v_new_opponent_ids
+    from public.practice_opponents o
+    where (
+      (o.created_by = v_me and
+        lower(regexp_replace(trim(o.name), '\s+', ' ', 'g')) =
+        lower(regexp_replace(trim(v_other_name), '\s+', ' ', 'g')))
+      or
+      (o.created_by = v_other and
+        lower(regexp_replace(trim(o.name), '\s+', ' ', 'g')) =
+        lower(regexp_replace(trim(v_me_name), '\s+', ' ', 'g')))
+    )
+      and (o.linked_profile_id is null or o.linked_profile_id in (v_me, v_other));
 
     -- A unique active IBA player number can identify a historical opponent
     -- from either creator direction. It does not independently grant access.
@@ -581,6 +592,7 @@ begin
     select count(distinct g.id)::integer into v_new_match_count
     from public.practice_games g
     where g.practice_type = 'opponent'
+      and g.created_by in (v_me, v_other)
       and (g.opponent_id = any(v_new_opponent_ids) or g.id = any(v_new_game_ids));
   end if;
 
@@ -741,6 +753,7 @@ returns table(
   other_name text,
   other_username text,
   match_count integer,
+  history_preview jsonb,
   direction text,
   created_at timestamptz
 )
@@ -753,6 +766,23 @@ as $$
     case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
     coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
     p.username, c.history_match_count,
+    coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'practice_game_id', g.id,
+        'played_at', coalesce(g.completed_at, g.created_at),
+        'game_type', g.game_type,
+        'opponent_name', g.opponent_name,
+        'my_score', g.my_score,
+        'opponent_score', g.opponent_score
+      ) order by coalesce(g.completed_at, g.created_at) desc, g.id)
+      from public.practice_games g
+      where g.practice_type = 'opponent'
+        and g.created_by in (c.profile_low_id, c.profile_high_id)
+        and (
+          g.id = any(coalesce(c.legacy_practice_game_ids, '{}'::uuid[]))
+          or g.opponent_id = any(coalesce(c.legacy_opponent_ids, '{}'::uuid[]))
+        )
+    ), '[]'::jsonb),
     case when c.requested_by = (select auth.uid()) then 'outgoing' else 'incoming' end,
     c.created_at
   from public.account_connections c
