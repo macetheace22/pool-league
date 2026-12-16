@@ -957,12 +957,28 @@ as $$
               then 'IBA player #' || g.opponent_player_num
               else 'Practice opponent' end
           ) as identity_name,
-          case
-            when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
-            when coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')) is not null
-              then 'name:' || lower(regexp_replace(trim(coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), ''))), '\\s+', ' ', 'g'))
-            else 'game:' || g.id::text
-          end as identity_key
+          coalesce(
+            case
+              when g.opponent_player_num is not null
+                then 'player:' || trim(g.opponent_player_num)
+            end,
+            case
+              when coalesce(
+                nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+                nullif(trim(o.display_name), ''),
+                nullif(trim(o.name), '')
+              ) is not null
+                then 'name:' || lower(regexp_replace(
+                  trim(coalesce(
+                    nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
+                    nullif(trim(o.display_name), ''),
+                    nullif(trim(o.name), '')
+                  )),
+                  E'\\\\s+', ' ', 'g'
+                ))
+            end,
+            'game:' || g.id::text
+          ) as identity_key
         from public.practice_games g
         left join public.practice_opponents o
           on o.id = g.opponent_id and o.created_by = g.created_by
