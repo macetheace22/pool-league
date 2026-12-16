@@ -1269,7 +1269,24 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
 
   useEffect(() => {
-    if (profile) db.listMyPracticeOpponents(profile.id).then(setMyOpponents).catch(() => setMyOpponents([]));
+    if (!profile?.id) { setMyOpponents([]); return; }
+    let cancelled = false;
+    const loadOpponents = async () => {
+      try {
+        const existing = await db.listMyPracticeOpponents(profile.id);
+        const connected = await db.listMyConnectedAccounts();
+        const connectedRows = await Promise.all((connected ?? []).map(account =>
+          db.getOrCreateConnectedPracticeOpponent(account.profile_id).catch(() => null)
+        ));
+        const byId = new Map((existing ?? []).map(row => [String(row.id), row]));
+        (connectedRows ?? []).filter(Boolean).forEach(row => byId.set(String(row.id), row));
+        if (!cancelled) setMyOpponents([...byId.values()]);
+      } catch {
+        if (!cancelled) setMyOpponents(current => current ?? []);
+      }
+    };
+    void loadOpponents();
+    return () => { cancelled = true; };
   }, [profile?.id]);
 
   useEffect(() => {
