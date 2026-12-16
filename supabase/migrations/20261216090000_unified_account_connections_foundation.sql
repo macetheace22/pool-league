@@ -19,7 +19,7 @@ declare
 begin
   loop
     -- Cryptographically random, human-readable code; modulo bias is negligible.
-    v_bytes := gen_random_bytes(8);
+    v_bytes := uuid_send(gen_random_uuid());
     v_code := '';
     for i in 0..7 loop
       v_code := v_code || substr(v_alphabet, 1 + (get_byte(v_bytes, i) % length(v_alphabet)), 1);
