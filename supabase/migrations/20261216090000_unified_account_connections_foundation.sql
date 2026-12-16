@@ -154,6 +154,13 @@ on conflict (profile_low_id, profile_high_id) do update
 set status = 'connected',
     connected_at = coalesce(public.account_connections.connected_at, excluded.connected_at);
 
+-- Every existing practice session has a creator-side participant, including
+-- solo/drill sessions. The second participant is added only from verified links.
+insert into public.practice_match_participants(practice_game_id, profile_id, side)
+select g.id, g.created_by, 'creator_side'
+from public.practice_games g
+on conflict do nothing;
+
 -- Backfill only relationships already proven by an existing account link:
 -- (1) the existing shared-with account, or (2) a linked manual opponent owned
 -- by the creator. Never infer identity from a display name or player number.
@@ -320,6 +327,25 @@ drop policy if exists practice_match_participants_select_self on public.practice
 create policy practice_match_participants_select_self
   on public.practice_match_participants for select to authenticated
   using (profile_id = (select auth.uid()));
+
+-- Canonical participants can read their match regardless of who entered it.
+-- Creator ALL policy remains for writes until validated edit/result RPCs are migrated.
+drop policy if exists practice_games_select_participant on public.practice_games;
+create policy practice_games_select_participant
+  on public.practice_games for select to authenticated
+  using (exists (
+    select 1 from public.practice_match_participants mp
+    where mp.practice_game_id = practice_games.id
+      and mp.profile_id = (select auth.uid())
+  ));
+
+drop policy if exists practice_dno_progressions_select_participant on public.practice_dno_progressions;
+create policy practice_dno_progressions_select_participant
+  on public.practice_dno_progressions for select to authenticated
+  using (
+    participant_low_id = (select auth.uid())
+    or participant_high_id = (select auth.uid())
+  );
 
 -- The RPC is the only write path for connection requests. Entering the
 -- recipient's code creates a pending request; a reciprocal request confirms it.
