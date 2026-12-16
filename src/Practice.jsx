@@ -751,7 +751,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
     const hasWager = game.bet_mode !== "double_or_nothing" && Number(game.bet_amount ?? 0) > 0;
     const amount = net !== 0 ? net : (outcome === "Won" ? Number(game.bet_amount ?? 0) : outcome === "Lost" ? -Number(game.bet_amount ?? 0) : 0);
     const status = game.bet_mode === "double_or_nothing" ? dnoProgressionHistoryStatus(game) : null;
-    const rightLabel = status ? status.label : game.practice_type === "skills_drills" ? null : hasWager
+    const rightLabel = status ? `${outcome} · ${status.label.replace(" · TBD", "")}` : game.practice_type === "skills_drills" ? null : hasWager
       ? game.winner == null ? `${outcome} · Wager ${Number(game.bet_amount).toFixed(2)}` : `${outcome} · ${amount < 0 ? "−" : "+"}${Math.abs(amount).toFixed(2)}`
       : outcome;
     const rightColor = status?.color ?? (outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3");
