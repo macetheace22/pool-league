@@ -4793,15 +4793,15 @@ function AccountSettings({ profile, onProfileRefresh }) {
             {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
           </div>
         </details>}
-        {(profile.role === "manager" || profile.role === "captain") && (
-          <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
-            <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Issue an IBA player linking code</div>
-            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>For a player already on an IBA roster who needs to connect their existing player identity to their own account. This does not connect two accounts or share Practice history by itself.</div>
-            {linkingLeaguePlayers.length === 0 ? <div className="dash-empty">No unlinked players on the rosters you manage.</div> :
-              linkingLeaguePlayers.map(player => {
+        {(profile.role === "manager" || profile.role === "captain") && linkingLeaguePlayers.length > 0 && (
+          <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #2A2A2A"}}>
+            <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
+              <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:8}}>ISSUE AN IBA PLAYER LINKING CODE</div>
+              <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,textAlign:"center",marginBottom:10}}>For a player already on an IBA roster who needs to connect their existing player identity to their own account. This does not connect two accounts or share Practice history by itself.</div>
+              {linkingLeaguePlayers.map(player => {
                 const key = String(player.num);
                 return <div key={key} className="list-row">
-                  <div className="list-row__body">
+                  <div className="list-row__body" style={{textAlign:"left"}}>
                     <span className="list-row__name">{player.name}</span>
                     <span className="list-row__sub">Player {player.num} · {player.teamName}</span>
                   </div>
@@ -4809,15 +4809,19 @@ function AccountSettings({ profile, onProfileRefresh }) {
                     ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
                     : <button className="btn-icon" onClick={() => createIbaPlayerInvite(player)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
                 </div>;
-              })
-            }
+              })}
+            </div>
           </div>
         )}
         {profile.role === "manager" && (
-          <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
-            <div style={{fontSize:10.5,color:"#6A6A6A",marginBottom:6}}>Manager-only correction for your own player-number link.</div>
-            <div className="field"><input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number"/></div>
-            <button className="btn-secondary" onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+          <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #2A2A2A"}}>
+            <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
+              <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>Manager-only correction for your own player-number link.</div>
+              <div style={{display:"flex",flexDirection:"column",gap:9,alignItems:"stretch"}}>
+                <input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number" style={{textAlign:"center"}}/>
+                <button className="btn-secondary" style={{width:"100%"}} onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+              </div>
+            </div>
           </div>
         )}
       </div>
