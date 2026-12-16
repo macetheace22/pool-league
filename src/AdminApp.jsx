@@ -4692,7 +4692,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         </div>
         <div className="field" style={{marginTop:10}}>
           <Label>Other player's Account Code</Label>
-          <input className="input input--code" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
+          <input className="input" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
         </div>
         <button className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={connectAccountByCode} disabled={!accountCodeInput.trim()||accountCodeBusy}>
           {accountCodeBusy?"Submitting…":"Connect Account"}
@@ -4753,26 +4753,29 @@ function AccountSettings({ profile, onProfileRefresh }) {
           </div>)}
         </div>}
         <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your IBA Player ID</div>
-        {profile.player_num ? (
-          <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-            <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · IBA Player ID <strong style={{color:"#E0E0E0"}}>{profile.player_num}</strong>. This is your league-wide player identity across all teams.
-          </div>
-        ) : (
-          <>
-            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>
-              If you play in the IBA, enter the Player ID shown on your league roster or ratings. We'll compare it with the imported league record and your profile name. If both match and the ID is unclaimed, we'll connect it automatically. Practice-only players can leave this blank.
+        <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"16px 12px",background:"#141414"}}>
+          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:8}}>YOUR IBA PLAYER ID</div>
+          {profile.player_num ? (
+            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
+              <div style={{fontSize:20,fontWeight:800,letterSpacing:1,color:"#F0F0F0",fontVariantNumeric:"tabular-nums",marginBottom:8}}>{profile.player_num}</div>
+              <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · This is your league-wide player identity across all teams.
             </div>
-            <div className="field">
-              <Label>IBA Player ID</Label>
-              <div style={{display:"flex",gap:8}}>
-                <input className="input input--code" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" />
-                <button className="btn-secondary" onClick={claimIbaPlayerNumber} disabled={!ibaPlayerNum.trim()||claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>
+          ) : (
+            <>
+              <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>
+                If you play in the IBA, enter the Player ID shown on your league roster or ratings. We'll compare it with the imported league record and your profile name. If both match and the ID is unclaimed, we'll connect it automatically. Practice-only players can leave this blank.
               </div>
-            </div>
-            <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:6}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
-          </>
-        )}
+              <div className="field">
+                <Label>IBA Player ID</Label>
+                <div style={{display:"flex",gap:8}}>
+                  <input className="input" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" />
+                  <button className="btn-secondary" onClick={claimIbaPlayerNumber} disabled={!ibaPlayerNum.trim()||claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>
+                </div>
+              </div>
+              <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:6}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
+            </>
+          )}
+        </div>
         {!profile.player_num && <details style={{marginTop:10}}>
           <summary style={{fontSize:11.5,color:"#B8B8B8",cursor:"pointer"}}>Need help verifying your IBA identity?</summary>
           <div className="field" style={{marginTop:8}}>
@@ -4819,37 +4822,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
   return (
     <>
       <div className="settings-who"><RolePill role={profile.role}/><span className="settings-username">{profile.username}</span></div>
-      <div className="card">
-        <div className="card__title">Track-a-Rack Defaults</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-          Choose how much shot detail Track-a-Rack should capture by default in League and Practice. League tracking remains limited to your own stats. Practice opponent tracking is still a separate, explicit session opt-in.
-        </div>
-        {trackRackPreferencesLoading ? <div className="dash-empty">Loading your tracking preferences…</div> : <>
-          <div className="seg-control" role="group" aria-label="Track-a-Rack tracking profile">
-            {Object.entries(TRACK_A_RACK_PRESETS).map(([key,preset]) => (
-              <button type="button" key={key} className={`seg-btn ${trackRackPreferences.trackingProfile===key?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset(key)}>{preset.label}</button>
-            ))}
-            <button type="button" className={`seg-btn ${trackRackPreferences.trackingProfile==="custom"?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset("custom")}>Custom</button>
-          </div>
-          <div style={{fontSize:11,color:"#8A8A8A",lineHeight:1.45}}>
-            {TRACK_A_RACK_PRESETS[trackRackPreferences.trackingProfile]?.description ?? "Choose exactly which optional details you want to record."}
-          </div>
-          {trackRackPreferences.trackingProfile === "custom" && <div style={{display:"grid",gridTemplateColumns:"1fr",gap:9,marginTop:4}}>
-            {TRACK_A_RACK_CUSTOM_FIELDS.map(([field,label]) => (
-              <label key={field} style={{display:"flex",alignItems:"center",gap:9,fontSize:12,color:"#D0D0D0"}}>
-                <input type="checkbox" checked={!!trackRackPreferences.settings[field]} onChange={event => toggleTrackRackField(field,event.target.checked)} />
-                {label}
-              </label>
-            ))}
-          </div>}
-          <button type="button" className="btn-primary" onClick={saveTrackRackProfilePreferences} disabled={trackRackPreferencesSaving}>{trackRackPreferencesSaving?"Saving…":"Save Track-a-Rack Defaults"}</button>
-          {trackRackPreferencesMessage && <div className="success-msg" role="status">{trackRackPreferencesMessage}</div>}
-          {trackRackPreferencesError && <ErrorMsg>{trackRackPreferencesError}</ErrorMsg>}
-        </>}
-        <div style={{fontSize:10.5,color:"#777",lineHeight:1.45}}>
-          These are profile defaults. Applying them automatically to new racks and preserving each rack's effective settings snapshot is the next implementation step.
-        </div>
-      </div>
       <div className="card">
         <div className="card__title">Full Name</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
@@ -4931,6 +4903,37 @@ function AccountSettings({ profile, onProfileRefresh }) {
             </div>
           </div>
         )}
+      </div>
+      <div className="card">
+        <div className="card__title">Track-a-Rack Defaults</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
+          Choose how much shot detail Track-a-Rack should capture by default in League and Practice. League tracking remains limited to your own stats. Practice opponent tracking is still a separate, explicit session opt-in.
+        </div>
+        {trackRackPreferencesLoading ? <div className="dash-empty">Loading your tracking preferences…</div> : <>
+          <div className="seg-control" role="group" aria-label="Track-a-Rack tracking profile">
+            {Object.entries(TRACK_A_RACK_PRESETS).map(([key,preset]) => (
+              <button type="button" key={key} className={`seg-btn ${trackRackPreferences.trackingProfile===key?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset(key)}>{preset.label}</button>
+            ))}
+            <button type="button" className={`seg-btn ${trackRackPreferences.trackingProfile==="custom"?"seg-btn--active":""}`} onClick={() => chooseTrackRackPreset("custom")}>Custom</button>
+          </div>
+          <div style={{fontSize:11,color:"#8A8A8A",lineHeight:1.45}}>
+            {TRACK_A_RACK_PRESETS[trackRackPreferences.trackingProfile]?.description ?? "Choose exactly which optional details you want to record."}
+          </div>
+          {trackRackPreferences.trackingProfile === "custom" && <div style={{display:"grid",gridTemplateColumns:"1fr",gap:9,marginTop:4}}>
+            {TRACK_A_RACK_CUSTOM_FIELDS.map(([field,label]) => (
+              <label key={field} style={{display:"flex",alignItems:"center",gap:9,fontSize:12,color:"#D0D0D0"}}>
+                <input type="checkbox" checked={!!trackRackPreferences.settings[field]} onChange={event => toggleTrackRackField(field,event.target.checked)} />
+                {label}
+              </label>
+            ))}
+          </div>}
+          <button type="button" className="btn-primary" onClick={saveTrackRackProfilePreferences} disabled={trackRackPreferencesSaving}>{trackRackPreferencesSaving?"Saving…":"Save Track-a-Rack Defaults"}</button>
+          {trackRackPreferencesMessage && <div className="success-msg" role="status">{trackRackPreferencesMessage}</div>}
+          {trackRackPreferencesError && <ErrorMsg>{trackRackPreferencesError}</ErrorMsg>}
+        </>}
+        <div style={{fontSize:10.5,color:"#777",lineHeight:1.45}}>
+          These are profile defaults. Applying them automatically to new racks and preserving each rack's effective settings snapshot is the next implementation step.
+        </div>
       </div>
       <div className="card">
         <div className="card__title">Change Password</div>
