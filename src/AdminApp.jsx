@@ -4413,7 +4413,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
     setAccountCodeInput("");
     setAccountCodeHasHistory(false);
     setAccountCodeMessage(result.connection_status === "connected"
-      ? "Accounts connected. Any pending prior-history decision is included in the same connection request."
+      ? "Accounts connected. Any mutually approved prior matches were included."
       : (result.history_match_count > 0
         ? `Connection request sent with ${result.history_match_count} prior match(es) included for one-step approval.`
         : "Connection request sent. The other person must approve it."));
@@ -4626,7 +4626,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
-          Your Account Code connects accounts and shares Practice history. Your official IBA player identity is claimed separately with a roster-issued code.
+          Manage account connections, prior Practice history, and (if applicable) your official IBA player identity here. Account Code verifies the account-to-account connection; an IBA roster-issued code separately verifies the official league player number.
         </div>
         <div className="field">
           <Label>Claim your official IBA player identity</Label>
@@ -4652,7 +4652,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         </div>
         <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
           <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
-          We have played Practice matches before. Include matching prior matches in the same connection approval.
+          We have played Practice matches before. Include prior matches that can be matched using a verified IBA player number in this connection approval.
         </label>
         {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
         {accountConnectionTasks.length > 0 && <div style={{marginTop:12}}>
