@@ -3217,7 +3217,8 @@ export async function requestAccountConnection(accountCode, hasExistingHistory =
     p_has_existing_history: !!hasExistingHistory,
   });
   if (error) return { error: error.message };
-  return data?.[0] ?? { error: "The connection request could not be created." };
+  const row = data?.[0];
+  return row ? { ...row, history_match_count: Number(row.match_count ?? 0) } : { error: "The connection request could not be created." };
 }
 export async function listAccountConnectionTasks() {
   const { data, error } = await supabase.rpc("list_account_connection_tasks");
@@ -3227,12 +3228,6 @@ export async function listAccountConnectionTasks() {
 export async function respondAccountConnection(connectionId, accept) {
   const { data, error } = await supabase.rpc("respond_account_connection", {
     p_connection_id: connectionId, p_accept: !!accept,
-  });
-  return error ? { error: error.message } : { status: data };
-}
-export async function respondPracticeHistoryConfirmation(confirmationId, accept) {
-  const { data, error } = await supabase.rpc("respond_practice_history_link_confirmation", {
-    p_confirmation_id: confirmationId, p_accept: !!accept,
   });
   return error ? { error: error.message } : { status: data };
 }
