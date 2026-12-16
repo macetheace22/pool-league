@@ -2065,6 +2065,8 @@ describe("unified Account Code connection consent", () => {
     expect(migration).toContain("history_preview jsonb");
     expect(migration).toContain("'practice_game_id', sample.id");
     expect(migration).toContain("'identity_key', grouped.identity_key");
+    expect(migration).toContain("'name:' || lower(regexp_replace");
+    expect(migration).toContain("g2.opponent_player_num = g.opponent_player_num");
     expect(admin).toContain("task.history_preview ?? []");
     expect(admin).toContain("Possible prior player identities");
     expect(admin).toContain("Confirm and share these prior identity groups");
