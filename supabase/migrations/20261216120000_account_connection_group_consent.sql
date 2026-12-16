@@ -343,8 +343,9 @@ as $$
         where g.connection_id = c.id
           and g.shared_at is null
           and (
-            ((select auth.uid()) = c.requested_by and not g.requester_reviewed)
-            or ((select auth.uid()) <> c.requested_by and not g.recipient_reviewed)
+            not g.requester_reviewed
+            or not g.recipient_reviewed
+            or g.requester_approved <> g.recipient_approved
           )
       )
   )
