@@ -759,7 +759,9 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       ? `${outcome} · ${/^Even$/i.test(dnoStatusLabel) ? "Even $0.00" : dnoStatusLabel}`
       : game.practice_type === "skills_drills" ? null
       : game.winner == null ? `${outcome} · ${hasWager ? `Wager $${Number(game.bet_amount).toFixed(2)}` : "$0.00"}`
-      : `${outcome} · ${money(hasWager ? amount : 0)}`;
+      : `${outcome} · ${amount === 0 && !hasWager
+        ? outcome === "Won" ? "+$0.00" : outcome === "Lost" ? "−$0.00" : "$0.00"
+        : money(hasWager ? amount : 0)}`;
     const rightColor = status?.color ?? (outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3");
     return (
     <div key={game.id} style={{borderBottom:"1px solid #242424",minHeight:62,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
@@ -825,6 +827,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
               <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",flexShrink:0,minWidth:86,textAlign:"right",whiteSpace:"nowrap",color:resultColor}}>
                 {entry.settled ? `${progressionOutcome} · ${resultLabel}` : "Not yet settled"}
               </span>
+              <span aria-hidden="true" style={{width:16,flex:"0 0 16px"}} />
             </div>
           </div>
         )}
