@@ -170,11 +170,7 @@ begin
 
   -- Build the authoritative grouping from the server's candidate ID arrays.
   -- Names/player numbers only classify candidates; they do not authorize access.
-  if not exists (
-    select 1 from public.account_connection_history_groups g
-    where g.connection_id = p_connection_id
-  ) then
-    with candidate_games as (
+  with candidate_games as (
       select g.id, g.opponent_id, g.opponent_player_num,
         coalesce(
           nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
@@ -212,8 +208,16 @@ begin
         filter (where cg.opponent_id is not null), '{}')
     from candidate_games cg
     group by cg.identity_key
-    on conflict (connection_id, identity_key) do nothing;
-  end if;
+    on conflict (connection_id, identity_key) do update
+      set match_ids = (
+            select coalesce(array_agg(distinct x order by x), '{}')
+            from unnest(public.account_connection_history_groups.match_ids || excluded.match_ids) x
+          ),
+          opponent_ids = (
+            select coalesce(array_agg(distinct x order by x), '{}')
+            from unnest(public.account_connection_history_groups.opponent_ids || excluded.opponent_ids) x
+          ),
+          identity_name = excluded.identity_name;
 
   -- Replace only this participant's prior choices. A choice from one account
   -- cannot set or clear the other account's approval.
