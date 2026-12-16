@@ -197,7 +197,6 @@ begin
                else 'Practice opponent' end
         ) as identity_name,
         case
-          when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
           when coalesce(
             nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''),
             nullif(trim(o.display_name), ''),
@@ -210,6 +209,7 @@ begin
             nullif(trim(o.name), ''),
             nullif(trim(concat_ws(' ', player_profile.first_name, player_profile.last_name)), '')
           )), '\s+', ' ', 'g'))
+          when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
           else 'game:' || g.id::text
         end as identity_key
       from public.practice_games g
