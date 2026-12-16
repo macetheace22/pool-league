@@ -960,7 +960,7 @@ as $$
           case
             when g.opponent_player_num is not null then 'player:' || trim(g.opponent_player_num)
             when coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')) is not null
-              then 'name:' || lower(regexp_replace(trim(coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), '')), '\\s+', ' ', 'g'))
+              then 'name:' || lower(regexp_replace(trim(coalesce(nullif(trim(concat_ws(' ', o.first_name, o.last_name)), ''), nullif(trim(o.display_name), ''), nullif(trim(o.name), ''))), '\\s+', ' ', 'g'))
             else 'game:' || g.id::text
           end as identity_key
         from public.practice_games g
