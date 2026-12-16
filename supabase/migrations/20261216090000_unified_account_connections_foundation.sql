@@ -535,6 +535,74 @@ $$;
 revoke all on function public.respond_practice_history_link_confirmation(uuid, boolean) from public, anon;
 grant execute on function public.respond_practice_history_link_confirmation(uuid, boolean) to authenticated;
 
+create or replace function public.list_my_connected_accounts()
+returns table(profile_id uuid, display_name text, username text, player_num text)
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
+    coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
+    p.username, p.player_num
+  from public.account_connections c
+  join public.profiles p on p.id = case
+    when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end
+  where c.status = 'connected'
+    and (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+  order by lower(coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username));
+$;
+
+revoke all on function public.list_my_connected_accounts() from public, anon;
+grant execute on function public.list_my_connected_accounts() to authenticated;
+
+-- Bridge connected accounts into the existing opponent selector while the
+-- rest of Practice/DNO is migrated. The link is allowed only for confirmed
+-- account connections; it does not create or change IBA player verification.
+create or replace function public.get_or_create_connected_practice_opponent(p_profile_id uuid)
+returns public.practice_opponents
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_me uuid := auth.uid();
+  v_name text;
+  v_row public.practice_opponents%rowtype;
+begin
+  if v_me is null or p_profile_id is null or p_profile_id = v_me then
+    raise exception 'INVALID_CONNECTED_ACCOUNT';
+  end if;
+
+  if not exists (
+    select 1 from public.account_connections c
+    where c.status = 'connected'
+      and v_me in (c.profile_low_id, c.profile_high_id)
+      and p_profile_id in (c.profile_low_id, c.profile_high_id)
+  ) then
+    raise exception 'ACCOUNT_NOT_CONNECTED';
+  end if;
+
+  select coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username)
+    into v_name from public.profiles p where p.id = p_profile_id and p.is_active = true;
+  if v_name is null then raise exception 'CONNECTED_ACCOUNT_NOT_FOUND'; end if;
+
+  select * into v_row from public.practice_opponents o
+  where o.created_by = v_me and o.linked_profile_id = p_profile_id
+  order by o.created_at asc limit 1;
+
+  if not found then
+    insert into public.practice_opponents(created_by, name, linked_profile_id)
+    values (v_me, v_name, p_profile_id)
+    returning * into v_row;
+  end if;
+  return v_row;
+end;
+$;
+
+revoke all on function public.get_or_create_connected_practice_opponent(uuid) from public, anon;
+grant execute on function public.get_or_create_connected_practice_opponent(uuid) to authenticated;
+
 -- Safely expose the other participant's display identity only for matches
 -- the caller already participates in. This avoids broad profile directory access.
 create or replace function public.list_practice_match_participants(p_practice_game_ids uuid[])
