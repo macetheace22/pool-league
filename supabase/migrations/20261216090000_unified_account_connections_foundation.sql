@@ -937,6 +937,7 @@ set search_path = ''
 as $$
 declare
   v_opponent_profile uuid;
+  v_is_connected boolean := false;
 begin
   if new.opponent_id is not null then
     select o.linked_profile_id into v_opponent_profile
@@ -970,8 +971,15 @@ begin
   end if;
 
   if v_opponent_profile is not null and v_opponent_profile <> new.created_by then
+    select exists (
+      select 1 from public.account_connections c
+      where c.status = 'connected'
+        and new.created_by in (c.profile_low_id, c.profile_high_id)
+        and v_opponent_profile in (c.profile_low_id, c.profile_high_id)
+    ) into v_is_connected;
     new.participant_low_id := least(new.created_by, v_opponent_profile);
     new.participant_high_id := greatest(new.created_by, v_opponent_profile);
+    new.history_shared_at := case when v_is_connected then coalesce(new.history_shared_at, now()) else null end;
   elsif new.participant_low_id is null or new.participant_high_id is null then
     new.participant_low_id := null;
     new.participant_high_id := null;
