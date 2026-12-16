@@ -2091,9 +2091,21 @@ describe("unified Account Code connection consent", () => {
     const response = migration.slice(responseStart, responseEnd);
     expect(response).toContain("c.status = 'pending'");
     expect(response).toContain("c.requested_by <> v_me");
-    expect(response).toContain("if v_connection.history_opt_in_requested_by");
+    expect(response).toContain("p_share_history boolean default false");
+    expect(response).toContain("p_share_history and history_opt_in_requested_by");
     expect(response).toContain("perform private.share_account_connection_history(v_connection.id)");
+    expect(response).toContain("return 'connected'");
     expect(migration).not.toContain("respond_practice_history_link_confirmation");
+  });
+
+  it("lets the recipient connect without sharing, or explicitly opt in to the grouped history", () => {
+    const admin = read("src/AdminApp.jsx");
+    const db = read("src/db.js");
+    expect(admin).toContain("Also share these prior matches");
+    expect(admin).toContain("db.respondAccountConnection(task.connection_id, true, shareHistory)");
+    expect(admin).toContain("Accounts connected. Prior history was not shared.");
+    expect(db).toContain("respondAccountConnection(connectionId, accept, shareHistory = false)");
+    expect(db).toContain("p_share_history: !!shareHistory");
   });
 
   it("requires both reciprocal Account Code entries to opt in before sharing prior history", () => {
