@@ -4237,22 +4237,19 @@ export async function updateTrackRack(rackId, updates) {
  * matches are not shared until the connection is approved (or reciprocal
  * code exchange confirms the connection).
  */
-export async function requestAccountConnection(accountCode, hasExistingHistory = false) {
-  const { data, error } = await supabase.rpc("request_account_connection", {
-    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
+export async function submitAccountConnection({
+  accountCode = "",
+  ibaInviteCode = "",
+  hasExistingHistory = false,
+} = {}) {
+  const { data, error } = await supabase.rpc("submit_account_connection", {
+    p_account_code: String(accountCode ?? "").trim().toUpperCase() || null,
+    p_iba_invite_code: String(ibaInviteCode ?? "").trim() || null,
     p_has_existing_history: !!hasExistingHistory,
   });
-  if (error) return { error: error.message || "CONNECTION_REQUEST_FAILED" };
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) return { error: "CONNECTION_REQUEST_FAILED" };
-  return {
-    connection_id: row.connection_id,
-    connection_status: row.connection_status,
-    other_profile_id: row.other_profile_id,
-    history_match_count: Number(row.match_count ?? 0),
-  };
+  if (error) return { error: error.message || "CONNECTION_SUBMISSION_FAILED" };
+  return data ?? { error: "CONNECTION_SUBMISSION_FAILED" };
 }
-
 export async function respondAccountConnection(connectionId, accept, shareHistory = false) {
   const { data, error } = await supabase.rpc("respond_account_connection", {
     p_connection_id: connectionId,
