@@ -4735,7 +4735,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
               <div className="list-row__sub">{task.direction === "incoming"
                 ? (task.match_count > 0 ? `${task.match_count} possible prior match(es) found` : "This player wants to connect with you")
                 : "Waiting for their approval"}</div>
-              {task.direction === "incoming" && task.match_count > 0 && <>
+              {(task.direction === "incoming" || task.task_status === "history_consent") && task.match_count > 0 && <>
                 <div style={{marginTop:7,padding:"7px 8px",borderRadius:7,background:"#141414",border:"1px solid #2A2A2A"}}>
                   <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible prior player identities</div>
                   <div style={{fontSize:10,color:"#888",lineHeight:1.4,marginBottom:6}}>Matches are grouped by the saved opponent identity. Review these groups rather than approving games one at a time.</div>
@@ -4754,7 +4754,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
                 <div style={{fontSize:10.5,color:"#9A9A9A",marginTop:7}}>Only groups you select and the other account independently selects will be shared. You can connect without sharing prior history.</div>
               </>}
             </div>
-            {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
+            {task.direction === "incoming" || task.task_status === "history_consent" ? <div style={{display:"flex",gap:5}}>
               <button className="btn-icon btn-icon--confirm" onClick={() => respondToAccountTask(task)} aria-label={task.task_status === "history_consent" ? "Save history choices" : "Approve account connection"}>{task.task_status === "history_consent" ? "Save" : "Connect"}</button>
               {task.task_status !== "history_consent" && <button className="btn-icon" onClick={() => declineAccountTask(task)}>Decline</button>}
             </div> : <span className="list-row__sub">Pending</span>}
