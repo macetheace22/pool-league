@@ -360,12 +360,16 @@ update public.practice_dno_progressions d
 set participant_low_id = least(d.created_by, coalesce(
       o.linked_profile_id,
       (select p.id from public.profiles p
-       where p.player_num = d.opponent_player_num and p.is_active is true limit 1)
+       where p.player_num = d.opponent_player_num and p.is_active is true
+         and (select count(*) from public.profiles p2
+              where p2.player_num = d.opponent_player_num and p2.is_active is true) = 1 limit 1)
     )),
     participant_high_id = greatest(d.created_by, coalesce(
       o.linked_profile_id,
       (select p.id from public.profiles p
-       where p.player_num = d.opponent_player_num and p.is_active is true limit 1)
+       where p.player_num = d.opponent_player_num and p.is_active is true
+         and (select count(*) from public.profiles p2
+              where p2.player_num = d.opponent_player_num and p2.is_active is true) = 1 limit 1)
     ))
 from public.practice_opponents o
 where d.opponent_id = o.id
@@ -885,6 +889,9 @@ begin
     select p.id into v_opponent_profile
     from public.profiles p
     where p.player_num = new.opponent_player_num and p.id <> new.created_by
+      and p.is_active is true
+      and (select count(*) from public.profiles p2
+           where p2.player_num = new.opponent_player_num and p2.is_active is true) = 1
     limit 1;
   end if;
 
@@ -1038,6 +1045,8 @@ begin
     from public.profiles p
     where p.player_num = p_opponent_player_num
       and p.id <> v_caller and p.is_active is true
+      and (select count(*) from public.profiles p2
+           where p2.player_num = p_opponent_player_num and p2.is_active is true) = 1
     limit 1;
   end if;
 
