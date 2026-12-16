@@ -36,3 +36,18 @@ export function toPracticeResultPerspective(result, isLinkedViewer) {
     winner: reversePracticeWinner(result.winner),
   };
 }
+
+
+// Compact date for the single-line practice history subtitle (e.g. 12/15/26).
+export function formatPracticeHistoryDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, { month: "numeric", day: "numeric", year: "2-digit" });
+}
+
+// Race to Games already displays the set score as the games-won record;
+// showing game_wins/game_losses again would duplicate the same 2–1 result.
+export function shouldShowSeparateGameRecord(scoringMethod) {
+  return scoringMethod !== "race_to_games";
+}
