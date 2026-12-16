@@ -286,7 +286,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.shared_with_profile_id is null then return new; end if;
 
@@ -322,7 +322,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.linked_profile_id is not null and new.linked_profile_id <> new.created_by
      and not exists (
@@ -1716,7 +1716,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.practice_games pg
@@ -1920,7 +1920,7 @@ returns text
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_me uuid := auth.uid();
   v_num text := nullif(trim(p_player_num), '');
