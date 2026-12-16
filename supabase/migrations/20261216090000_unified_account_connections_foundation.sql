@@ -105,8 +105,9 @@ create table if not exists public.practice_history_link_confirmations (
 alter table public.practice_history_link_confirmations
   add column if not exists legacy_practice_game_ids uuid[] not null default '{}';
 
-create unique index if not exists practice_history_link_confirmations_one_pending_per_connection
-  on public.practice_history_link_confirmations(connection_id, requested_by)
+drop index if exists public.practice_history_link_confirmations_one_pending_per_connection;
+create unique index practice_history_link_confirmations_one_pending_per_connection
+  on public.practice_history_link_confirmations(connection_id)
   where status = 'pending';
 
 -- Canonical account participation for every practice session. Creator metadata
@@ -170,7 +171,7 @@ on conflict do nothing;
 
 -- Backfill only relationships already proven by an existing account link:
 -- (1) the existing shared-with account, or (2) a linked manual opponent owned
--- by the creator. Never infer identity from a display name or player number.
+-- by the creator. Never infer identity from a display name. A unique verified IBA player number may establish identity, but not sharing permission.
 insert into public.practice_match_participants(practice_game_id, profile_id, side)
 select g.id, g.created_by, 'creator_side'
 from public.practice_games g
