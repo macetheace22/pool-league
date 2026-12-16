@@ -4333,11 +4333,14 @@ function WeeklyImportPanel({ divisionId, teams, mode }) {
 // ─── Account Settings ─────────────────────────────────────────────────────────
 function AccountSettings({ profile, onProfileRefresh }) {
   const { showConfirm } = useAppDialog();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const identityConnectionsOpen = searchParams.get("identity") === "1";
   const [firstName, setFirstName] = useState(profile.first_name ?? "");
   const [lastName, setLastName] = useState(profile.last_name ?? "");
   const [username, setUsername] = useState(profile.username);
   const [phone, setPhone]       = useState(profile.phone_number ?? "");
   const [playerNum, setPlayerNum] = useState(profile.player_num ?? "");
+  const [editingPlayerNum, setEditingPlayerNum] = useState(false);
   const [savingPlayerNum, setSavingPlayerNum] = useState(false);
   const [ibaPlayerNum, setIbaPlayerNum] = useState("");
   const [claimingIbaPlayerNum, setClaimingIbaPlayerNum] = useState(false);
@@ -4351,7 +4354,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [linkCodeBusy, setLinkCodeBusy] = useState(false);
   const [linkCodeMessage, setLinkCodeMessage] = useState("");
   const [accountCodeInput, setAccountCodeInput] = useState("");
-  const [identityConnectionsOpen, setIdentityConnectionsOpen] = useState(() => new URLSearchParams(window.location.search).get("identity") === "1");
   const [accountCodeCopied, setAccountCodeCopied] = useState(false);
   const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
   const [accountCodeBusy, setAccountCodeBusy] = useState(false);
@@ -4637,6 +4639,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
       return;
     }
     setError(""); setSuccess("Player number updated."); setTimeout(()=>setSuccess(""),2500);
+    setEditingPlayerNum(false);
     if (onProfileRefresh) await onProfileRefresh();
   };
   const claimIbaPlayerNumber = async () => {
@@ -4679,7 +4682,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
     return (
       <div className="settings-page">
         <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
-          <button type="button" className="btn-icon" onClick={() => setIdentityConnectionsOpen(false)} aria-label="Back to Profile"><ArrowLeft size={17}/></button>
+          <button type="button" className="btn-icon" onClick={() => setSearchParams(prev => { const next = new URLSearchParams(prev); next.delete("identity"); return next; }, { replace: true })} aria-label="Back to Profile"><ArrowLeft size={17}/></button>
           <div style={{fontSize:18,fontWeight:800,color:"#F0F0F0"}}>Identity &amp; Connections</div>
         </div>
       <div className="card">
@@ -4818,8 +4821,11 @@ function AccountSettings({ profile, onProfileRefresh }) {
             <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
               <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>Manager-only correction for your own player-number link.</div>
               <div style={{display:"flex",flexDirection:"column",gap:9,alignItems:"stretch"}}>
-                <input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number" style={{textAlign:"center"}}/>
-                <button className="btn-secondary" style={{width:"100%"}} onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+                <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={playerNum} onFocus={()=>setEditingPlayerNum(true)} onChange={e=>setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Your league player number" style={{textAlign:"center"}}/>
+                {editingPlayerNum && <div style={{display:"flex",gap:8}}>
+                  <button className="btn-secondary" style={{flex:1}} onClick={()=>{setPlayerNum(profile.player_num ?? "");setEditingPlayerNum(false);}} disabled={savingPlayerNum}>Cancel</button>
+                  <button className="btn-secondary" style={{flex:1}} onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+                </div>}
               </div>
             </div>
           </div>
@@ -4844,7 +4850,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>Manage your Account Code, connected app accounts, Practice history sharing, and IBA player identity.</div>
-        <button type="button" className="btn-secondary" style={{width:"100%"}} onClick={() => setIdentityConnectionsOpen(true)}>
+        <button type="button" className="btn-secondary" style={{width:"100%"}} onClick={() => setSearchParams(prev => { const next = new URLSearchParams(prev); next.set("identity", "1"); return next; })}>
           Manage Identity &amp; Connections <ChevronRight size={15}/>
         </button>
       </div>
