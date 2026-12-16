@@ -292,3 +292,84 @@ $$;
 
 revoke all on function public.list_account_connection_history_groups(uuid) from public, anon;
 grant execute on function public.list_account_connection_history_groups(uuid) to authenticated;
+
+
+-- Keep the second participant's consent task visible even when the account
+-- connection itself was completed by reciprocal Account Code entry.
+create or replace function public.list_account_connection_tasks()
+returns table(
+  task_id uuid,
+  task_type text,
+  task_status text,
+  connection_id uuid,
+  requested_by uuid,
+  other_profile_id uuid,
+  other_name text,
+  other_username text,
+  match_count integer,
+  history_preview jsonb,
+  direction text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with visible_connections as (
+    select c.*, false as consent_only
+    from public.account_connections c
+    where (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+      and c.status = 'pending'
+    union all
+    select c.*, true as consent_only
+    from public.account_connections c
+    where (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+      and c.status = 'connected'
+      and exists (
+        select 1 from public.account_connection_history_groups g
+        where g.connection_id = c.id
+          and g.shared_at is null
+          and (
+            ((select auth.uid()) = c.requested_by and not g.requester_approved)
+            or ((select auth.uid()) <> c.requested_by and not g.recipient_approved)
+          )
+      )
+  )
+  select c.id, 'connection'::text,
+    case when c.consent_only then 'history_consent' else c.status end,
+    c.id, c.requested_by,
+    case when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end,
+    coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username),
+    p.username,
+    coalesce((
+      select sum(cardinality(g.match_ids))::integer
+      from public.account_connection_history_groups g
+      where g.connection_id = c.id and g.shared_at is null
+    ), c.history_match_count, 0),
+    coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'identity_key', g.identity_key,
+        'identity_name', g.identity_name,
+        'match_count', cardinality(g.match_ids),
+        'requester_approved', g.requester_approved,
+        'recipient_approved', g.recipient_approved,
+        'examples', '[]'::jsonb
+      ) order by g.identity_name)
+      from public.account_connection_history_groups g
+      where g.connection_id = c.id and g.shared_at is null
+    ), '[]'::jsonb),
+    case
+      when c.consent_only then 'incoming'
+      when c.requested_by = (select auth.uid()) then 'outgoing'
+      else 'incoming'
+    end,
+    c.created_at
+  from visible_connections c
+  join public.profiles p on p.id = case
+    when c.profile_low_id = (select auth.uid()) then c.profile_high_id else c.profile_low_id end
+  order by c.created_at desc;
+$$;
+
+revoke all on function public.list_account_connection_tasks() from public, anon;
+grant execute on function public.list_account_connection_tasks() to authenticated;
