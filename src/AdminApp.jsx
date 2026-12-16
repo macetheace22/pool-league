@@ -4642,7 +4642,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
       <div className="card">
         <div className="card__title">Identity &amp; Connections</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
-          Manage account connections, prior Practice history, and (if applicable) your official IBA player identity here. Account Code verifies the account-to-account connection; an IBA roster-issued code separately verifies the official league player number.
+          This is your one account connection area. Your Account Code connects you with another player's app account and Practice history. If you play in the IBA league, your captain can also verify your official player record here on the same account. Practice-only accounts do not need an IBA player identity.
         </div>
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your Account Code</div>
         <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Enter the other player's Account Code. If you're also linking your IBA league identity, enter your official player number below. The number is verified against the IBA player record and your profile name; practice-only accounts can leave it blank.</div>
@@ -4659,7 +4659,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         </button>
         <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
           <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
-          We have played Practice matches before. Include likely prior matches for grouped review. Names are only candidate clues; they do not automatically identify or share a match.
+          We have played Practice matches before. Look for likely prior matches and ask the other person to confirm the identity groups before sharing.
         </label>
         {accountCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{accountCodeMessage}</div>}
         {accountConnectionTasks.length > 0 && <div style={{marginTop:12}}>
@@ -4672,16 +4672,22 @@ function AccountSettings({ profile, onProfileRefresh }) {
                 : "Waiting for their approval"}</div>
               {task.direction === "incoming" && task.match_count > 0 && <>
                 <div style={{marginTop:7,padding:"7px 8px",borderRadius:7,background:"#141414",border:"1px solid #2A2A2A"}}>
-                  <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible prior matches to review</div>
-                  {(task.history_preview ?? []).slice(0,5).map(match => <div key={match.practice_game_id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10.5,color:"#999",padding:"3px 0"}}>
-                    <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{match.opponent_name || "Practice opponent"} · {match.played_at ? new Date(match.played_at).toLocaleDateString() : "Date unavailable"}</span>
-                    <span style={{flexShrink:0,color:"#C8C8C8",fontVariantNumeric:"tabular-nums"}}>{match.my_score ?? 0}–{match.opponent_score ?? 0}</span>
+                  <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible prior player identities</div>
+                  <div style={{fontSize:10,color:"#888",lineHeight:1.4,marginBottom:6}}>Matches are grouped by the saved opponent identity. Review these groups rather than approving games one at a time.</div>
+                  {(task.history_preview ?? []).map(group => <div key={group.identity_key} style={{padding:"6px 0",borderTop:"1px solid #292929"}}>
+                    <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:11,color:"#D0D0D0"}}>
+                      <strong>{group.identity_name || "Practice opponent"}</strong>
+                      <span style={{flexShrink:0,color:"#A8A8A8"}}>{group.match_count} {group.match_count === 1 ? "match" : "matches"}</span>
+                    </div>
+                    {(group.examples ?? []).map(example => <div key={example.practice_game_id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:10,color:"#888",padding:"3px 0"}}>
+                      <span>{example.played_at ? new Date(example.played_at).toLocaleDateString() : "Date unavailable"}{example.game_type ? ` · ${example.game_type}` : ""}</span>
+                      <span style={{flexShrink:0,color:"#B8B8B8",fontVariantNumeric:"tabular-nums"}}>{example.my_score ?? 0}–{example.opponent_score ?? 0}</span>
+                    </div>)}
                   </div>)}
-                  {task.match_count > 5 && <div style={{fontSize:10,color:"#777",marginTop:3}}>And {task.match_count - 5} more match(es)</div>}
                 </div>
                 <label style={{display:"flex",gap:7,alignItems:"center",fontSize:11,color:"#B8B8B8",marginTop:7}}>
                   <input type="checkbox" checked={!!shareHistoryChoices[task.connection_id]} onChange={e=>setShareHistoryChoices(current=>({...current,[task.connection_id]:e.target.checked}))} />
-                  Also share these prior matches
+                  Confirm and share these prior identity groups
                 </label>
               </>}
             </div>
