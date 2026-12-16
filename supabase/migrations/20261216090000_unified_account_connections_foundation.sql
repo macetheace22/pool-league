@@ -553,19 +553,10 @@ begin
 
     -- Name matches are candidate discovery only. No history becomes visible
     -- until the same connection approval that accepts this request.
-    select coalesce(array_agg(o.id order by o.created_at, o.id), '{}')
-      into v_new_opponent_ids
-    from public.practice_opponents o
-    where o.created_by in (v_me, v_other)
-      and o.linked_profile_id is null
-      and lower(trim(o.name)) = lower(
-        case when o.created_by = v_me then v_other_name else v_me_name end
-      )
-      and exists (
-        select 1 from public.practice_games g
-        where g.opponent_id = o.id and g.created_by = o.created_by
-          and g.practice_type = 'opponent'
-      );
+    -- Do not auto-associate legacy manual opponent rows by name. Names are
+    -- candidate clues, not identity proof. Already-linked manual opponents
+    -- were preserved by the migration backfill; any unlinked manual history
+    -- must remain private until an explicit match-level review is implemented.
 
     -- A unique active IBA player number can identify a historical opponent
     -- from either creator direction. It does not independently grant access.
