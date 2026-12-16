@@ -41,6 +41,40 @@ export async function isBootstrapNeeded() {
   return !!data;
 }
 
+export async function claimInviteCode(code) {
+  const { data, error } = await supabase.rpc("claim_invite_code", { p_code: code });
+  if (error?.message?.includes("PLAYER_ALREADY_CLAIMED")) {
+    return { error: "This roster player number is already linked to another account. Ask your captain to verify the roster entry. If the existing account link is wrong, the league manager will need to resolve that exceptional conflict." };
+  }
+  if (error?.message?.includes("PLAYER_NUMBER_ALREADY_LINKED")) {
+    return { error: "Your account is already linked to a different player number. Ask your captain for the player-specific invite code for your correct roster entry." };
+  }
+  if (error?.message?.includes("PLAYER_NAME_MISMATCH")) {
+    return { error: "The first and last name on your profile do not match the IBA player record for this invite code. Update your profile name or ask your captain/league manager to correct an inaccurate roster name." };
+  }
+  if (error?.message?.includes("PROFILE_FULL_NAME_REQUIRED")) {
+    return { error: "Add your first and last name in Profile before redeeming a player invite code." };
+  }
+  if (error) return { error: error.message };
+  return { role: data?.[0]?.role, team_id: data?.[0]?.team_id, player_num: data?.[0]?.player_num ?? null };
+}
+
+export async function createPracticePlayerInviteCode(playerNum) {
+  const normalizedPlayerNum = String(playerNum ?? "").trim();
+  if (!normalizedPlayerNum) return { error: "A league player number is required." };
+  const { data, error } = await supabase.rpc("create_practice_player_invite_code", {
+    p_player_num: normalizedPlayerNum,
+  });
+  if (error) {
+    const message = error.message ?? "";
+    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };
+    if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
+    if (message.includes("NOT_AUTHORIZED")) return { error: "You are not authorized to issue this IBA player invite." };
+    return { error: "The invite code could not be created. Please try again." };
+  }
+  return { code: data };
+}
+
 export async function signInWithGoogle(redirectTo) {
   const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
   return !error;
@@ -4193,12 +4227,10 @@ export async function updateTrackRack(rackId, updates) {
  */
 export async function submitAccountConnection({
   accountCode = "",
-  ibaPlayerNum = "",
   hasExistingHistory = false,
 } = {}) {
   const { data, error } = await supabase.rpc("submit_account_connection", {
-    p_account_code: String(accountCode ?? "").trim().toUpperCase() || null,
-    p_iba_player_num: String(ibaPlayerNum ?? "").trim() || null,
+    p_account_code: String(accountCode ?? "").trim().toUpperCase(),
     p_has_existing_history: !!hasExistingHistory,
   });
   if (error) return { error: error.message || "CONNECTION_SUBMISSION_FAILED" };
