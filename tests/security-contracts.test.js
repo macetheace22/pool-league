@@ -2002,6 +2002,31 @@ describe("unified account and practice participant contracts", () => {
     expect(backfill).not.toContain("g.created_by =");
   });
 
+  it("separates participant identity from cross-account history visibility", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    expect(migration).toContain("history_shared_at timestamptz");
+    expect(migration).toContain("legacy_practice_game_ids uuid[]");
+    expect(migration).toContain("practice_games.created_by = (select auth.uid()) or p.history_shared_at is not null");
+    expect(migration).toContain("Approval grants both participants visibility for the exact grouped matches.");
+    expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_other)");
+    expect(migration).toContain("g.opponent_player_num = (select p.player_num from public.profiles p where p.id = v_me)");
+    expect(migration).toContain("count(distinct g.id)");
+    expect(migration).toContain("Never infer identity from a display name. A unique verified IBA player number may establish identity, but not sharing permission.");
+  });
+
+  it("does not allow unshared identified participants to read, edit, or delete legacy matches", () => {
+    const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
+    const selectStart = migration.lastIndexOf("create policy practice_games_select_participant");
+    const selectEnd = migration.indexOf(";", selectStart);
+    const selectPolicy = migration.slice(selectStart, selectEnd);
+    expect(selectPolicy).toContain("p.history_shared_at is not null");
+    const updateStart = migration.indexOf("create policy practice_games_update_participant");
+    const deleteStart = migration.indexOf("create policy practice_games_delete_participant");
+    const writePolicies = migration.slice(updateStart, migration.indexOf("-- Creator-write compatibility", deleteStart));
+    expect(writePolicies).toContain("p.history_shared_at is not null");
+    expect(writePolicies).toContain("practice_games.created_by = (select auth.uid())");
+  });
+
   it("stores match participants separately from creator audit metadata", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(migration).toContain("create table if not exists public.practice_match_participants");
