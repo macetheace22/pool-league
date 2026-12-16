@@ -156,6 +156,19 @@ export function Home() {
   const [recentActivityView, setRecentActivityView] = useState("preview");
   const [expandedRecentActivityKey, setExpandedRecentActivityKey] = useState(null);
   const [accountTasks, setAccountTasks] = useState([]);
+  const [identitySetupDismissed, setIdentitySetupDismissed] = useState(false);
+
+  // Show this one-time onboarding reminder only for accounts created after
+  // the Identity & Connections experience is introduced. Keep acknowledgement
+  // per account on this device so it does not reappear on subsequent visits.
+  const identitySetupStorageKey = profile?.id ? `iba-identity-setup-reviewed:${profile.id}` : null;
+  const identitySetupEligible = !!profile?.created_at &&
+    new Date(profile.created_at).getTime() >= new Date("2026-12-16T00:00:00Z").getTime();
+
+  useEffect(() => {
+    if (!identitySetupStorageKey) return;
+    setIdentitySetupDismissed(localStorage.getItem(identitySetupStorageKey) === "true");
+  }, [identitySetupStorageKey]);
 
   useEffect(() => {
     if (!profile) return;
@@ -247,6 +260,27 @@ export function Home() {
       <PageHeader title="Home" subtitle={profile ? `Welcome, ${[profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username}` : undefined} hideBack />
       <div className="tab-content" style={showOpenPracticeIndicator ? { paddingBottom: "calc(210px + env(safe-area-inset-bottom, 0px))" } : undefined}>
         {homeLoading ? <Loader /> : <>
+        {identitySetupEligible && !identitySetupDismissed && (
+          <DashCard icon={Users} title="Finish Setting Up Your Account">
+            <div className="match-row" style={{alignItems:"center",gap:10}}>
+              <div style={{minWidth:0,flex:1}}>
+                <div className="match-row__meta" style={{whiteSpace:"normal",lineHeight:1.5}}>
+                  Review your Account Code and connection options. Connecting another player is optional, and an IBA Player ID is only needed if you play in the IBA league.
+                </div>
+              </div>
+            </div>
+            <button type="button" className="btn-primary" onClick={() => navigate("/me?identity=1")}>
+              Review Identity &amp; Connections <ChevronRight size={15}/>
+            </button>
+            <button type="button" className="link-btn" onClick={() => {
+              if (identitySetupStorageKey) localStorage.setItem(identitySetupStorageKey, "true");
+              setIdentitySetupDismissed(true);
+            }}>
+              I’ve reviewed this
+            </button>
+          </DashCard>
+        )}
+
         {accountTasks.length > 0 && (
           <DashCard icon={Users} title="Account Connections">
             {accountTasks.map(task => (
