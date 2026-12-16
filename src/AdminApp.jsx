@@ -4690,17 +4690,21 @@ function AccountSettings({ profile, onProfileRefresh }) {
           <div style={{fontSize:25,fontWeight:800,letterSpacing:3,color:"#F0F0F0",fontVariantNumeric:"tabular-nums",marginBottom:12}}>{profile.account_code || "Available after migration"}</div>
           {profile.account_code && <button type="button" className="btn-secondary" style={{width:"100%"}} onClick={copyAccountCode} aria-live="polite">{accountCodeCopied ? <><Check size={15}/> Copied!</> : <><Copy size={15}/> Copy Account Code</>}</button>}
         </div>
-        <div className="field" style={{marginTop:10}}>
-          <Label>Other player's Account Code</Label>
-          <input className="input" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" />
+        <div style={{marginTop:10,padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
+          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:9}}>OTHER PLAYER'S ACCOUNT CODE</div>
+          <div style={{padding:"12px",border:"1px solid #2E2E2E",borderRadius:10,background:"#121212",display:"flex",flexDirection:"column",alignItems:"center",gap:9}}>
+            <input className="input" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" style={{textAlign:"center",textTransform:"uppercase",maxWidth:"100%"}} />
+            {accountCodeInput.trim() && <>
+              <button className="btn-secondary" style={{width:"100%"}} onClick={connectAccountByCode} disabled={accountCodeBusy}>
+                {accountCodeBusy?"Submitting…":"Connect Account"}
+              </button>
+              <label style={{display:"flex",flexDirection:"column",alignItems:"center",gap:7,maxWidth:300,fontSize:11.5,color:"#B8B8B8",lineHeight:1.45,textAlign:"center"}}>
+                <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} />
+                We have played Practice matches before. Look for likely prior matches and ask the other person to confirm the identity groups before sharing.
+              </label>
+            </>}
+          </div>
         </div>
-        <button className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={connectAccountByCode} disabled={!accountCodeInput.trim()||accountCodeBusy}>
-          {accountCodeBusy?"Submitting…":"Connect Account"}
-        </button>
-        <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:11.5,color:"#B8B8B8",marginTop:8}}>
-          <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} style={{marginTop:2}} />
-          We have played Practice matches before. Look for likely prior matches and ask the other person to confirm the identity groups before sharing.
-        </label>
         {accountHistoryPreview && <div style={{marginTop:10,padding:9,border:"1px solid #3A3A3A",borderRadius:8,background:"#141414"}}>
           <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0"}}>Review possible prior Practice history</div>
           <div style={{fontSize:11,color:"#9A9A9A",lineHeight:1.45,marginTop:4}}>These are candidate identity groups, not confirmed matches. No history is shared until both accounts confirm. Review the groups before continuing.</div>
@@ -4753,28 +4757,30 @@ function AccountSettings({ profile, onProfileRefresh }) {
           </div>)}
         </div>}
         <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
-        <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"16px 12px",background:"#141414"}}>
-          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:8}}>YOUR IBA PLAYER ID</div>
-          {profile.player_num ? (
-            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5}}>
-              <div style={{fontSize:20,fontWeight:800,letterSpacing:1,color:"#F0F0F0",fontVariantNumeric:"tabular-nums",marginBottom:8}}>{profile.player_num}</div>
-              <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · This is your league-wide player identity across all teams.
-            </div>
-          ) : (
-            <>
-              <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>
-                If you play in the IBA, enter the Player ID shown on your league roster or ratings. We'll compare it with the imported league record and your profile name. If both match and the ID is unclaimed, we'll connect it automatically. Practice-only players can leave this blank.
-              </div>
-              <div className="field">
-                <Label>IBA Player ID</Label>
-                <div style={{display:"flex",gap:8}}>
-                  <input className="input" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" />
-                  <button className="btn-secondary" onClick={claimIbaPlayerNumber} disabled={!ibaPlayerNum.trim()||claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>
+        <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"14px 12px",background:"#141414",textAlign:"center"}}>
+          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:9}}>YOUR IBA PLAYER ID</div>
+          <div style={{padding:"12px",border:"1px solid #2E2E2E",borderRadius:10,background:"#121212",display:"flex",flexDirection:"column",alignItems:"center",gap:9}}>
+            {profile.player_num ? (
+              <>
+                <div style={{fontSize:25,fontWeight:800,letterSpacing:3,color:"#F0F0F0",fontVariantNumeric:"tabular-nums"}}>{profile.player_num}</div>
+                <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,textAlign:"center"}}>
+                  <span style={{color:"#5FCF9E",fontWeight:700}}>Connected</span> · This is your league-wide player identity across all teams.
                 </div>
-              </div>
-              <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:6}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
-            </>
-          )}
+              </>
+            ) : (
+              <>
+                <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,textAlign:"center",marginBottom:2}}>
+                  If you play in the IBA, enter the Player ID shown on your league roster or ratings. We'll compare it with the imported league record and your profile name. If both match and the ID is unclaimed, we'll connect it automatically. Practice-only players can leave this blank.
+                </div>
+                <div className="field" style={{width:"100%",alignItems:"center"}}>
+                  <Label>IBA Player ID</Label>
+                  <input className="input" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" style={{textAlign:"center",maxWidth:"100%"}} />
+                  {ibaPlayerNum.trim() && <button className="btn-secondary" style={{width:"100%"}} onClick={claimIbaPlayerNumber} disabled={claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>}
+                </div>
+                <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:2,textAlign:"center"}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
+              </>
+            )}
+          </div>
         </div>
         {!profile.player_num && <details style={{marginTop:10}}>
           <summary style={{fontSize:11.5,color:"#B8B8B8",cursor:"pointer"}}>Need help verifying your IBA identity?</summary>
@@ -4787,15 +4793,15 @@ function AccountSettings({ profile, onProfileRefresh }) {
             {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
           </div>
         </details>}
-        {(profile.role === "manager" || profile.role === "captain") && (
-          <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
-            <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Issue an IBA player linking code</div>
-            <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:8}}>For a player already on an IBA roster who needs to connect their existing player identity to their own account. This does not connect two accounts or share Practice history by itself.</div>
-            {linkingLeaguePlayers.length === 0 ? <div className="dash-empty">No unlinked players on the rosters you manage.</div> :
-              linkingLeaguePlayers.map(player => {
+        {(profile.role === "manager" || profile.role === "captain") && linkingLeaguePlayers.length > 0 && (
+          <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #2A2A2A"}}>
+            <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
+              <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:8}}>ISSUE AN IBA PLAYER LINKING CODE</div>
+              <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,textAlign:"center",marginBottom:10}}>For a player already on an IBA roster who needs to connect their existing player identity to their own account. This does not connect two accounts or share Practice history by itself.</div>
+              {linkingLeaguePlayers.map(player => {
                 const key = String(player.num);
                 return <div key={key} className="list-row">
-                  <div className="list-row__body">
+                  <div className="list-row__body" style={{textAlign:"left"}}>
                     <span className="list-row__name">{player.name}</span>
                     <span className="list-row__sub">Player {player.num} · {player.teamName}</span>
                   </div>
@@ -4803,15 +4809,19 @@ function AccountSettings({ profile, onProfileRefresh }) {
                     ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
                     : <button className="btn-icon" onClick={() => createIbaPlayerInvite(player)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
                 </div>;
-              })
-            }
+              })}
+            </div>
           </div>
         )}
         {profile.role === "manager" && (
-          <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #2A2A2A"}}>
-            <div style={{fontSize:10.5,color:"#6A6A6A",marginBottom:6}}>Manager-only correction for your own player-number link.</div>
-            <div className="field"><input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number"/></div>
-            <button className="btn-secondary" onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+          <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #2A2A2A"}}>
+            <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
+              <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>Manager-only correction for your own player-number link.</div>
+              <div style={{display:"flex",flexDirection:"column",gap:9,alignItems:"stretch"}}>
+                <input className="input" value={playerNum} onChange={e=>setPlayerNum(e.target.value)} placeholder="Your league player number" style={{textAlign:"center"}}/>
+                <button className="btn-secondary" style={{width:"100%"}} onClick={savePlayerNum} disabled={savingPlayerNum||playerNum.trim()===(profile.player_num ?? "")}>{savingPlayerNum?"Saving…":"Save Player Number"}</button>
+              </div>
+            </div>
           </div>
         )}
       </div>
