@@ -251,12 +251,20 @@ begin
     from public.practice_opponents o
     where o.id = new.opponent_id and o.created_by = new.created_by;
 
-    if v_linked_profile_id is not null and v_linked_profile_id <> new.created_by then
+    if v_linked_profile_id is not null and v_linked_profile_id <> new.created_by
+       and exists (
+         select 1 from public.account_connections c
+         where c.status = 'connected'
+           and new.created_by in (c.profile_low_id, c.profile_high_id)
+           and v_linked_profile_id in (c.profile_low_id, c.profile_high_id)
+       ) then
       if new.shared_with_profile_id is null then
         new.shared_with_profile_id := v_linked_profile_id;
       elsif new.shared_with_profile_id <> v_linked_profile_id then
         raise exception 'PRACTICE_OPPONENT_PARTICIPANT_MISMATCH';
       end if;
+    else
+      new.shared_with_profile_id := null;
     end if;
   end if;
   return new;
@@ -267,6 +275,74 @@ drop trigger if exists practice_game_attach_connected_opponent on public.practic
 create trigger practice_game_attach_connected_opponent
 before insert on public.practice_games
 for each row execute function public.attach_connected_practice_opponent();
+
+
+-- Legacy sharing columns remain for current app readers, but they are no
+-- longer a user-controlled permission switch. New matches are shared only
+-- when the opponent is already connected; backfilled history is shared only
+-- by the private consent RPC below.
+create or replace function private.guard_practice_game_connection_share()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.shared_with_profile_id is null then return new; end if;
+
+  if tg_op = 'UPDATE'
+     and new.shared_with_profile_id is distinct from old.shared_with_profile_id
+     and coalesce(current_setting('app.account_history_share_authorized', true), 'false') <> 'true' then
+    raise exception 'PRACTICE_HISTORY_SHARE_REQUIRES_ACCOUNT_CONSENT'
+      using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.account_connections c
+    where c.status = 'connected'
+      and new.created_by in (c.profile_low_id, c.profile_high_id)
+      and new.shared_with_profile_id in (c.profile_low_id, c.profile_high_id)
+  ) then
+    raise exception 'PRACTICE_PARTICIPANTS_MUST_BE_CONNECTED'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function private.guard_practice_game_connection_share() from public, anon, authenticated;
+drop trigger if exists practice_game_guard_connection_share on public.practice_games;
+create trigger practice_game_guard_connection_share
+before insert or update of shared_with_profile_id on public.practice_games
+for each row execute function private.guard_practice_game_connection_share();
+
+create or replace function private.guard_practice_opponent_connection()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.linked_profile_id is not null and new.linked_profile_id <> new.created_by
+     and not exists (
+       select 1 from public.account_connections c
+       where c.status = 'connected'
+         and new.created_by in (c.profile_low_id, c.profile_high_id)
+         and new.linked_profile_id in (c.profile_low_id, c.profile_high_id)
+     ) then
+    raise exception 'PRACTICE_OPPONENT_MUST_BE_CONNECTED'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function private.guard_practice_opponent_connection() from public, anon, authenticated;
+drop trigger if exists practice_opponent_guard_connection on public.practice_opponents;
+create trigger practice_opponent_guard_connection
+before insert or update of linked_profile_id on public.practice_opponents
+for each row execute function private.guard_practice_opponent_connection();
 
 create or replace function public.sync_practice_game_participants()
 returns trigger
@@ -459,6 +535,8 @@ begin
   where c.id = p_connection_id and c.status = 'connected';
   if not found then raise exception 'ACCOUNT_NOT_CONNECTED'; end if;
 
+  perform set_config('app.account_history_share_authorized', 'true', true);
+
   foreach v_opponent_id in array coalesce(v_connection.legacy_opponent_ids, '{}'::uuid[]) loop
     select o.created_by,
       case when o.created_by = v_connection.profile_low_id then v_connection.profile_high_id
@@ -519,6 +597,18 @@ begin
     and d.participant_low_id in (v_connection.profile_low_id, v_connection.profile_high_id)
     and d.participant_high_id in (v_connection.profile_low_id, v_connection.profile_high_id);
 
+  update public.practice_dno_progressions d
+  set history_shared_at = coalesce(d.history_shared_at, now())
+  where d.created_by in (v_connection.profile_low_id, v_connection.profile_high_id)
+    and d.opponent_id is null
+    and d.opponent_player_num = (
+      select p.player_num from public.profiles p
+      where p.id = case when d.created_by = v_connection.profile_low_id
+        then v_connection.profile_high_id else v_connection.profile_low_id end
+    )
+    and d.participant_low_id in (v_connection.profile_low_id, v_connection.profile_high_id)
+    and d.participant_high_id in (v_connection.profile_low_id, v_connection.profile_high_id);
+
   foreach v_game_id in array coalesce(v_connection.legacy_practice_game_ids, '{}'::uuid[]) loop
     select g.created_by,
       case when g.created_by = v_connection.profile_low_id then v_connection.profile_high_id
@@ -546,8 +636,9 @@ begin
         set history_shared_at = coalesce(public.practice_match_participants.history_shared_at, excluded.history_shared_at);
     end if;
   end loop;
+  perform set_config('app.account_history_share_authorized', 'false', true);
 end;
-$$;
+$;
 
 revoke all on function private.share_account_connection_history(uuid) from public, anon, authenticated;
 
