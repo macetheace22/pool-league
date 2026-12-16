@@ -841,6 +841,11 @@ as $$
       select 1 from public.practice_match_participants mine
       where mine.practice_game_id = mp.practice_game_id
         and mine.profile_id = (select auth.uid())
+    )
+    -- Do not disclose the other participant's identity until history is shared.
+    and (
+      mp.profile_id = (select auth.uid())
+      or mp.history_shared_at is not null
     );
 $$;
 
