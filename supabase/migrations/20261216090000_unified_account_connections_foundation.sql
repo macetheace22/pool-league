@@ -237,13 +237,13 @@ from public.practice_games g
 where g.id = mp.practice_game_id
   and g.practice_type = 'opponent'
   and (
-    g.shared_with_profile_id = mp.profile_id
+    g.shared_with_profile_id is not null
     or exists (
       select 1
       from public.practice_opponents o
       where o.id = g.opponent_id
         and o.created_by = g.created_by
-        and o.linked_profile_id = mp.profile_id
+        and o.linked_profile_id is not null
     )
   );
 
