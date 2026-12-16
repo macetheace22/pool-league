@@ -85,6 +85,7 @@ create table if not exists public.account_connections (
   history_match_count integer not null default 0 check (history_match_count >= 0),
   history_requested_by uuid references public.profiles(id) on delete set null,
   history_pending_for uuid references public.profiles(id) on delete set null,
+  history_opt_in_requested_by boolean not null default false,
   constraint account_connections_distinct_profiles
     check (profile_low_id < profile_high_id),
   constraint account_connections_pair_key
@@ -590,9 +591,9 @@ begin
 
   insert into public.account_connections
     (profile_low_id, profile_high_id, requested_by, status,
-     legacy_opponent_ids, legacy_practice_game_ids, history_match_count)
+     legacy_opponent_ids, legacy_practice_game_ids, history_match_count, history_opt_in_requested_by)
   values (v_low, v_high, v_me, 'pending',
-          v_new_opponent_ids, v_new_game_ids, v_new_match_count)
+          v_new_opponent_ids, v_new_game_ids, v_new_match_count, p_has_existing_history)
   on conflict (profile_low_id, profile_high_id) do nothing;
 
   select * into v_existing
@@ -603,7 +604,7 @@ begin
   if v_existing.status = 'pending' and v_existing.requested_by <> v_me then
     -- Reciprocal code entry connects the accounts. Prior history is shared
     -- only when both people independently selected the prior-match option.
-    if p_has_existing_history then
+    if p_has_existing_history and v_existing.history_opt_in_requested_by then
       update public.account_connections c
       set status = 'connected',
           connected_at = now(),
@@ -629,13 +630,15 @@ begin
       update public.account_connections
       set status = 'connected', connected_at = now(),
           legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}',
-          history_match_count = 0, history_pending_for = null, history_requested_by = null
+          history_match_count = 0, history_pending_for = null, history_requested_by = null,
+          history_opt_in_requested_by = false
       where id = v_existing.id
       returning * into v_existing;
     end if;
   elsif v_existing.status = 'pending' and v_existing.requested_by = v_me and p_has_existing_history then
     update public.account_connections c
-    set legacy_opponent_ids = (
+    set history_opt_in_requested_by = true,
+        legacy_opponent_ids = (
           select coalesce(array_agg(distinct x), '{}')
           from unnest(coalesce(c.legacy_opponent_ids, '{}') || v_new_opponent_ids) x
         ),
@@ -654,7 +657,8 @@ begin
     returning * into v_existing;
   elsif v_existing.status = 'pending' and v_existing.requested_by = v_me and not p_has_existing_history then
     update public.account_connections
-    set legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}', history_match_count = 0
+    set legacy_opponent_ids = '{}', legacy_practice_game_ids = '{}', history_match_count = 0,
+        history_opt_in_requested_by = false
     where id = v_existing.id
     returning * into v_existing;
   elsif v_existing.status = 'connected' and p_has_existing_history
