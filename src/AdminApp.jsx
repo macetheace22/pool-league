@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import {
   Users, ChevronDown, ChevronUp, Plus, Trash2,
   Check, AlertCircle, Edit2, X, Settings, LogOut,
-  Key, Eye, EyeOff, Copy, ChevronRight, Star, ArrowLeftRight
+  Key, Eye, EyeOff, Copy, ChevronRight, Star, ArrowLeftRight, ArrowLeft
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import * as db from "./db";
@@ -4679,16 +4679,12 @@ function AccountSettings({ profile, onProfileRefresh }) {
     return (
       <div className="settings-page">
         <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
-          <button type="button" className="btn-icon" onClick={() => setIdentityConnectionsOpen(false)} aria-label="Back to Profile"><ArrowLeftRight size={17}/></button>
+          <button type="button" className="btn-icon" onClick={() => setIdentityConnectionsOpen(false)} aria-label="Back to Profile"><ArrowLeft size={17}/></button>
           <div style={{fontSize:18,fontWeight:800,color:"#F0F0F0"}}>Identity &amp; Connections</div>
         </div>
-              <div className="card">
-        <div className="card__title">Identity &amp; Connections</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:9}}>
-          This is your one account connection area. Your Account Code connects you with another player's app account and Practice history. If you play in the IBA league, enter your own IBA Player ID below to connect your official player record to this account. Practice-only accounts do not need an IBA player identity.
-        </div>
-        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:6}}>Your Account Code</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Enter the other player's Account Code to connect your app accounts. If you play in the IBA league, connect your own Player ID in the IBA section below. Practice-only accounts can skip that step.</div>
+      <div className="card">
+        <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:8}}>Account Connections</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Connect another player's app account. IBA Player ID linking is separate and optional.</div>
         <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"16px 12px",background:"#141414",textAlign:"center",marginBottom:12}}>
           <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:8}}>YOUR ACCOUNT CODE</div>
           <div style={{fontSize:25,fontWeight:800,letterSpacing:3,color:"#F0F0F0",fontVariantNumeric:"tabular-nums",marginBottom:12}}>{profile.account_code || "Available after migration"}</div>
