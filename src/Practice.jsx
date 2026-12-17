@@ -1154,18 +1154,20 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const [saving, setSaving] = useState(false);
   const [editingOpponentId, setEditingOpponentId] = useState(null);
   const [editFirstName, setEditFirstName] = useState("");
-  const [editLastName, setEditLastName] = useState("");  const [editMessage, setEditMessage] = useState("");
+  const [editLastName, setEditLastName] = useState("");
+  const [editMessage, setEditMessage] = useState("");
   const [removeMessage, setRemoveMessage] = useState("");
   const [createMessage, setCreateMessage] = useState("");
   const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
 
-  const refreshConnectedPracticeOpponents = async () => {
-    const [connected, existing, tasks] = await Promise.all([
-      db.listMyConnectedAccounts(),
-      db.listMyPracticeOpponents(profile.id),
-      db.listAccountConnectionTasks(),
-    ]);
-    const linkedRows = await Promise.all((connected ?? []).map(account => Promise.all((connected ?? []).map(account =>
+  useEffect(() => {
+    if (!profile?.id) { setMyOpponents([]); return; }
+    let cancelled = false;
+    const loadOpponents = async () => {
+      try {
+        const existing = await db.listMyPracticeOpponents(profile.id);
+        const connected = await db.listMyConnectedAccounts();
+        const connectedRows = await Promise.all((connected ?? []).map(account =>
           db.getOrCreateConnectedPracticeOpponent(account.profile_id).catch(() => null)
         ));
         const byId = new Map((existing ?? []).map(row => [String(row.id), row]));
