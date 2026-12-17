@@ -4631,6 +4631,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Connect another player's app account. IBA Player ID linking is separate and optional.</div>
         <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"16px 12px",background:"#141414",textAlign:"center",marginBottom:12}}>
           <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:8}}>YOUR ACCOUNT CODE</div>
+          <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>This does not connect two accounts or share Practice history by itself.</div>
           <div style={{fontSize:25,fontWeight:800,letterSpacing:3,color:"#F0F0F0",fontVariantNumeric:"tabular-nums",marginBottom:12}}>{profile.account_code || "Available after migration"}</div>
           {profile.account_code && <button type="button" className="btn-secondary" style={{width:"100%"}} onClick={copyAccountCode} aria-live="polite">{accountCodeCopied ? <><Check size={15}/> Copied!</> : <><Copy size={15}/> Copy Account Code</>}</button>}
         </div>
