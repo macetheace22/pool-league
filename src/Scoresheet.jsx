@@ -814,7 +814,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
         </div>
       )}
 
-      {events && (
+      {events?.length > 0 && (
         <div className="practice-scoresheet__section">
           <div className="practice-scoresheet__section-title">Track a Rack details</div>
           {events.length === 0 ? <div className="practice-scoresheet__empty">No shot-level details were recorded for this session.</div> : (
