@@ -11,7 +11,7 @@ import { useActiveSession } from "./ActiveSessionContext";
 import { isResumablePracticeSession } from "./activeSessionUtils";
 import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
-import { allocateDnoProgressionShares, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, groupPracticeHistoryEntries, practiceOpponentNet } from "./practiceOpponentShortcuts";
+import { allocateDnoProgressionShares, calculatePracticeNetWinnings, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, groupPracticeHistoryEntries, practiceOpponentNet } from "./practiceOpponentShortcuts";
 import { formatPracticeHistoryDate, shouldShowSeparateGameRecord } from "./practiceHistory";
 import { nextDnoWagerAmount, prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
 
@@ -865,6 +865,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     finally { setExportingPractice(false); }
   };
   const dnoShares = allocateDnoProgressionShares(history ?? []);
+  const practiceNetWinnings = calculatePracticeNetWinnings(history ?? []);
   // DNO unfinished matches are resumed from the single progression entry,
   // which opens the saved match automatically when one exists. Do not show
   // the same match again in the generic unfinished-practice card.
