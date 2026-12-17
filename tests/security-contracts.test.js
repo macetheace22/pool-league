@@ -2151,3 +2151,52 @@ describe("unified Account Code connection consent", () => {
     expect(db).toContain('supabase.rpc("respond_account_connection"');
   });
 });
+
+
+describe("Practice scoring and idempotent finalization regression", () => {
+  it("uses a stable submission key so a save retry returns the existing result row", () => {
+    const migration = read("supabase/migrations/20261217150000_practice_scoring_idempotent_finalization.sql");
+    const db = read("src/db.js");
+    const practice = read("src/Practice.jsx");
+    expect(migration).toContain("add column if not exists submission_key uuid");
+    expect(migration).toContain("practice_game_results_submission_key");
+    expect(migration).toContain("and submission_key = p_submission_key");
+    expect(db).toContain("p_submission_key: submissionKey");
+    expect(practice).toContain("pendingFinalizationRef.current = pending");
+    expect(practice).toContain("pending?.submissionKey ?? crypto.randomUUID()");
+    expect(practice).toContain("Retry Match Completion");
+    expect(practice).toContain("pending?.saved ?? null");
+  });
+
+  it("allows overshoot and applies the IBA target and simultaneous-target winner rules", () => {
+    const migration = read("supabase/migrations/20261217150000_practice_scoring_idempotent_finalization.sql");
+    const finish = migration.slice(migration.indexOf("create or replace function public.finish_practice_game"));
+    expect(finish).toContain("v_parent.my_score, 0) >= coalesce(v_my_target");
+    expect(finish).toContain("v_parent.opponent_score, 0) >= coalesce(v_opponent_target");
+    expect(finish).toContain("if v_my_reached and v_opponent_reached then");
+    expect(finish).toContain("order by r.game_number desc");
+    expect(finish).toContain("v_winner := v_last_game_winner");
+    expect(finish).not.toMatch(/least\s*\(\s*v_parent\.(my_score|opponent_score)/i);
+  });
+
+  it("authorizes shared match finalization through the exact consented participant rows", () => {
+    const migration = read("supabase/migrations/20261217150000_practice_scoring_idempotent_finalization.sql");
+    const finish = migration.slice(migration.indexOf("create or replace function public.finish_practice_game"));
+    expect(finish).toContain("security definer");
+    expect(finish).toContain("mp.practice_game_id = g.id");
+    expect(finish).toContain("mp.profile_id = auth.uid()");
+    expect(finish).toContain("mp.history_shared_at is not null");
+    expect(finish).toContain("grant execute on function public.finish_practice_game(uuid) to authenticated");
+  });
+
+  it("keeps DNO progression owner-relative and active after a loss until explicitly ended", () => {
+    const migration = read("supabase/migrations/20261217150000_practice_scoring_idempotent_finalization.sql");
+    const finish = migration.slice(migration.indexOf("create or replace function public.finish_practice_game"));
+    expect(finish).toContain("v_parent.created_by = v_progression.created_by and v_winner = 'me'");
+    expect(finish).toContain("v_parent.created_by <> v_progression.created_by and v_winner = 'opponent'");
+    expect(finish).toContain("when v_dno_before < 0 then v_dno_before * 2");
+    expect(finish).toContain("when v_dno_before > 0 then 0");
+    expect(finish).not.toContain("v_progression_ended := true");
+    expect(finish).toContain("set current_earned = v_dno_after,");
+  });
+});
