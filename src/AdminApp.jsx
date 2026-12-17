@@ -1825,16 +1825,18 @@ function MyStatsPage({ profile }) {
       <PageHeader title="My Stats" />
       <div className="tab-content">
         <div className="card" style={{marginBottom:14}}>
-          <div className="card__title" style={{textAlign:"center"}}>Net Practice Winnings</div>
-          <div style={{fontSize:22,fontWeight:900,letterSpacing:"-0.4px",textAlign:"center",color:practiceNetWinnings > 0 ? "#5FCF9E" : practiceNetWinnings < 0 ? "#F87171" : "#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
-          <div style={{display:"flex",justifyContent:"center",gap:22,marginTop:8,flexWrap:"wrap"}}>
-            <div style={{textAlign:"center"}}>
-              <div style={{fontSize:10,color:"#8A8A8A"}}>Match Record</div>
-              <div style={{fontSize:13,fontWeight:800,fontVariantNumeric:"tabular-nums"}}>{practiceRecords.matchWins}–{practiceRecords.matchLosses}</div>
+          <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.35fr) repeat(2,minmax(0,1fr))",gap:8,alignItems:"center"}}>
+            <div style={{textAlign:"center",minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Net Practice Winnings</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#E0E0E0",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
             </div>
-            <div style={{textAlign:"center"}}>
-              <div style={{fontSize:10,color:"#8A8A8A"}}>Game Record</div>
-              <div style={{fontSize:13,fontWeight:800,fontVariantNumeric:"tabular-nums"}}>{practiceRecords.gameWins}–{practiceRecords.gameLosses}</div>
+            <div style={{textAlign:"center",minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Match Record</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.matchWins}–{practiceRecords.matchLosses}</div>
+            </div>
+            <div style={{textAlign:"center",minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Game Record</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.gameWins}–{practiceRecords.gameLosses}</div>
             </div>
           </div>
         </div>
