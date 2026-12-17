@@ -4350,9 +4350,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [showPw2, setShowPw2] = useState(false);
   const [error, setError]     = useState("");
   const [success, setSuccess] = useState("");
-  const [linkCode, setLinkCode] = useState("");
-  const [linkCodeBusy, setLinkCodeBusy] = useState(false);
-  const [linkCodeMessage, setLinkCodeMessage] = useState("");
   const [accountCodeInput, setAccountCodeInput] = useState("");
   const [accountCodeCopied, setAccountCodeCopied] = useState(false);
   const [accountCodeHasHistory, setAccountCodeHasHistory] = useState(false);
@@ -4362,9 +4359,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [accountConnectionTasks, setAccountConnectionTasks] = useState([]);
   const [shareHistoryChoices, setShareHistoryChoices] = useState({});
   const [requestHistoryGroupChoices, setRequestHistoryGroupChoices] = useState([]);
-  const [linkingLeaguePlayers, setLinkingLeaguePlayers] = useState([]);
-  const [generatedLinkCodes, setGeneratedLinkCodes] = useState({});
-  const [generatingLinkCode, setGeneratingLinkCode] = useState("");
 
   const [trackRackPreferences, setTrackRackPreferences] = useState({ trackingProfile: "standard", settings: getTrackARackPresetSettings("standard") });
   const [trackRackPreferencesLoading, setTrackRackPreferencesLoading] = useState(true);
@@ -4405,42 +4399,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
   useEffect(() => { refreshAccountConnectionTasks(); }, [profile.id]);
 
   const captainTeamIds = getCaptainTeamIds(profile);
-  useEffect(() => {
-    let cancelled = false;
-    const loadEligibleLeaguePlayers = async () => {
-      if (profile.role !== "manager" && profile.role !== "captain") {
-        setLinkingLeaguePlayers([]);
-        return;
-      }
-      const teams = await db.listAllTeamsWithContext().catch(() => []);
-      const eligibleTeams = (teams ?? []).filter(team =>
-        !team.isBye && team.isActiveSeason &&
-        (profile.role === "manager" || captainTeamIds.includes(team.id))
-      );
-      const rosters = await Promise.all(eligibleTeams.map(async team => ({
-        team,
-        players: await db.listRosterForTeam(team.id).catch(() => []),
-      })));
-      const byNumber = new Map();
-      rosters.forEach(({ team, players }) => players.filter(player => !player.hasAccount).forEach(player => {
-        if (!byNumber.has(String(player.num))) byNumber.set(String(player.num), { ...player, teamName: team.name });
-      }));
-      if (!cancelled) setLinkingLeaguePlayers([...byNumber.values()]);
-    };
-    void loadEligibleLeaguePlayers();
-    return () => { cancelled = true; };
-  }, [profile.id, profile.role, captainTeamIds.join("|")]);
-
-  const createIbaPlayerInvite = async player => {
-    const key = String(player.num);
-    setGeneratingLinkCode(key);
-    setAccountCodeMessage("");
-    const result = await db.createPracticePlayerInviteCode(player.num);
-    setGeneratingLinkCode("");
-    if (result.code) setGeneratedLinkCodes(current => ({ ...current, [key]: result.code }));
-    else setAccountCodeMessage(result.error || "The IBA player invite could not be created.");
-  };
-
   const connectAccountByCode = async () => {
     if (!accountCodeInput.trim()) return;
     setAccountCodeBusy(true);
@@ -4505,23 +4463,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
         : "";
     setAccountCodeMessage(connectionMessage);
     await refreshAccountConnectionTasks();
-  };
-
-  const redeemIbaInviteCode = async () => {
-    if (!linkCode.trim()) return;
-    setLinkCodeBusy(true);
-    setLinkCodeMessage("");
-    const result = await db.claimInviteCode(linkCode.trim());
-    setLinkCodeBusy(false);
-    if (result.error) {
-      setLinkCodeMessage(result.error);
-      return;
-    }
-    setLinkCode("");
-    setLinkCodeMessage(result.player_num
-      ? `Official IBA player identity ${result.player_num} verified.`
-      : "IBA invite code redeemed.");
-    if (onProfileRefresh) await onProfileRefresh();
   };
 
   const respondToAccountTask = async (task) => {
@@ -4651,7 +4592,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
       setError(result.reason === "not_found" ? "We couldn't find that IBA Player ID in the league records."
         : result.reason === "already_claimed" ? "That IBA Player ID is already connected to another account. Contact the league manager if this is an error."
         : result.reason === "already_linked" ? "Your account is already connected to a different IBA Player ID."
-        : result.reason === "name_mismatch" ? "Your profile first and last name don't match the imported IBA player record. Check your name or use the verification option below."
+        : result.reason === "name_mismatch" ? "Your profile first and last name don't match the imported IBA player record. Check your name or ask the league manager to correct an inaccurate league record."
         : "We couldn't verify that IBA player identity.");
       return;
     }
@@ -4785,37 +4726,6 @@ function AccountSettings({ profile, onProfileRefresh }) {
             )}
           </div>
         </div>
-        {!profile.player_num && <details style={{marginTop:10}}>
-          <summary style={{fontSize:11.5,color:"#B8B8B8",cursor:"pointer"}}>Need help verifying your IBA identity?</summary>
-          <div className="field" style={{marginTop:8}}>
-            <Label>Captain-issued verification code</Label>
-            <div style={{display:"flex",gap:8}}>
-              <input className="input input--code" value={linkCode} onChange={e=>setLinkCode(e.target.value.toUpperCase())} placeholder="Enter verification code" autoCapitalize="characters" />
-              <button className="btn-secondary" onClick={redeemIbaInviteCode} disabled={!linkCode.trim()||linkCodeBusy}>{linkCodeBusy?"Checking…":"Verify"}</button>
-            </div>
-            {linkCodeMessage && <div className="success-msg" role="status" style={{marginTop:8}}>{linkCodeMessage}</div>}
-          </div>
-        </details>}
-        {(profile.role === "manager" || profile.role === "captain") && linkingLeaguePlayers.length > 0 && (
-          <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #2A2A2A"}}>
-            <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
-              <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:8}}>ISSUE AN IBA PLAYER LINKING CODE</div>
-              <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,textAlign:"center",marginBottom:10}}>For a player already on an IBA roster who needs to connect their existing player identity to their own account. This does not connect two accounts or share Practice history by itself.</div>
-              {linkingLeaguePlayers.map(player => {
-                const key = String(player.num);
-                return <div key={key} className="list-row">
-                  <div className="list-row__body" style={{textAlign:"left"}}>
-                    <span className="list-row__name">{player.name}</span>
-                    <span className="list-row__sub">Player {player.num} · {player.teamName}</span>
-                  </div>
-                  {generatedLinkCodes[key]
-                    ? <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(generatedLinkCodes[key])}>Copy {generatedLinkCodes[key]}</button>
-                    : <button className="btn-icon" onClick={() => createIbaPlayerInvite(player)} disabled={generatingLinkCode === key}>{generatingLinkCode === key ? "…" : "Generate"}</button>}
-                </div>;
-              })}
-            </div>
-          </div>
-        )}
         {profile.role === "manager" && (
           <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #2A2A2A"}}>
             <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
