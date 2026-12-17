@@ -2372,6 +2372,8 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
   };
 
   const savingResultRef = useRef(false);
+  const pendingFinalizationRef = useRef(null);
+  const [pendingFinalization, setPendingFinalization] = useState(false);
   const endingDnoRef = useRef(false);
 
   // Keep both players' live scoreboards synchronized. The database RPCs are
@@ -2567,16 +2569,25 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
     />;
   }
 
-  const saveGameResult = async ({ myPoints = null, oppPoints = null, gameWinner }) => {
+  const saveGameResult = async ({ myPoints = null, oppPoints = null, gameWinner } = {}) => {
     if (savingResultRef.current) return null;
     savingResultRef.current = true;
     setErr("");
     setSavingResult(true);
     try {
-      const saved = await db.recordPracticeGameResult({
-        practiceGameId: session.gameId, myPoints, opponentPoints: oppPoints, winner: gameWinner,
-      });
-      if (!saved) throw new Error("The game result could not be saved. Please retry.");
+      // If the result row was committed but finalization failed, reuse that
+      // exact submission and skip the insert. The database key is a second
+      // line of defense against a repeated request or a lost response.
+      let pending = pendingFinalizationRef.current;
+      let saved = pending?.gameId === session.gameId ? pending.saved : null;
+      if (!saved) {
+        const submissionKey = crypto.randomUUID();
+        saved = await db.recordPracticeGameResult({
+          practiceGameId: session.gameId, myPoints, opponentPoints: oppPoints,
+          winner: gameWinner, submissionKey,
+        });
+        if (!saved) throw new Error("The game result could not be saved. Please retry.");
+      }
 
       const myScoreAfter = Number(saved.my_score ?? 0);
       const opponentScoreAfter = Number(saved.opponent_score ?? 0);
@@ -2591,11 +2602,18 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       if (matchTargetReached) {
         completed = await db.finishPracticeGame(session.gameId);
         if (!completed?.completed_at) {
-          throw new Error("The game score was saved, but the completed match could not be finalized. Refresh Practice and try again.");
+          pendingFinalizationRef.current = { gameId: session.gameId, saved };
+          setPendingFinalization(true);
+          throw new Error("The game score was saved. Retry match completion; the game will not be recorded again.");
         }
+        pendingFinalizationRef.current = null;
+        setPendingFinalization(false);
         completedWinner = session.viewerPerspective === "shared" && completed.winner
           ? (completed.winner === "me" ? "opponent" : "me")
           : completed.winner;
+      } else {
+        pendingFinalizationRef.current = null;
+        setPendingFinalization(false);
       }
 
       setSession(s => ({
@@ -3122,7 +3140,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                 )}
               </div>
             )}
-            <button className="btn-primary" style={{marginTop:10}} onClick={recordGame} disabled={savingResult || recordStatus !== "ready"}>{savingResult ? "Saving…" : "Submit Game Score"}</button>
+            <button className="btn-primary" style={{marginTop:10}} onClick={() => pendingFinalization ? void saveGameResult() : recordGame()} disabled={savingResult || recordStatus !== "ready"}>{savingResult ? "Saving…" : pendingFinalization ? "Retry Match Completion" : "Submit Game Score"}</button>
             {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={undoLastGame} disabled={savingResult}>{savingResult ? "Saving…" : "Undo Last Game"}</button>}
           </div>
         )}
