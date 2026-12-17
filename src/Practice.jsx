@@ -2473,7 +2473,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                 ...current, myScore, opponentScore, gameLog,
                 closedWinner: viewerWinner,
                 matchOutcome: "current_score",
-                dnoProgressionEnded: current.betMode === "double_or_nothing" && Number(completion.dno_progression_result ?? NaN) === 0,
+                dnoProgressionEnded: current.betMode === "double_or_nothing" && completion.dno_progression_ended === true,
                 dnoProgressionAmount: completion.dno_progression_result ?? current.dnoProgressionAmount ?? null,
                 viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
               }));
@@ -2581,6 +2581,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       let pending = pendingFinalizationRef.current;
       pending = pending?.gameId === session.gameId ? pending : null;
       let saved = pending?.saved ?? null;
+      if (pending && !saved) {
+        myPoints = pending.myPoints;
+        oppPoints = pending.opponentPoints;
+        gameWinner = pending.gameWinner;
+      }
       if (!saved) {
         // Persist the key locally before sending the RPC. If the server commits
         // but the response is lost, the next tap repeats the same key and gets
@@ -2635,7 +2640,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
           closedWinner: completedWinner,
           matchOutcome: "current_score",
           dnoProgressionAmount: completed.dno_progression_result ?? s.dnoProgressionAmount ?? null,
-          dnoProgressionEnded: s.betMode === "double_or_nothing" && Number(completed.dno_progression_result ?? NaN) === 0,
+          dnoProgressionEnded: s.betMode === "double_or_nothing" && completed.dno_progression_ended === true,
         } : {}),
         gameLog: [...(s.gameLog ?? []), {
           id: saved.result.id, gameNumber: saved.result.game_number,
