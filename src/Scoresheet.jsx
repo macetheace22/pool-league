@@ -715,7 +715,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
     <div className="scoresheet-app">
       <style>{css}</style>
       <button className="scoresheet-close" onClick={onClose} aria-label="Close scoresheet" title="Close scoresheet"><X size={14}/></button>
-      <section className="practice-scoresheet" aria-label="Practice scoresheet">
+      <section className={`practice-scoresheet${game.bet_mode === "double_or_nothing" ? " practice-scoresheet--dno" : ""}`} aria-label="Practice scoresheet">
       <div className="practice-scoresheet__header">
         <div className="practice-scoresheet__eyebrow">Practice scoresheet</div>
         <div className="practice-scoresheet__players">
@@ -733,7 +733,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
       {(results === undefined || events === undefined) && !error && <div className="empty-state-ss">Loading practice detail…</div>}
       {results && (
         <div className="practice-scoresheet__section">
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+          <div className="practice-scoresheet__results-heading" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
             <div className="practice-scoresheet__section-title">Game-by-game results</div>
             {canEditWagers && results.length > 0 && !editingWagers && <button type="button" className="scoresheet-detail-options__toggle" onClick={beginWagerEdit}>Edit Wagers</button>}
           </div>
@@ -841,6 +841,9 @@ const css = `
 /* Shared Practice scoresheet styles are loaded here because My Stats
    renders PracticeScoresheetView without mounting the Practice page. */
 .practice-scoresheet{display:flex;flex-direction:column;gap:12px;background:#141414;border:1px solid #2A2A2A;border-radius:10px;padding:12px;min-width:0;}
+.practice-scoresheet--dno{border-color:transparent;}
+.practice-scoresheet--dno .practice-scoresheet__table-wrap{border-color:transparent;}
+.practice-scoresheet__results-heading{padding:8px 0;}
 .practice-scoresheet__header{background:#0B3D2E;border-radius:8px;padding:12px;}
 .practice-scoresheet__eyebrow,.practice-scoresheet__section-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#9FC4B4;}
 .practice-scoresheet__players{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;}
