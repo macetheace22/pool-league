@@ -95,7 +95,8 @@ describe("practiceOpponentNet", () => {
     expect([...allocateDnoProgressionShares(jasonView).values()]).toEqual([20, 20]);
   });
 
-  it("shows a linked match creator the progression owner's signed running result", () => {
+  it("shows a linked match creator the progression owner's signed running result", async () => {
+    const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
     const status = dnoProgressionHistoryStatus({
       bet_mode: "double_or_nothing",
       dno_match_outcome: "won",
@@ -107,6 +108,33 @@ describe("practiceOpponentNet", () => {
       viewer_perspective: "creator",
     });
     expect(status).toMatchObject({ label: "Down $40.00", amount: -40 });
+  });
+
+  it("shows DNO running amounts correctly for both viewers regardless of who created each match", async () => {
+    const { dnoProgressionHistoryStatus } = await import("../src/practiceOpponentShortcuts");
+    const cases = [
+      { matchCreator: "jason", viewer: "jason", owner: "jason", perspective: "creator", expected: "Up $40.00 · TBD" },
+      { matchCreator: "jason", viewer: "bill", owner: "jason", perspective: "linked", expected: "Down $40.00 · TBD" },
+      { matchCreator: "bill", viewer: "bill", owner: "jason", perspective: "creator", expected: "Down $40.00 · TBD" },
+      { matchCreator: "bill", viewer: "jason", owner: "jason", perspective: "linked", expected: "Up $40.00 · TBD" },
+      { matchCreator: "bill", viewer: "bill", owner: "bill", perspective: "creator", expected: "Up $40.00 · TBD" },
+      { matchCreator: "bill", viewer: "jason", owner: "bill", perspective: "linked", expected: "Down $40.00 · TBD" },
+      { matchCreator: "jason", viewer: "jason", owner: "bill", perspective: "creator", expected: "Down $40.00 · TBD" },
+      { matchCreator: "jason", viewer: "bill", owner: "bill", perspective: "linked", expected: "Up $40.00 · TBD" },
+    ];
+    for (const item of cases) {
+      const status = dnoProgressionHistoryStatus({
+        bet_mode: "double_or_nothing",
+        dno_match_outcome: "won",
+        dno_earned_before: 20,
+        dno_earned_after: 40,
+        dno_wager_amount: 40,
+        viewer_profile_id: item.viewer,
+        dno_progression_owner_profile_id: item.owner,
+        viewer_perspective: item.perspective,
+      });
+      expect(status.label).toBe(item.expected);
+    }
   });
 
   it("reverses allocated DNO shares for the linked opponent", () => {
