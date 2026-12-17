@@ -534,37 +534,15 @@ create policy practice_dno_progressions_select_participant
   using (
     created_by = (select auth.uid())
     or (
-      participant_low_id is not null
-      and participant_high_id is not null
-      and (select auth.uid()) in (participant_low_id, participant_high_id)
+      history_shared_at is not null
+      and (participant_low_id = (select auth.uid()) or participant_high_id = (select auth.uid()))
       and exists (
         select 1 from public.account_connections c
         where c.status = 'connected'
-          and c.profile_low_id = least(participant_low_id, participant_high_id)
-          and c.profile_high_id = greatest(participant_low_id, participant_high_id)
-      )
-      and exists (
-        select 1 from public.practice_games pg
-        where pg.dno_progression_id = practice_dno_progressions.id
-      )
-      and not exists (
-        select 1
-        from public.practice_games pg
-        where pg.dno_progression_id = practice_dno_progressions.id
-          and (
-            not exists (
-              select 1 from public.practice_match_participants mp
-              where mp.practice_game_id = pg.id
-                and mp.profile_id = participant_low_id
-                and mp.history_shared_at is not null
-            )
-            or not exists (
-              select 1 from public.practice_match_participants mp
-              where mp.practice_game_id = pg.id
-                and mp.profile_id = participant_high_id
-                and mp.history_shared_at is not null
-            )
-          )
+          and (select auth.uid()) in (c.profile_low_id, c.profile_high_id)
+          and (case when participant_low_id = (select auth.uid())
+            then participant_high_id else participant_low_id end)
+            in (c.profile_low_id, c.profile_high_id)
       )
     )
   );
