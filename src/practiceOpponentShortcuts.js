@@ -89,6 +89,23 @@ export function allocateDnoProgressionShares(history = []) {
   return shares;
 }
 
+// Account-wide Practice financial total. Ordinary completed matches use their own
+// recorded net (or their wager/outcome fallback); DNO uses only the progression's
+// final settlement, allocated across its rows so the progression is counted once.
+export function calculatePracticeNetWinnings(history = []) {
+  const dnoShares = allocateDnoProgressionShares(history);
+  return (history ?? []).reduce((total, game) => {
+    if (!game || game.practice_type === "skills_drills") return total;
+    if (game.bet_mode === "double_or_nothing") return total + Number(dnoShares.get(game.id) ?? 0);
+    if (!["me", "opponent"].includes(game.winner)) return total;
+    if (game.my_winnings != null || game.opponent_winnings != null) {
+      return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
+    }
+    const wager = Number(game.bet_amount ?? 0);
+    return total + (game.winner === "me" ? wager : -wager);
+  }, 0);
+}
+
 // DNO balances are stored from the progression owner's perspective, not
 // necessarily the creator's perspective for each individual match. A linked
 // participant can create a later match, so viewer_perspective alone is not
