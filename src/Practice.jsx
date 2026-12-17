@@ -346,7 +346,7 @@ export default function Practice() {
     if (!profile) { setHistory([]); return; }
     // Preserve the current list during background/realtime refreshes. The
     // initial undefined state still displays the first-load placeholder.
-    db.listMyPracticeGames(profile.id)
+    db.listMyPracticeGamesWithResults(profile.id)
       .then(setHistory)
       .catch(() => setHistory(current => current ?? []));
   };
