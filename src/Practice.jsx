@@ -13,6 +13,7 @@ import SharedRackTracker, { sharedRackTrackerCss } from "./SharedRackTracker";
 import Scoresheet from "./Scoresheet";
 import { allocateDnoProgressionShares, calculatePracticeNetWinnings, buildPracticeOpponentShortcuts, dnoProgressionHistoryStatus, groupPracticeHistoryEntries, practiceOpponentNet } from "./practiceOpponentShortcuts";
 import { formatPracticeHistoryDate, shouldShowSeparateGameRecord } from "./practiceHistory";
+import { calculatePracticeRecords } from "./practiceStats";
 import { nextDnoWagerAmount, prepareNextDnoMatchSession } from "./practiceDnoContinuation.js";
 
 const PRACTICE_TYPES = [
@@ -868,6 +869,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   };
   const dnoShares = allocateDnoProgressionShares(history ?? []);
   const practiceNetWinnings = calculatePracticeNetWinnings(history ?? []);
+  const practiceRecords = calculatePracticeRecords(history ?? []);
   // DNO unfinished matches are resumed from the single progression entry,
   // which opens the saved match automatically when one exists. Do not show
   // the same match again in the generic unfinished-practice card.
@@ -1036,6 +1038,16 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
         <div className="card" style={{marginBottom:14}}>
           <div className="card__title" style={{textAlign:"center"}}>Net Practice Winnings</div>
           <div style={{fontSize:22,fontWeight:900,letterSpacing:"-0.4px",textAlign:"center",color:practiceNetWinnings > 0 ? "#5FCF9E" : practiceNetWinnings < 0 ? "#F87171" : "#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
+          <div style={{display:"flex",justifyContent:"center",gap:22,marginTop:8,flexWrap:"wrap"}}>
+            <div style={{textAlign:"center"}}>
+              <div style={{fontSize:10,color:"#8A8A8A"}}>Match Record</div>
+              <div style={{fontSize:13,fontWeight:800,fontVariantNumeric:"tabular-nums"}}>{practiceRecords.matchWins}–{practiceRecords.matchLosses}</div>
+            </div>
+            <div style={{textAlign:"center"}}>
+              <div style={{fontSize:10,color:"#8A8A8A"}}>Game Record</div>
+              <div style={{fontSize:13,fontWeight:800,fontVariantNumeric:"tabular-nums"}}>{practiceRecords.gameWins}–{practiceRecords.gameLosses}</div>
+            </div>
+          </div>
         </div>
 
 
