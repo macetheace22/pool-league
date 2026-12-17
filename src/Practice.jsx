@@ -3163,6 +3163,9 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
           </div>
         )}
 
+        {err && winner && (
+          <div className="error-msg" role="alert" style={{marginTop:10}}>{err}</div>
+        )}
         {winner && (
           <div className="card" style={{textAlign:"center",borderColor:"#1F6B4A",background:"#0F2D1F"}}>
             <Trophy size={22} color="#5FCF9E" style={{margin:"0 auto 8px"}}/>
