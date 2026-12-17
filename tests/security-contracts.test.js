@@ -2151,3 +2151,28 @@ describe("unified Account Code connection consent", () => {
     expect(db).toContain('supabase.rpc("respond_account_connection"');
   });
 });
+
+
+describe("Practice score submission recovery", () => {
+  it("never asks players to resubmit a rack after its score saved but match finalization failed", () => {
+    const practice = read("src/Practice.jsx");
+    const saveStart = practice.indexOf("const saveGameResult = async");
+    const saveEnd = practice.indexOf("const recordGame = () =>", saveStart);
+    const saveFlow = practice.slice(saveStart, saveEnd);
+    const persistedScore = saveFlow.indexOf("db.recordPracticeGameResult");
+    const sessionUpdate = saveFlow.indexOf("setSession(s =>", persistedScore);
+    const finalize = saveFlow.indexOf("db.finishPracticeGame", persistedScore);
+    expect(persistedScore).toBeGreaterThanOrEqual(0);
+    expect(sessionUpdate).toBeGreaterThan(persistedScore);
+    expect(finalize).toBeGreaterThan(sessionUpdate);
+    expect(saveFlow).toContain("setPendingMatchFinalization(true)");
+    expect(saveFlow).toContain("Retry Ending Match below");
+    const retryStart = practice.indexOf("const retryMatchFinalization = async");
+    const retryEnd = practice.indexOf("const recordGame = () =>", retryStart);
+    const retryFlow = practice.slice(retryStart, retryEnd);
+    expect(retryFlow).toContain("db.finishPracticeGame");
+    expect(retryFlow).not.toContain("db.recordPracticeGameResult");
+    expect(practice).toContain("pendingMatchFinalization ? (");
+    expect(practice).toContain("onClick={retryMatchFinalization}");
+  });
+});
