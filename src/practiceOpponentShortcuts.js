@@ -98,8 +98,9 @@ export function calculatePracticeNetWinnings(history = []) {
     if (!game || game.practice_type === "skills_drills") return total;
     if (game.bet_mode === "double_or_nothing") return total + Number(dnoShares.get(game.id) ?? 0);
     if (!["me", "opponent"].includes(game.winner)) return total;
-    const recordedNet = Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
-    if (recordedNet !== 0) return total + recordedNet;
+    if (game.my_winnings != null || game.opponent_winnings != null) {
+      return total + Number(game.my_winnings ?? 0) - Number(game.opponent_winnings ?? 0);
+    }
     const wager = Number(game.bet_amount ?? 0);
     return total + (game.winner === "me" ? wager : -wager);
   }, 0);
