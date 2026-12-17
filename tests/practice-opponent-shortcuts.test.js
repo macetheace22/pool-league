@@ -107,7 +107,7 @@ describe("practiceOpponentNet", () => {
       dno_progression_owner_profile_id: "jason",
       viewer_perspective: "creator",
     });
-    expect(status).toMatchObject({ label: "Down $40.00", amount: -40 });
+    expect(status).toMatchObject({ label: "Down $40.00 · TBD", amount: -40 });
   });
 
   it("shows DNO running amounts correctly for both viewers regardless of who created each match", async () => {
