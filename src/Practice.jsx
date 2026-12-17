@@ -762,7 +762,9 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
       : `${outcome} · ${amount === 0 && !hasWager
         ? outcome === "Won" ? "+$0.00" : outcome === "Lost" ? "−$0.00" : "$0.00"
         : money(hasWager ? amount : 0)}`;
-    const rightColor = status?.color ?? (outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3");
+    const rightColor = status
+      ? outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : status.color
+      : outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3";
     return (
     <div key={game.id} style={{borderBottom:"1px solid #242424",minHeight:68,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
       <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
