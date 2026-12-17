@@ -823,7 +823,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
           <ChevronRight size={16} style={{transform:expanded ? "rotate(90deg)" : "none",flexShrink:0}} color="#6A6A6A"/>
         </button>
         {expanded && (
-          <div style={{margin:"0 0 10px 10px",padding:"8px 0 8px 10px",borderLeft:"2px solid #3A3A3A",background:"#151515",borderRadius:"0 10px 10px 0"}}>
+          <div style={{margin:"0 0 10px 10px",padding:"8px 0 8px 10px",background:"#151515",borderRadius:"10px"}}>
             {entry.games.map((game,index) => renderGame(game,index,true))}
             <div style={{display:"flex",alignItems:"center",gap:10,minHeight:62,boxSizing:"border-box",padding:"0 4px",borderTop:"1px solid #242424",fontSize:12,fontWeight:800}}>
               <span style={{flex:1,minWidth:0}}>Net result</span>
