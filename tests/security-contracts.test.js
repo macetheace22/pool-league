@@ -1019,6 +1019,20 @@ describe("unfinished Practice session recovery query", () => {
     expect(sql).toContain("grant execute on function public.record_practice_game_result");
   });
 
+  it("authorizes shared DNO completion from match consent without widening progression history access", () => {
+    const migration = read("supabase/migrations/20261217110000_fix_shared_dno_match_finalization.sql");
+    const section = read("supabase-schema-section-124-shared-dno-match-finalization.sql");
+    for (const sql of [migration, section]) {
+      expect(sql).toContain("security definer");
+      expect(sql).toContain("set search_path = ''");
+      expect(sql).toContain("d.created_by = v_parent.created_by");
+      expect(sql).toContain("mp.history_shared_at is not null");
+      expect(sql).toContain("c.status = 'connected'");
+      expect(sql).toContain("grant execute on function public.finish_practice_game(uuid) to authenticated");
+      expect(sql).not.toContain("d.history_shared_at is not null");
+    }
+  });
+
   it("keeps discard and existing private practice sessions creator-owned", () => {
     const sql = read("supabase-schema-section-108-shared-practice-sessions.sql");
     expect(sql).not.toContain("create policy \"delete shared practice games\"");
