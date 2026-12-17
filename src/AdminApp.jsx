@@ -1803,7 +1803,7 @@ function MyStatsPage({ profile }) {
     if (!profile?.id) { setPracticeGames([]); setPracticeGamesError(""); return; }
     setPracticeGames(undefined);
     setPracticeGamesError("");
-    db.listMyPracticeGames(profile.id).then(setPracticeGames).catch(error => {
+    db.listMyPracticeGamesWithResults(profile.id).then(setPracticeGames).catch(error => {
       setPracticeGames([]);
       setPracticeGamesError(error?.message || "Unable to load your practice sessions.");
     });
