@@ -1154,70 +1154,11 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const [saving, setSaving] = useState(false);
   const [editingOpponentId, setEditingOpponentId] = useState(null);
   const [editFirstName, setEditFirstName] = useState("");
-  const [editLastName, setEditLastName] = useState("");  const [editMessage, setEditMessage] = useState("");
+  const [editLastName, setEditLastName] = useState("");
+  const [editMessage, setEditMessage] = useState("");
   const [removeMessage, setRemoveMessage] = useState("");
   const [createMessage, setCreateMessage] = useState("");
-  const [connectionCode, setConnectionCode] = useState("");
-  const [connectionBusy, setConnectionBusy] = useState(false);
-  const [connectionMessage, setConnectionMessage] = useState("");
-  const [connectionTasks, setConnectionTasks] = useState([]);
-  const [accountCodeCopied, setAccountCodeCopied] = useState(false);
-
   const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
-
-  const refreshConnectedPracticeOpponents = async () => {
-    const [connected, existing, tasks] = await Promise.all([
-      db.listMyConnectedAccounts(),
-      db.listMyPracticeOpponents(profile.id),
-      db.listAccountConnectionTasks(),
-    ]);
-    const linkedRows = await Promise.all((connected ?? []).map(account =>
-      db.getOrCreateConnectedPracticeOpponent(account.profile_id).catch(() => null)
-    ));
-    const byId = new Map((existing ?? []).map(row => [String(row.id), row]));
-    (linkedRows ?? []).filter(Boolean).forEach(row => byId.set(String(row.id), row));
-    setMyOpponents([...byId.values()]);
-    setConnectionTasks(tasks ?? []);
-  };
-
-  useEffect(() => {
-    if (!profile?.id) return;
-    db.listAccountConnectionTasks().then(setConnectionTasks).catch(() => setConnectionTasks([]));
-  }, [profile?.id]);
-
-  const sendConnectionRequest = async () => {
-    const code = connectionCode.trim().toUpperCase();
-    if (!code) return;
-    setConnectionBusy(true);
-    setConnectionMessage("");
-    const result = await db.submitAccountConnection({ accountCode: code, hasExistingHistory: false });
-    setConnectionBusy(false);
-    if (result?.error) {
-      setConnectionMessage(result.error);
-      return;
-    }
-    setConnectionCode("");
-    setConnectionMessage("Request sent. The other player must approve it before they appear in your connected opponents.");
-    try { setConnectionTasks(await db.listAccountConnectionTasks()); } catch {}
-  };
-
-  const respondToConnectionRequest = async (task, accept) => {
-    setConnectionBusy(true);
-    setConnectionMessage("");
-    const result = await db.respondAccountConnection(task.connection_id, accept);
-    if (result?.error) {
-      setConnectionMessage(result.error);
-      setConnectionBusy(false);
-      return;
-    }
-    try {
-      await refreshConnectedPracticeOpponents();
-      setConnectionMessage(accept ? "Account connected. The player is now available in your opponent list." : "Connection request declined.");
-    } catch (error) {
-      setConnectionMessage(error?.message || "The request was updated, but the opponent list could not refresh. Reopen Practice to retry.");
-    }
-    setConnectionBusy(false);
-  };
 
   useEffect(() => {
     if (!profile?.id) { setMyOpponents([]); return; }
@@ -1471,42 +1412,6 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     <>
       {!embedded && <PageHeader title="Practice" onBack={onBack} />}
       <div className={embedded ? "" : "tab-content"}>
-        <div className="card" style={{marginBottom:12}}>
-          <div className="form-label">Connect another player</div>
-          <div style={{fontSize:11,color:"#929292",lineHeight:1.45}}>
-            Share your Account Code or enter theirs. They must approve the request before the account is connected. Connecting accounts does not automatically share old Practice history.
-          </div>
-          {profile?.account_code && (
-            <div style={{display:"flex",alignItems:"center",gap:8,padding:"9px 10px",border:"1px solid #343434",borderRadius:9}}>
-              <div style={{flex:1,minWidth:0}}>
-                <div className="form-label">Your Account Code</div>
-                <div style={{fontSize:18,fontWeight:800,letterSpacing:2,color:"#F0F0F0"}}>{profile.account_code}</div>
-              </div>
-              <button type="button" className="btn-secondary" style={{width:"auto",padding:"8px 10px"}} onClick={async () => {
-                try { await navigator.clipboard.writeText(profile.account_code); setAccountCodeCopied(true); window.setTimeout(() => setAccountCodeCopied(false), 2200); }
-                catch { setConnectionMessage("Could not copy your code. Please select and copy it manually."); }
-              }}>{accountCodeCopied ? "Copied!" : "Copy"}</button>
-            </div>
-          )}
-          <div style={{display:"flex",gap:7}}>
-            <input className="input" style={{minWidth:0,flex:1}} value={connectionCode} onChange={event => setConnectionCode(event.target.value.toUpperCase())} placeholder="Enter their Account Code" autoCapitalize="characters"/>
-            <button type="button" className="btn-primary" style={{width:"auto",padding:"10px 13px",whiteSpace:"nowrap"}} onClick={sendConnectionRequest} disabled={connectionBusy || !connectionCode.trim()}>{connectionBusy ? "…" : "Connect"}</button>
-          </div>
-          {connectionTasks.filter(task => task.task_type === "connection").map(task => (
-            <div key={task.task_id} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderTop:"1px solid #292929"}}>
-              <div style={{flex:1,minWidth:0}}>
-                <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0"}}>{task.other_name || "Player"} · {task.direction === "incoming" ? "Request received" : "Request sent"}</div>
-                <div style={{fontSize:10.5,color:"#929292"}}>{task.direction === "incoming" ? "Approve to connect accounts." : "Waiting for approval."}</div>
-              </div>
-              {task.direction === "incoming" ? <div style={{display:"flex",gap:5}}>
-                <button type="button" className="btn-icon btn-icon--confirm" aria-label="Approve connection" disabled={connectionBusy} onClick={() => respondToConnectionRequest(task,true)}><Check size={14}/></button>
-                <button type="button" className="btn-icon" aria-label="Decline connection" disabled={connectionBusy} onClick={() => respondToConnectionRequest(task,false)}><X size={14}/></button>
-              </div> : <span style={{fontSize:10,color:"#929292"}}>Pending</span>}
-            </div>
-          ))}
-          {connectionMessage && <div className="match-row__meta" role="status" aria-live="polite">{connectionMessage}</div>}
-        </div>
-
         <div className={embedded ? "practice-setup-subsection" : "card"} style={embedded ? {marginTop:12,paddingTop:12,borderTop:"1px solid #292929"} : undefined}>
           <div className="form-label" style={{marginBottom:12}}>Who are you playing against?</div>
           

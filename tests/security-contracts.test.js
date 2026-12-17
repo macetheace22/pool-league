@@ -611,6 +611,15 @@ describe("unified Account Code connection workflow", () => {
     expect(migration).toContain("public.preview_account_connection_history");
   });
 
+  it("keeps Account Code connection controls in Identity & Connections, not Practice setup", () => {
+    const practice = read("src/Practice.jsx");
+    const admin = read("src/AdminApp.jsx");
+    expect(practice).not.toContain("Connect another player");
+    expect(practice).not.toContain("Your Account Code");
+    expect(practice).not.toContain("Enter their Account Code");
+    expect(admin).toContain("OTHER PLAYER'S ACCOUNT CODE");
+  });
+
   it("retires the split Practice identity and claim-code workflow", () => {
     const db = read("src/db.js");
     const practice = read("src/Practice.jsx");
