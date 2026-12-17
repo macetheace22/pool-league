@@ -2357,6 +2357,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
   const winner = session.matchOutcome === "draw" ? null : (session.closedWinner ?? null);
 
   const [savingResult, setSavingResult] = useState(false);
+  const [pendingMatchFinalization, setPendingMatchFinalization] = useState(false);
   const scrollScoreInputIntoView = (event) => {
     const input = event.currentTarget;
     const scrollToInput = () => {
@@ -2568,7 +2569,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
   }
 
   const saveGameResult = async ({ myPoints = null, oppPoints = null, gameWinner }) => {
-    if (savingResultRef.current) return null;
+    if (savingResultRef.current || pendingMatchFinalization) return null;
     savingResultRef.current = true;
     setErr("");
     setSavingResult(true);
@@ -2586,26 +2587,12 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       const myTarget = session.scoringMethod === "race_to_points" ? Number(session.myRating) : target;
       const opponentTarget = session.scoringMethod === "race_to_points" ? Number(session.opponentRating) : target;
       const matchTargetReached = myScoreAfter >= myTarget || opponentScoreAfter >= opponentTarget;
-      let completed = null;
-      let completedWinner = null;
-      if (matchTargetReached) {
-        completed = await db.finishPracticeGame(session.gameId);
-        if (!completed?.completed_at) {
-          throw new Error("The game score was saved, but the completed match could not be finalized. Refresh Practice and try again.");
-        }
-        completedWinner = session.viewerPerspective === "shared" && completed.winner
-          ? (completed.winner === "me" ? "opponent" : "me")
-          : completed.winner;
-      }
 
+      // Persist the successful rack result in the UI before attempting match
+      // completion. If completion fails, never ask the player to submit this
+      // rack again: retry only the completion RPC.
       setSession(s => ({
         ...s, myScore: myScoreAfter, opponentScore: opponentScoreAfter,
-        ...(completed ? {
-          closedWinner: completedWinner,
-          matchOutcome: "current_score",
-          dnoProgressionAmount: completed.dno_progression_result ?? s.dnoProgressionAmount ?? null,
-          dnoProgressionEnded: s.betMode === "double_or_nothing" && Number(completed.dno_progression_result ?? NaN) === 0,
-        } : {}),
         gameLog: [...(s.gameLog ?? []), {
           id: saved.result.id, gameNumber: saved.result.game_number,
           myPoints: saved.result.my_points, oppPoints: saved.result.opponent_points,
@@ -2614,10 +2601,62 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         }],
         myPts: "", oppPts: "",
       }));
+
+      if (matchTargetReached) {
+        let completed;
+        try {
+          completed = await db.finishPracticeGame(session.gameId);
+          if (!completed?.completed_at) {
+            throw new Error("The match completion was not confirmed.");
+          }
+        } catch (completionError) {
+          setPendingMatchFinalization(true);
+          setErr("Your game score is saved. The match could not be finalized yet. Use Retry Ending Match below—do not submit this game again.");
+          return saved;
+        }
+
+        const completedWinner = session.viewerPerspective === "shared" && completed.winner
+          ? (completed.winner === "me" ? "opponent" : "me")
+          : completed.winner;
+        setSession(s => ({
+          ...s,
+          closedWinner: completedWinner,
+          matchOutcome: "current_score",
+          dnoProgressionAmount: completed.dno_progression_result ?? s.dnoProgressionAmount ?? null,
+          dnoProgressionEnded: s.betMode === "double_or_nothing" && Number(completed.dno_progression_result ?? NaN) === 0,
+        }));
+      }
       return saved;
     } catch (error) {
       setErr(error?.message || "The game result could not be saved. Please retry.");
       return null;
+    } finally {
+      savingResultRef.current = false;
+      setSavingResult(false);
+    }
+  };
+
+  const retryMatchFinalization = async () => {
+    if (!pendingMatchFinalization || savingResultRef.current) return;
+    savingResultRef.current = true;
+    setSavingResult(true);
+    setErr("");
+    try {
+      const completed = await db.finishPracticeGame(session.gameId);
+      if (!completed?.completed_at) throw new Error("The match completion was not confirmed.");
+      const completedWinner = session.viewerPerspective === "shared" && completed.winner
+        ? (completed.winner === "me" ? "opponent" : "me")
+        : completed.winner;
+      setSession(s => ({
+        ...s,
+        closedWinner: completedWinner,
+        matchOutcome: "current_score",
+        dnoProgressionAmount: completed.dno_progression_result ?? s.dnoProgressionAmount ?? null,
+        dnoProgressionEnded: s.betMode === "double_or_nothing" && Number(completed.dno_progression_result ?? NaN) === 0,
+      }));
+      setPendingMatchFinalization(false);
+    } catch (error) {
+      setErr(error?.message || "Your score is still saved. The match could not be finalized. Retry when ready.");
     } finally {
       savingResultRef.current = false;
       setSavingResult(false);
@@ -3122,8 +3161,14 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                 )}
               </div>
             )}
-            <button className="btn-primary" style={{marginTop:10}} onClick={recordGame} disabled={savingResult || recordStatus !== "ready"}>{savingResult ? "Saving…" : "Submit Game Score"}</button>
-            {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={undoLastGame} disabled={savingResult}>{savingResult ? "Saving…" : "Undo Last Game"}</button>}
+            {pendingMatchFinalization ? (
+              <button className="btn-primary" style={{marginTop:10,width:"100%"}} onClick={retryMatchFinalization} disabled={savingResult || recordStatus !== "ready"}>
+                {savingResult ? "Finishing…" : "Retry Ending Match"}
+              </button>
+            ) : (
+              <button className="btn-primary" style={{marginTop:10}} onClick={recordGame} disabled={savingResult || recordStatus !== "ready"}>{savingResult ? "Saving…" : "Submit Game Score"}</button>
+            )}
+            {gameLog.length > 0 && <button className="btn-secondary" style={{marginTop:8,background:"#404040",color:"#F2F2F2",borderColor:"#555555"}} onClick={undoLastGame} disabled={savingResult || pendingMatchFinalization}>{savingResult ? "Saving…" : "Undo Last Game"}</button>}
           </div>
         )}
 
