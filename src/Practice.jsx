@@ -1043,11 +1043,11 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             </div>
             <div style={{textAlign:"center",minWidth:0}}>
               <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Match Record</div>
-              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.matchWins}–{practiceRecords.matchLosses}</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#5FCF9E",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.matchWins}–{practiceRecords.matchLosses}</div>
             </div>
             <div style={{textAlign:"center",minWidth:0}}>
               <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Game Record</div>
-              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.gameWins}–{practiceRecords.gameLosses}</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#5FCF9E",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.gameWins}–{practiceRecords.gameLosses}</div>
             </div>
           </div>
         </div>
