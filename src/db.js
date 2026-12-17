@@ -3395,11 +3395,11 @@ export async function finishPracticeMatch(practiceGameId, decision) {
   if (error) throw error;
   return data;
 }
-export async function recordPracticeGameResult({ practiceGameId, myPoints = null, opponentPoints = null, winner }) {
-  if (!practiceGameId || !winner) throw new Error("A practice game and winner are required.");
+export async function recordPracticeGameResult({ practiceGameId, myPoints = null, opponentPoints = null, winner, submissionKey }) {
+  if (!practiceGameId || !winner || !submissionKey) throw new Error("A practice game, winner, and submission key are required.");
   const { data, error } = await supabase.rpc("record_practice_game_result", {
     p_practice_game_id: practiceGameId, p_my_points: myPoints,
-    p_opponent_points: opponentPoints, p_winner: winner,
+    p_opponent_points: opponentPoints, p_winner: winner, p_submission_key: submissionKey,
   });
   if (error) throw error;
   return data;
