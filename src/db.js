@@ -3483,25 +3483,36 @@ async function listParticipantPracticeGames(profileId, completed) {
     byGame.get(participant.practice_game_id).push(participant);
   });
   const sideByGame = new Map((participantRows ?? []).map(row => [row.practice_game_id, row.side]));
+  const progressionIds = [...new Set(games.map(game => game.dno_progression_id).filter(Boolean))];
+  const progressionOwners = new Map();
+  if (progressionIds.length) {
+    const { data: progressions, error: progressionError } = await supabase
+      .from("practice_dno_progressions")
+      .select("id,created_by")
+      .in("id", progressionIds);
+    if (progressionError) throw progressionError;
+    (progressions ?? []).forEach(progression => progressionOwners.set(progression.id, progression.created_by));
+  }
 
   return games.map(game => {
     const other = (byGame.get(game.id) ?? []).find(row => row.profile_id !== profileId);
     const side = sideByGame.get(game.id);
-    if (side === "opponent_side") {
-      return {
-        ...toLinkedPracticeGame(game, {
+    const perspective = side === "opponent_side"
+      ? toLinkedPracticeGame(game, {
           display_name: other?.display_name ?? game.opponent_name,
           player_num: other?.player_num ?? null,
-        }),
-        opponent_profile_id: other?.profile_id ?? null,
-      };
-    }
+        })
+      : {
+          ...game,
+          viewer_perspective: "creator",
+          opponent_name: other?.display_name ?? game.opponent_name,
+          opponent_player_num: other?.player_num ?? game.opponent_player_num ?? null,
+        };
     return {
-      ...game,
-      viewer_perspective: "creator",
-      opponent_name: other?.display_name ?? game.opponent_name,
-      opponent_player_num: other?.player_num ?? game.opponent_player_num ?? null,
+      ...perspective,
       opponent_profile_id: other?.profile_id ?? null,
+      viewer_profile_id: profileId,
+      dno_progression_owner_profile_id: progressionOwners.get(game.dno_progression_id) ?? null,
     };
   });
 }
