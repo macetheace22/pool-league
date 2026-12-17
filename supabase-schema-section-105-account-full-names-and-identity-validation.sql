@@ -69,7 +69,10 @@ begin
     raise exception 'PROFILE_FULL_NAME_REQUIRED';
   end if;
 
-  if new.player_num is not null then
+  -- Verify the canonical name only when an IBA number is first attached
+  -- or changed. A verified player may later edit their account/display name.
+  if new.player_num is not null
+     and (tg_op = 'INSERT' or new.player_num is distinct from old.player_num) then
     select player.name
       into v_iba_name
     from public.players player
@@ -80,8 +83,8 @@ begin
     end if;
 
     -- Ignore case, whitespace, and punctuation while preserving the actual
-    -- first/last-name content. This accepts common punctuation variations
-    -- without allowing a different person's name to claim the player number.
+    -- first/last-name content. This accepts punctuation variations without
+    -- allowing a different person's name to claim the player number.
     v_account_name_normalized := regexp_replace(
       lower(concat_ws(' ', new.first_name, new.last_name)),
       '[^[:alnum:]]',

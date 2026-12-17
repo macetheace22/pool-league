@@ -629,7 +629,7 @@ describe("unified Account Code connection workflow", () => {
       "requestPracticeOpponentLink", "listPracticeOpponentLinkRequests",
       "createPracticeOpponentClaimCode", "redeemPracticeOpponentClaimCode",
       "respondPracticeOpponentLink", "cancelPracticeOpponentLinkRequest",
-      "redeemAccountLinkCode",
+      "redeemAccountLinkCode", "createPracticePlayerInviteCode",
     ]) {
       expect(db).not.toContain(obsolete);
       expect(practice).not.toContain(obsolete);
@@ -697,7 +697,15 @@ describe("Section 105 account full names and identity validation", () => {
     expect(sql).toContain("before insert or update of first_name, last_name, player_num");
     expect(sql).toContain("from public.players player");
     expect(sql).toContain("v_account_name_normalized is distinct from v_iba_name_normalized");
+    expect(sql).toContain("new.player_num is distinct from old.player_num");
     expect(sql).toContain("revoke all on function public.validate_profile_full_name() from public, anon, authenticated");
+  });
+
+  it("allows account-name edits after an IBA player number has been verified", () => {
+    const migration = read("supabase/migrations/20261217100000_identity_claim_name_editability.sql");
+    expect(migration).toContain("new.player_num is distinct from old.player_num");
+    expect(migration).toContain("drop function if exists public.create_practice_player_invite_code(text)");
+    expect(migration).not.toContain("delete from public.invite_codes");
   });
 
   it("removes legacy Practice identity triggers while retaining official IBA name validation", () => {
