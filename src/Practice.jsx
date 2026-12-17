@@ -825,7 +825,7 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
         {expanded && (
           <div style={{margin:"0 0 10px 10px",padding:"8px 0 8px 10px",background:"#151515",borderRadius:"10px"}}>
             {entry.games.map((game,index) => renderGame(game,index,true))}
-            <div style={{display:"flex",alignItems:"center",gap:10,minHeight:62,boxSizing:"border-box",padding:"0 4px",borderTop:"1px solid #242424",fontSize:12,fontWeight:800}}>
+            <div style={{display:"flex",alignItems:"center",gap:10,minHeight:62,boxSizing:"border-box",padding:"0 8px",borderTop:"1px solid #242424",fontSize:12,fontWeight:800}}>
               <span style={{flex:1,minWidth:0}}>Net result</span>
               <span style={{display:"flex",alignItems:"center",justifyContent:"flex-end",flexShrink:0,minWidth:86,textAlign:"right",whiteSpace:"nowrap",color:resultColor}}>
                 {entry.settled ? `${progressionOutcome} · ${resultLabel}` : "Not yet settled"}
