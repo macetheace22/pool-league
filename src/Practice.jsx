@@ -1039,7 +1039,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.35fr) repeat(2,minmax(0,1fr))",gap:8,alignItems:"center"}}>
             <div style={{textAlign:"center",minWidth:0}}>
               <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Net Practice Winnings</div>
-              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:"#E0E0E0",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:practiceNetWinnings > 0 ? "#5FCF9E" : practiceNetWinnings < 0 ? "#F87171" : "#8A8A8A",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
             </div>
             <div style={{textAlign:"center",minWidth:0}}>
               <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Match Record</div>
