@@ -3525,6 +3525,30 @@ export async function listMyPracticeGames(profileId) {
   return listParticipantPracticeGames(profileId, true);
 }
 
+// Load each saved rack/game result for the viewer's completed Practice matches.
+// The parent practice_games rows do not store game_wins/game_losses; those
+// records live in practice_game_results and must be counted from scored rows.
+export async function listMyPracticeGamesWithResults(profileId) {
+  const games = await listMyPracticeGames(profileId);
+  const ids = games.map(game => game.id).filter(Boolean);
+  if (!ids.length) return games;
+  const { data, error } = await supabase.from("practice_game_results").select("*")
+    .in("practice_game_id", ids).order("game_number", { ascending: true });
+  if (error) throw error;
+  const gameById = new Map(games.map(game => [game.id, game]));
+  const totals = new Map(games.map(game => [game.id, { game_wins: 0, game_losses: 0 }]));
+  for (const row of data ?? []) {
+    if (row.result_status && row.result_status !== "scored") continue;
+    const game = gameById.get(row.practice_game_id);
+    const total = totals.get(row.practice_game_id);
+    if (!game || !total) continue;
+    const result = toPracticeResultPerspective(row, game.viewer_perspective === "linked");
+    if (result.winner === "me") total.game_wins += 1;
+    else if (result.winner === "opponent") total.game_losses += 1;
+  }
+  return games.map(game => ({ ...game, ...totals.get(game.id) }));
+}
+
 export async function getPracticeExportData(profileId) {
   const games = await listMyPracticeGames(profileId);
   const ids = games.map(game => game.id).filter(Boolean);
