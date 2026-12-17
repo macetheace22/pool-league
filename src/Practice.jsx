@@ -1034,9 +1034,8 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
           </button>
         </div>
         <div className="card" style={{marginBottom:14}}>
-          <div className="card__title">Net Practice Winnings</div>
-          <div style={{fontSize:26,fontWeight:900,letterSpacing:"-0.4px",color:practiceNetWinnings > 0 ? "#5FCF9E" : practiceNetWinnings < 0 ? "#F87171" : "#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
-          <div style={{fontSize:10.5,color:"#8A8A8A",marginTop:4}}>Across all opponents and completed Practice matches. Double or Nothing counts its final progression result once.</div>
+          <div className="card__title" style={{textAlign:"center"}}>Net Practice Winnings</div>
+          <div style={{fontSize:22,fontWeight:900,letterSpacing:"-0.4px",textAlign:"center",color:practiceNetWinnings > 0 ? "#5FCF9E" : practiceNetWinnings < 0 ? "#F87171" : "#E0E0E0",fontVariantNumeric:"tabular-nums"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
         </div>
 
 
