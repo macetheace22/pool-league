@@ -2600,10 +2600,10 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       let completed = null;
       let completedWinner = null;
       if (matchTargetReached) {
+        pendingFinalizationRef.current = { gameId: session.gameId, saved };
+        setPendingFinalization(true);
         completed = await db.finishPracticeGame(session.gameId);
         if (!completed?.completed_at) {
-          pendingFinalizationRef.current = { gameId: session.gameId, saved };
-          setPendingFinalization(true);
           throw new Error("The game score was saved. Retry match completion; the game will not be recorded again.");
         }
         pendingFinalizationRef.current = null;
