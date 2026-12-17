@@ -392,7 +392,9 @@ begin
         when v_dno_before > 0 then 0
         else -v_progression.starting_amount end;
       v_dno_outcome := 'lost';
-      v_progression_ended := true;
+      -- A loss resets/doubles the signed progression from the owner's
+      -- perspective; it does not end the series. The player may continue
+      -- Double or Nothing or explicitly end it from the UI.
     end if;
 
     v_my_dno := case when v_parent.created_by = v_progression.created_by
@@ -402,9 +404,6 @@ begin
 
     update public.practice_dno_progressions
     set current_earned = v_dno_after,
-        status = case when v_progression_ended then 'ended' else status end,
-        final_result = case when v_progression_ended then v_dno_after else null end,
-        ended_at = case when v_progression_ended then now() else ended_at end,
         updated_at = now()
     where id = v_progression.id;
 
@@ -420,7 +419,7 @@ begin
         dno_earned_before = v_dno_before,
         dno_earned_after = v_dno_after,
         dno_match_outcome = v_dno_outcome,
-        dno_progression_result = case when v_progression_ended then v_dno_after else null end
+        dno_progression_result = null
     where id = p_practice_game_id;
 
     if v_progression_ended then
