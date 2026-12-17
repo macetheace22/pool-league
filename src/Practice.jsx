@@ -2579,14 +2579,27 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       // exact submission and skip the insert. The database key is a second
       // line of defense against a repeated request or a lost response.
       let pending = pendingFinalizationRef.current;
-      let saved = pending?.gameId === session.gameId ? pending.saved : null;
+      pending = pending?.gameId === session.gameId ? pending : null;
+      let saved = pending?.saved ?? null;
       if (!saved) {
-        const submissionKey = crypto.randomUUID();
+        // Persist the key locally before sending the RPC. If the server commits
+        // but the response is lost, the next tap repeats the same key and gets
+        // the original result row back instead of adding another rack.
+        const submissionKey = pending?.submissionKey ?? crypto.randomUUID();
+        pending = {
+          gameId: session.gameId, submissionKey,
+          myPoints, opponentPoints: oppPoints, gameWinner,
+          saved: null,
+        };
+        pendingFinalizationRef.current = pending;
+        setPendingFinalization(true);
         saved = await db.recordPracticeGameResult({
           practiceGameId: session.gameId, myPoints, opponentPoints: oppPoints,
           winner: gameWinner, submissionKey,
         });
         if (!saved) throw new Error("The game result could not be saved. Please retry.");
+        pending = { ...pending, saved };
+        pendingFinalizationRef.current = pending;
       }
 
       const myScoreAfter = Number(saved.my_score ?? 0);
