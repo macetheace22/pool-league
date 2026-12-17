@@ -2200,3 +2200,25 @@ describe("Practice scoring and idempotent finalization regression", () => {
     expect(finish).toContain("set current_earned = v_dno_after,");
   });
 });
+
+
+describe("shared DNO progression owner lookup", () => {
+  it("loads owner identity through an authenticated RPC that verifies both participants' consent across every match", () => {
+    const db = read("src/db.js");
+    const migration = read("supabase/migrations/20261217193000_shared_dno_progression_owner_lookup.sql");
+    const start = db.indexOf("async function listParticipantPracticeGames");
+    const end = db.indexOf("export async function listMyUnfinishedPracticeGames", start);
+    const historyLoader = db.slice(start, end);
+    expect(historyLoader).toContain('"list_shared_dno_progression_owners"');
+    expect(historyLoader).toContain("progression.progression_id, progression.owner_profile_id");
+    expect(historyLoader).not.toContain('.from("practice_dno_progressions")');
+    expect(migration).toContain("security definer");
+    expect(migration).toContain("auth.uid() in (d.participant_low_id, d.participant_high_id)");
+    expect(migration).toContain("c.status = 'connected'");
+    expect(migration).toContain("mp.profile_id = d.participant_low_id");
+    expect(migration).toContain("mp.profile_id = d.participant_high_id");
+    expect(migration).toContain("mp.history_shared_at is not null");
+    expect(migration).toContain("grant execute on function public.list_shared_dno_progression_owners(uuid[]) to authenticated");
+    expect(migration).toContain("revoke all on function public.list_shared_dno_progression_owners(uuid[]) from public, anon");
+  });
+});
