@@ -3486,12 +3486,12 @@ async function listParticipantPracticeGames(profileId, completed) {
   const progressionIds = [...new Set(games.map(game => game.dno_progression_id).filter(Boolean))];
   const progressionOwners = new Map();
   if (progressionIds.length) {
-    const { data: progressions, error: progressionError } = await supabase
-      .from("practice_dno_progressions")
-      .select("id,created_by")
-      .in("id", progressionIds);
+    const { data: progressions, error: progressionError } = await supabase.rpc(
+      "list_shared_dno_progression_owners",
+      { p_progression_ids: progressionIds },
+    );
     if (progressionError) throw progressionError;
-    (progressions ?? []).forEach(progression => progressionOwners.set(progression.id, progression.created_by));
+    (progressions ?? []).forEach(progression => progressionOwners.set(progression.progression_id, progression.owner_profile_id));
   }
 
   return games.map(game => {
