@@ -59,22 +59,6 @@ export async function claimInviteCode(code) {
   return { role: data?.[0]?.role, team_id: data?.[0]?.team_id, player_num: data?.[0]?.player_num ?? null };
 }
 
-export async function createPracticePlayerInviteCode(playerNum) {
-  const normalizedPlayerNum = String(playerNum ?? "").trim();
-  if (!normalizedPlayerNum) return { error: "A league player number is required." };
-  const { data, error } = await supabase.rpc("create_practice_player_invite_code", {
-    p_player_num: normalizedPlayerNum,
-  });
-  if (error) {
-    const message = error.message ?? "";
-    if (message.includes("PLAYER_ALREADY_CLAIMED")) return { alreadyLinked: true };
-    if (message.includes("PLAYER_NOT_FOUND")) return { error: "This league player number could not be found." };
-    if (message.includes("NOT_AUTHORIZED")) return { error: "You are not authorized to issue this IBA player invite." };
-    return { error: "The invite code could not be created. Please try again." };
-  }
-  return { code: data };
-}
-
 export async function signInWithGoogle(redirectTo) {
   const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
   return !error;
