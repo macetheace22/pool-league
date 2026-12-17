@@ -95,6 +95,20 @@ describe("practiceOpponentNet", () => {
     expect([...allocateDnoProgressionShares(jasonView).values()]).toEqual([20, 20]);
   });
 
+  it("shows a linked match creator the progression owner's signed running result", () => {
+    const status = dnoProgressionHistoryStatus({
+      bet_mode: "double_or_nothing",
+      dno_match_outcome: "won",
+      dno_earned_before: 20,
+      dno_earned_after: 40,
+      dno_wager_amount: 40,
+      viewer_profile_id: "bill",
+      dno_progression_owner_profile_id: "jason",
+      viewer_perspective: "creator",
+    });
+    expect(status).toMatchObject({ label: "Down $40.00", amount: -40 });
+  });
+
   it("reverses allocated DNO shares for the linked opponent", () => {
     const history = [
       { id: "dno-1", bet_mode: "double_or_nothing", dno_progression_id: "p1", dno_progression_result: 30, completed_at: "2026-11-01", viewer_perspective: "linked" },
