@@ -2042,6 +2042,18 @@ describe("unified account and practice participant contracts", () => {
 
 });
 
+describe("existing account full-name completion", () => {
+  it("blocks incomplete profiles until both names are saved to the signed-in profile", () => {
+    const auth = read("src/AuthContext.jsx");
+    const db = read("src/db.js");
+    expect(auth).toContain('if (!String(profile.first_name ?? "").trim() || !String(profile.last_name ?? "").trim())');
+    expect(auth).toContain("<CompleteProfileName profile={profile} onSaved={setProfile} />");
+    expect(auth).toContain('db.updateOwnFullName(profile.id, first, last)');
+    expect(auth).toContain("Save and Continue");
+    expect(db).toContain("export async function updateOwnFullName(userId, firstName, lastName)");
+  });
+});
+
 describe("unified Account Code connection consent", () => {
   it("keeps grouped history consent on the connection request and exposes one pending task", () => {
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
