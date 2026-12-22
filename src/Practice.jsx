@@ -1323,6 +1323,8 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const activeMatchDataLoading = unfinishedGames == null || activeDnoResumes == null;
   const hasActiveMatchForPerson = (person) => !!getOpenMatchForPerson(person) || !!getActiveDnoForPerson(person);
   const isUnavailablePerson = (person) => activeMatchDataLoading || hasActiveMatchForPerson(person);
+  const selectedPerson = people.find(isSelectedPerson) ?? null;
+  const selectedPersonUnavailable = !!selectedPerson && isUnavailablePerson(selectedPerson);
 
 
   const clearSelectedPerson = () => {
@@ -1342,6 +1344,13 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     setResults([]);
     setCreateMessage("");
   };
+
+  // If a selected opponent is found to have an active match once the
+  // authoritative lists load, clear the selection as well as disabling the row.
+  useEffect(() => {
+    if (activeMatchDataLoading || !selectedPerson || !hasActiveMatchForPerson(selectedPerson)) return;
+    clearSelectedPerson();
+  }, [activeMatchDataLoading, unfinishedGames, activeDnoResumes, session.opponentType, session.opponentPlayerNum, session.opponentId]);
 
   const pickPerson = (person) => {
     if (isSelectedPerson(person)) {
@@ -1498,15 +1507,15 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           <div className="field" style={{marginTop:0,marginBottom:8}}>
             <input
               className="input"
-              style={{borderRadius:999,paddingLeft:8}}
+              style={{borderRadius:999,paddingLeft:12}}
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
             />
           </div>
 
-          {(session.opponentType === "player" || session.opponentType === "manual") && session.opponentName && (
-            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 8px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
+          {!activeMatchDataLoading && !selectedPersonUnavailable && (session.opponentType === "player" || session.opponentType === "manual") && session.opponentName && (
+            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 12px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
               <div style={{minWidth:0}}>
                 <div style={{fontSize:9.5,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#8FC9AA",marginBottom:3}}>Selected Opponent</div>
                 <div style={{fontSize:13,fontWeight:700,color:"#F2F2F2",overflowWrap:"anywhere"}}>{session.opponentName}</div>
