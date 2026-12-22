@@ -455,135 +455,122 @@ function LoginScreen({ onRegister }) {
       </div>
       {error && <ErrorMsg>{error}</ErrorMsg>}
       <button className="btn-primary" onClick={handleLogin} disabled={!email.trim() || !password || loading}>{loading ? "Signing in…" : "Sign In"}</button>
-      <button className="btn-ghost" onClick={onRegister}>Have an invite code or need to register?</button>
+      <div className="auth-register-prompt">
+        <div className="auth-register-prompt__title">New to the IBA Pool App?</div>
+        <div className="auth-register-prompt__copy">Create one account for practice and IBA league features.</div>
+        <button className="btn-register" onClick={onRegister}>Create a New Account</button>
+      </div>
     </div>
   );
 }
 
 function RegisterScreen({ onBack }) {
-  const [bootstrap, setBootstrap] = useState(null); // null = checking, true/false once known
-  const [code, setCode]         = useState("");
-  const [codeValid, setCodeValid] = useState(null); // { role, team_id, team_name } or a bootstrap stand-in
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
-  const [phone, setPhone]       = useState("");
-  const [email, setEmail]       = useState("");
-  const [password, setPassword]   = useState("");
+  const [phone, setPhone] = useState("");
+  const [playerNum, setPlayerNum] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
-  const [showPw, setShowPw]     = useState(false);
-  const [error, setError]       = useState("");
-  const [notice, setNotice]     = useState("");
-  const [loading, setLoading]   = useState(false);
-
-  useEffect(() => {
-    db.isBootstrapNeeded().then(needed => {
-      setBootstrap(needed);
-      // No accounts exist yet -- skip the invite-code step entirely and go
-      // straight to the signup fields. The server-side trigger makes this
-      // signup a manager automatically regardless of invite code.
-      if (needed) setCodeValid({ role: "manager", team_id: null, team_name: null, isBootstrap: true });
-    });
-  }, []);
-
-  const checkCode = async () => {
-    setError("");
-    const result = await db.validateInviteCode(code.trim());
-    if (!result) { setError("Invalid or expired invite code."); return; }
-    setCodeValid(result);
-  };
-
-  const skipCode = () => {
-    setError(""); setCode("");
-    setCodeValid({ role: "player", team_id: null, team_name: null, isSkipped: true });
-  };
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
+    setError("");
     if (!firstName.trim() || !lastName.trim()) { setError("First and last name are required."); return; }
     if (!username.trim()) { setError("Username required."); return; }
-    if (phone.trim() && phone.replace(/\D/g, "").length < 10) { setError("Enter a valid phone number."); return; }
+    if (phone.trim() && phone.replace(/\\D/g, "").length < 10) { setError("Enter a valid phone number."); return; }
     if (!email.trim()) { setError("Email required."); return; }
     if (password.length < 6) { setError("Password must be 6+ characters."); return; }
     if (password !== password2) { setError("Passwords don't match."); return; }
+    if (playerNum.trim() && !/^\\d+$/.test(playerNum.trim())) { setError("Enter a valid numeric IBA Player Number, or leave it blank."); return; }
+
     setLoading(true);
     const taken = await db.isUsernameTaken(username.trim());
     if (taken) { setLoading(false); setError("Username taken."); return; }
-    const { error } = await supabase.auth.signUp({
-      email: email.trim(), password,
-      options: { data: { invite_code: code.trim(), practice_only_signup: codeValid?.isSkipped === true, first_name: firstName.trim(), last_name: lastName.trim(), username: username.trim(), phone_number: phone.trim() } },
+
+    const { data, error: signupError } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: {
+          practice_only_signup: true,
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          username: username.trim(),
+          phone_number: phone.trim(),
+        },
+      },
     });
-    setLoading(false);
-    if (error) {
-      setError(error.message?.includes("PLAYER_ALREADY_CLAIMED")
-        ? "This roster player number is already linked to another account. Ask your captain to verify that the roster entry is correct. If the existing account link is wrong, the league manager will need to resolve that exceptional conflict."
-        : code.trim() && error.message?.toLowerCase().includes("database error")
-          ? "Account creation failed. If you used a player invite code, verify that your first and last name match the IBA player record, then try again or ask your captain to check the roster name."
-          : error.message);
+    if (signupError) {
+      setLoading(false);
+      setError(signupError.message);
       return;
     }
-    setError("");
-    setNotice("Account created. Check your email to confirm, then sign in.");
-  };
 
-  if (bootstrap === null) {
-    return <div className="auth-screen"><Loader /></div>;
-  }
+    // Player-number claims use the existing server-side identity check:
+    // canonical IBA name must match the account name and the number must be unclaimed.
+    // If email confirmation is enabled, the claim is completed later from Profile.
+    if (playerNum.trim() && data?.session) {
+      const { error: claimError } = await supabase.rpc("claim_own_iba_player_number", {
+        p_player_num: playerNum.trim(),
+      });
+      if (claimError) {
+        setLoading(false);
+        setError(claimError.message?.includes("PLAYER_ALREADY_CLAIMED")
+          ? "Your account was created, but this IBA Player Number is already connected to another account. Sign in and ask the league manager to review the connection."
+          : claimError.message?.includes("PLAYER_NAME_MISMATCH")
+            ? "Your account was created, but the name does not match the IBA player record. Check your name or connect your player identity later in Profile."
+            : "Your account was created, but we couldn't connect the IBA Player Number yet. You can finish connecting it later in Profile → Identity & Connections.");
+        setNotice("Account created successfully.");
+        return;
+      }
+    }
+
+    setLoading(false);
+    setError("");
+    setNotice(playerNum.trim() && !data?.session
+      ? "Account created. Check your email to confirm, then sign in. You can finish connecting your IBA Player Number in Profile → Identity & Connections."
+      : "Account created. Check your email to confirm, then sign in.");
+  };
 
   return (
     <div className="auth-screen">
       <button className="btn-back" onClick={onBack}><ChevronRight size={14} style={{transform:"rotate(180deg)"}} /> Back</button>
-      <div className="auth-screen__title" style={{fontSize:22}}>Create Account</div>
-      {notice ? (
-        <div className="code-verified-badge"><Check size={13}/> {notice}</div>
-      ) : !codeValid ? (
-        <>
-          <div className="auth-screen__sub">Connect an IBA role or create a Practice account</div>
-          <div style={{fontSize:11,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>
-            Already on an IBA roster? Enter the player-specific code from your captain to connect this account to your existing player number and league history—don't create a second player entry. Here for Practice only? Continue without an IBA code. You can connect your IBA player identity later in Profile → Identity &amp; Connections.
-          </div>
-          <div className="field"><Label>Invite Code</Label>
-            <input className="input input--code" value={code} onChange={e => setCode(e.target.value)} placeholder="XXXXXX" autoCapitalize="characters" />
-          </div>
-          {error && <ErrorMsg>{error}</ErrorMsg>}
-          <button className="btn-primary" onClick={checkCode} disabled={!code.trim()}>Verify Code</button>
-          <button className="btn-ghost" onClick={skipCode}>Continue without an IBA code</button>
-        </>
-      ) : (
-        <>
-          <div className="code-verified-badge" style={codeValid.isSkipped ? {background:"#2A2410",borderColor:"#7A5C10",color:"#F2C14E"} : undefined}>
-            {codeValid.isBootstrap
-              ? <><Check size={13}/> First account on this league — you'll be the League Manager.</>
-              : codeValid.isSkipped
-              ? <><AlertCircle size={13}/> Practice account — no IBA player identity is connected yet. You can use Practice now and connect your official IBA identity later in Profile → Identity &amp; Connections.</>
-              : <><Check size={13}/> Code verified — <strong>{ROLES[codeValid.role].label}</strong>{codeValid.team_name ? ` · ${codeValid.team_name}` : ""}</>}
-          </div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            <div className="field"><Label>First Name</Label><input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="First name" autoComplete="given-name" /></div>
-            <div className="field"><Label>Last Name</Label><input className="input" value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Last name" autoComplete="family-name" /></div>
-          </div>
-          <div className="field"><Label>Username</Label>
-            <input className="input" value={username} onChange={e => setUsername(e.target.value)} placeholder="Choose a username" autoCapitalize="none" />
-          </div>
-          <div className="field"><Label>Phone Number (optional)</Label>
-            <input className="input" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(555) 555-5555" />
-          </div>
-          <div style={{fontSize:10.5,color:"#6A6A6A",lineHeight:1.5}}>A player-specific invite code links this account to your existing IBA player record and roster membership. If you already play, get the code from your team captain. You can connect it later in Profile → Identity &amp; Connections.</div>
-          <div className="field"><Label>Email</Label>
-            <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoCapitalize="none" />
-          </div>
-          <div className="field"><Label>Password (6+ characters)</Label>
-            <div className="input-wrap">
-              <input className="input" type={showPw ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Choose a password" />
-              <button className="input-eye" onClick={() => setShowPw(v => !v)}>{showPw ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
-            </div>
-          </div>
-          <div className="field"><Label>Confirm Password</Label>
-            <input className="input" type="password" value={password2} onChange={e => setPassword2(e.target.value)} placeholder="Repeat password" />
-          </div>
-          {error && <ErrorMsg>{error}</ErrorMsg>}
-          <button className="btn-primary" onClick={handleRegister} disabled={!firstName.trim() || !lastName.trim() || !username || !email || !password || !password2 || loading}>{loading ? "Creating…" : "Create Account"}</button>
-        </>
-      )}
+      <div className="auth-screen__title" style={{fontSize:22}}>Create Your Account</div>
+      <div className="auth-screen__sub">One account for practice and IBA league play.</div>
+      {notice && <div className="code-verified-badge"><Check size={13}/> {notice}</div>}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+        <div className="field"><Label>First Name</Label><input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="First name" autoComplete="given-name" /></div>
+        <div className="field"><Label>Last Name</Label><input className="input" value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Last name" autoComplete="family-name" /></div>
+      </div>
+      <div className="field"><Label>Username</Label>
+        <input className="input" value={username} onChange={e => setUsername(e.target.value)} placeholder="Choose a username" autoCapitalize="none" autoComplete="username" />
+      </div>
+      <div className="field"><Label>Phone Number (optional)</Label>
+        <input className="input" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(555) 555-5555" autoComplete="tel" />
+      </div>
+      <div className="field"><Label>IBA Player Number (optional)</Label>
+        <input className="input" inputMode="numeric" value={playerNum} onChange={e => setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter your player number" />
+      </div>
+      <div className="auth-register-hint">Already play in the IBA? Enter your player number to connect your existing league identity and history. We verify it against your name and the official player record. Just here to practice? Leave it blank. You can connect it later in Profile → Identity &amp; Connections.</div>
+      <div className="field"><Label>Email</Label>
+        <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" />
+      </div>
+      <div className="field"><Label>Password (6+ characters)</Label>
+        <div className="input-wrap">
+          <input className="input" type={showPw ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Choose a password" autoComplete="new-password" />
+          <button className="input-eye" onClick={() => setShowPw(v => !v)}>{showPw ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+        </div>
+      </div>
+      <div className="field"><Label>Confirm Password</Label>
+        <input className="input" type="password" value={password2} onChange={e => setPassword2(e.target.value)} placeholder="Repeat password" autoComplete="new-password" />
+      </div>
+      {error && <ErrorMsg>{error}</ErrorMsg>}
+      <button className="btn-primary" onClick={handleRegister} disabled={!firstName.trim() || !lastName.trim() || !username.trim() || !email.trim() || !password || !password2 || loading}>{loading ? "Creating…" : "Create Account"}</button>
     </div>
   );
 }
@@ -632,6 +619,11 @@ html,body{width:100%;overflow-x:hidden;}
 .btn-primary:disabled{opacity:.35;cursor:not-allowed;}
 .btn-secondary{width:100%;background:transparent;color:#E0E0E0;font-family:'Archivo',sans-serif;font-size:13px;font-weight:600;padding:11px;border-radius:10px;border:1.5px solid #3A3A3A;cursor:pointer;}
 .btn-ghost{background:none;border:none;font-family:'Archivo',sans-serif;font-size:12px;font-weight:600;color:#5FCF9E;cursor:pointer;padding:4px 0;}
+.auth-register-prompt{display:flex;flex-direction:column;gap:9px;margin-top:4px;padding:15px;border:1.5px solid #2F765B;border-radius:12px;background:#10251D;}
+.auth-register-prompt__title{text-align:center;font-size:15px;font-weight:700;color:#FFF;}
+.auth-register-prompt__copy{text-align:center;font-size:12px;line-height:1.45;color:#A9B7B0;}
+.btn-register{width:100%;background:#285744;color:#FFF;font-family:'Archivo',sans-serif;font-size:14px;font-weight:700;padding:12px;border-radius:9px;border:1px solid #3D8A69;cursor:pointer;}
+.auth-register-hint{font-size:10.5px;color:#9A9A9A;line-height:1.5;margin-top:-5px;}
 .error-msg{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#F87171;font-weight:600;}
 
 .impersonation-overlay{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.76);}
