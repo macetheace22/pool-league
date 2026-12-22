@@ -1,5 +1,13 @@
 // Viewer-specific presentation helpers for shared practice history.
 // Source rows remain stored from the original creator's perspective.
+// The practice_games insert policy requires created_by = auth.uid().
+export function withAuthenticatedPracticeCreator(row, authenticatedUserId) {
+  if (!authenticatedUserId) {
+    throw new Error("Your sign-in session could not be verified. Please sign in again.");
+  }
+  return { ...row, created_by: authenticatedUserId };
+}
+
 export function reversePracticeWinner(winner) {
   if (winner === "me") return "opponent";
   if (winner === "opponent") return "me";
