@@ -233,10 +233,12 @@ describe("captain navigation follows team assignments", () => {
 
 
 describe("player identity linking requires trusted invites", () => {
-  it("does not accept user-editable player numbers at registration", () => {
+  it("accepts an optional IBA player number only through the secure claim RPC", () => {
     const auth = read("src/AuthContext.jsx");
+    expect(auth).toContain("playerNum.trim()");
+    expect(auth).toContain('supabase.rpc("claim_own_iba_player_number"');
+    expect(auth).not.toContain("invite_code: code.trim()");
     expect(auth).not.toContain("player_num: playerNum.trim()");
-    expect(auth).toContain("invite_code: code.trim()");
   });
   it("limits direct player-number corrections to managers", () => {
     const migration = read("supabase-schema-section-78-protect-player-number-linking.sql");
@@ -676,12 +678,14 @@ describe("participant-ledger Practice history visibility", () => {
 
 
 describe("Section 105 account full names and identity validation", () => {
-  it("requires first and last name at signup and validates player invite names before account creation", () => {
+  it("requires first and last name at signup and validates optional IBA identity claims", () => {
     const auth = read("src/AuthContext.jsx");
     const sql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
     expect(auth).toContain("First and last name are required.");
-    expect(auth).toContain("first_name: firstName.trim(), last_name: lastName.trim()");
-    expect(auth).toContain("verify that your first and last name match the IBA player record");
+    expect(auth).toContain("first_name: firstName.trim()");
+    expect(auth).toContain("last_name: lastName.trim()");
+    expect(auth).toContain('supabase.rpc("claim_own_iba_player_number"');
+    expect(auth).toContain("canonical IBA name must match the account name");
     expect(sql).toContain("alter table public.profiles");
     expect(sql).toContain("add column if not exists first_name text");
     expect(sql).toContain("add column if not exists last_name text");
