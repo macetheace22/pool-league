@@ -38,6 +38,40 @@ export function toPracticeResultPerspective(result, isLinkedViewer) {
 }
 
 
+/**
+ * Normalize a saved match to the signed-in participant's identity.
+ * my_* values are stored from the creator (created_by) perspective; side
+ * labels are not authoritative and must never determine score orientation.
+ */
+export function toViewerPracticeGame(game, viewerProfileId, participants = []) {
+  const viewer = participants.find(row => row.profile_id === viewerProfileId);
+  const other = participants.find(row => row.profile_id !== viewerProfileId);
+  const viewerIsSourceSide = !game.created_by || game.created_by === viewerProfileId;
+  const isLinkedViewer = !viewerIsSourceSide;
+  const source = isLinkedViewer
+    ? toLinkedPracticeGame(game, {
+        display_name: other?.display_name ?? null,
+        player_num: other?.player_num ?? null,
+      })
+    : { ...game };
+
+  const ownName = String(viewer?.display_name ?? "").trim().toLocaleLowerCase();
+  const storedOpponentName = String(game.opponent_name ?? "").trim();
+  const safeStoredOpponentName = storedOpponentName &&
+    storedOpponentName.toLocaleLowerCase() !== ownName
+      ? storedOpponentName
+      : null;
+
+  return {
+    ...source,
+    viewer_perspective: isLinkedViewer ? "linked" : "creator",
+    owner_profile_id: game.created_by ?? null,
+    opponent_profile_id: other?.profile_id ?? null,
+    opponent_name: other?.display_name ?? safeStoredOpponentName ?? "Opponent",
+    opponent_player_num: other?.player_num ?? (other ? source.opponent_player_num ?? null : null),
+  };
+}
+
 // Compact date for the single-line practice history subtitle (e.g. 12/15/26).
 export function formatPracticeHistoryDate(value) {
   if (!value) return "";

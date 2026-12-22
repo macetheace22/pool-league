@@ -5,7 +5,7 @@ import { buildRegionalDivisionRankingAwards, prepareRegionalRankingAwardPersiste
 import { getActiveTeamIds, getCaptainTeamIds } from "./teamMembership";
 import { eligibilityByPlayerNum, latestPlayoffEligibilityRows } from "./playoffEligibility";
 import { buildRosterSyncPlan } from "./rosterReconciliation";
-import { toLinkedPracticeGame, toPracticeResultPerspective } from "./practiceHistory";
+import { toPracticeResultPerspective, toViewerPracticeGame } from "./practiceHistory";
 import { normalizeImportedPlayoffBracket } from "./ibaPlayoffBrackets";
 import { buildSeasonalQualificationSnapshot, buildSeasonalSeedingInputs } from "./seasonalQualification";
 import { buildAnnualMvpTournamentInvitations } from "./annualMvpInvitations";
@@ -3453,7 +3453,7 @@ async function listParticipantPracticeGames(profileId, completed) {
   if (!profileId) return [];
   const { data: participantRows, error: participantError } = await supabase
     .from("practice_match_participants")
-    .select("practice_game_id,side")
+    .select("practice_game_id")
     .eq("profile_id", profileId);
   if (participantError) throw participantError;
 
@@ -3482,7 +3482,6 @@ async function listParticipantPracticeGames(profileId, completed) {
     if (!byGame.has(participant.practice_game_id)) byGame.set(participant.practice_game_id, []);
     byGame.get(participant.practice_game_id).push(participant);
   });
-  const sideByGame = new Map((participantRows ?? []).map(row => [row.practice_game_id, row.side]));
   const progressionIds = [...new Set(games.map(game => game.dno_progression_id).filter(Boolean))];
   const progressionOwners = new Map();
   if (progressionIds.length) {
@@ -3495,22 +3494,9 @@ async function listParticipantPracticeGames(profileId, completed) {
   }
 
   return games.map(game => {
-    const other = (byGame.get(game.id) ?? []).find(row => row.profile_id !== profileId);
-    const side = sideByGame.get(game.id);
-    const perspective = side === "opponent_side"
-      ? toLinkedPracticeGame(game, {
-          display_name: other?.display_name ?? game.opponent_name,
-          player_num: other?.player_num ?? null,
-        })
-      : {
-          ...game,
-          viewer_perspective: "creator",
-          opponent_name: other?.display_name ?? game.opponent_name,
-          opponent_player_num: other?.player_num ?? game.opponent_player_num ?? null,
-        };
+    const perspective = toViewerPracticeGame(game, profileId, byGame.get(game.id) ?? []);
     return {
       ...perspective,
-      opponent_profile_id: other?.profile_id ?? null,
       viewer_profile_id: profileId,
       dno_progression_owner_profile_id: progressionOwners.get(game.dno_progression_id) ?? null,
     };
