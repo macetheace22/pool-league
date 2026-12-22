@@ -1485,7 +1485,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           <div className="field" style={{marginTop:0,marginBottom:8}}>
             <input
               className="input"
-              style={{borderRadius:999,paddingLeft:8}}
+              style={{borderRadius:999,paddingLeft:12}}
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
@@ -1493,7 +1493,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           </div>
 
           {(session.opponentType === "player" || session.opponentType === "manual") && session.opponentName && (
-            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 8px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
+            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 12px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
               <div style={{minWidth:0}}>
                 <div style={{fontSize:9.5,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#8FC9AA",marginBottom:3}}>Selected Opponent</div>
                 <div style={{fontSize:13,fontWeight:700,color:"#F2F2F2",overflowWrap:"anywhere"}}>{session.opponentName}</div>
@@ -3696,7 +3696,7 @@ export const practiceCss = `
 .play-tally__btns{display:flex;gap:8px;margin-top:4px;}
 /* Keep opponent controls on the same compact row on narrow mobile screens. */
 .practice-opponent-list{display:flex;flex-direction:column;gap:0!important;margin:0!important;padding:0!important;}
-.practice-opponent-list .practice-opponent-row{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;min-width:0;padding:10px 8px;}
+.practice-opponent-list .practice-opponent-row{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;min-width:0;padding:10px 12px;}
 .practice-opponent-list .practice-opponent-row .list-row__body{flex:1 1 auto;min-width:0;overflow:hidden;}
 .practice-opponent-list .practice-opponent-row .list-row__name,.practice-opponent-list .practice-opponent-row .list-row__sub{overflow-wrap:anywhere;}
 .practice-opponent-list .practice-opponent-row .btn-icon{display:flex;flex:0 0 36px;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;box-sizing:border-box;}
