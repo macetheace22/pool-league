@@ -3597,7 +3597,7 @@ function DoneStep({ profile, session, onSaved }) {
 }
 
 export const practiceCss = `
-.practice-app .tab-content{gap:8px;}
+.practice-app .tab-content{gap:8px;}.practice-app .tab-content:has(.play-tally){row-gap:8px;}.practice-app .tab-content:has(.play-tally)>.card{margin-block:0!important;}
 .practice-choice-btn{width:100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:3px;padding:14px 18px;box-sizing:border-box;}\n.practice-choice-btn__label{font-size:13px;font-weight:700;line-height:1.25;color:#E0E0E0;}\n.practice-choice-btn__desc{font-size:10.5px;color:#9A9A9A;font-weight:500;line-height:1.35;overflow-wrap:anywhere;}\n.practice-identity-profile-link{font-size:11px;color:#8A8A8A;margin:0 0 14px;padding:9px 11px;border:1px solid #292929;border-radius:8px;background:#171717;}.practice-identity-profile-link a{color:#9FC4B4;text-decoration:underline;text-underline-offset:2px;}
 .practice-opponent-edit,.practice-opponent-add{margin-top:10px;padding:10px;border:1px solid #343B37;border-radius:9px;background:#151A17;}
 .practice-link-panel{width:100%;min-width:0;box-sizing:border-box;margin:8px 0 6px;padding:12px;border:1px solid #343B37;border-radius:10px;background:#151A17;display:flex;flex-direction:column;gap:8px;overflow:hidden;}
