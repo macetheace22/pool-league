@@ -1063,6 +1063,9 @@ describe("unfinished Practice session recovery query", () => {
     const sql = read("supabase-schema-section-110-manager-impersonation-audit.sql");
     expect(auth).toContain('supabase.auth.verifyOtp({');
     expect(auth).toContain('claims.manager_impersonation_mode !== mode');
+    const activation = auth.slice(auth.indexOf('stage = "activating the impersonation preview"'));
+    expect(activation.indexOf("setSession(targetSessionData.session)")).toBeLessThan(activation.indexOf("setProfile({ ...targetProfile })"));
+    expect(activation.indexOf("setProfile({ ...targetProfile })")).toBeLessThan(activation.indexOf("setPreviewProfile({ ...targetProfile })"));
     expect(auth).toContain('body: { targetUserId: targetProfile.id, mode }');
     expect(auth).toContain('body: { targetUserId: targetProfile.id, mode }');
     expect(auth).toContain('supabase.auth.verifyOtp({');

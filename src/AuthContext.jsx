@@ -161,6 +161,11 @@ export function AuthProvider({ children }) {
       }
 
       stage = "activating the impersonation preview";
+      // Auth has already switched to the target account. Update the effective
+      // profile and session in the same transition so screens never render
+      // with the manager's old profile against the target user's auth.uid().
+      setSession(targetSessionData.session);
+      setProfile({ ...targetProfile });
       setManagerProfile(profile);
       setPreviewProfile({ ...targetProfile });
       setImpersonationMode(mode);
