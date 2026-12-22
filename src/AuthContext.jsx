@@ -541,7 +541,7 @@ function RegisterScreen({ onBack }) {
     <div className="auth-screen">
       <button className="btn-back" onClick={onBack}><ChevronRight size={14} style={{transform:"rotate(180deg)"}} /> Back</button>
       <div className="auth-screen__title" style={{fontSize:22}}>Create Your Account</div>
-      <div className="auth-screen__sub">One account for practice and IBA league play.</div>
+      <div className="auth-register-hint">Already play in the IBA? Enter your player number to connect your existing league identity and history. We verify it against your name and the official player record. Just here to practice? Leave it blank. You can connect it later in Profile → Identity &amp; Connections.</div>
       {notice && <div className="code-verified-badge"><Check size={13}/> {notice}</div>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
         <div className="field"><Label>First Name</Label><input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="First name" autoComplete="given-name" /></div>
@@ -550,13 +550,6 @@ function RegisterScreen({ onBack }) {
       <div className="field"><Label>Username</Label>
         <input className="input" value={username} onChange={e => setUsername(e.target.value)} placeholder="Choose a username" autoCapitalize="none" autoComplete="username" />
       </div>
-      <div className="field"><Label>Phone Number (optional)</Label>
-        <input className="input" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(555) 555-5555" autoComplete="tel" />
-      </div>
-      <div className="field"><Label>IBA Player Number (optional)</Label>
-        <input className="input" inputMode="numeric" value={playerNum} onChange={e => setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter your player number" />
-      </div>
-      <div className="auth-register-hint">Already play in the IBA? Enter your player number to connect your existing league identity and history. We verify it against your name and the official player record. Just here to practice? Leave it blank. You can connect it later in Profile → Identity &amp; Connections.</div>
       <div className="field"><Label>Email</Label>
         <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" />
       </div>
@@ -568,6 +561,12 @@ function RegisterScreen({ onBack }) {
       </div>
       <div className="field"><Label>Confirm Password</Label>
         <input className="input" type="password" value={password2} onChange={e => setPassword2(e.target.value)} placeholder="Repeat password" autoComplete="new-password" />
+      </div>
+      <div className="field"><Label>Phone Number (optional)</Label>
+        <input className="input" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(555) 555-5555" autoComplete="tel" />
+      </div>
+      <div className="field"><Label>IBA Player Number (optional)</Label>
+        <input className="input" inputMode="numeric" value={playerNum} onChange={e => setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter your player number" />
       </div>
       {error && <ErrorMsg>{error}</ErrorMsg>}
       <button className="btn-primary" onClick={handleRegister} disabled={!firstName.trim() || !lastName.trim() || !username.trim() || !email.trim() || !password || !password2 || loading}>{loading ? "Creating…" : "Create Account"}</button>
