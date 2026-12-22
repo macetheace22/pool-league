@@ -3291,7 +3291,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                 const resultLabel = game.resultStatus === "unscored" ? "Unscored" : game.winner === "me" ? "Won" : game.winner === "opponent" ? "Lost" : "—";
                 return (
                   <div className="practice-game-history__item" key={gameKey}>
-                    <button type="button" className="practice-game-history__trigger"
+                    <button type="button" className="practice-game-history__trigger practice-match-history__trigger"
                       aria-expanded={expanded}
                       onClick={() => requestGameRowNavigation(game, gameKey)}>
                       <span className="practice-game-history__game">Game {gameNumber}</span>
