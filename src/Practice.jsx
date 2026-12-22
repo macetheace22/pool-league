@@ -1485,7 +1485,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           <div className="field" style={{marginTop:0,marginBottom:8}}>
             <input
               className="input"
-              style={{borderRadius:999,paddingLeft:16}}
+              style={{borderRadius:999,paddingLeft:8}}
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
@@ -1493,7 +1493,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           </div>
 
           {(session.opponentType === "player" || session.opponentType === "manual") && session.opponentName && (
-            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 8px 10px",padding:"10px 12px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
+            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 8px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
               <div style={{minWidth:0}}>
                 <div style={{fontSize:9.5,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#8FC9AA",marginBottom:3}}>Selected Opponent</div>
                 <div style={{fontSize:13,fontWeight:700,color:"#F2F2F2",overflowWrap:"anywhere"}}>{session.opponentName}</div>
