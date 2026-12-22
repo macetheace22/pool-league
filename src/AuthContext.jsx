@@ -462,10 +462,10 @@ function LoginScreen({ onRegister }) {
         {error && <ErrorMsg>{error}</ErrorMsg>}
         <button className="btn-primary" onClick={handleLogin} disabled={!email.trim() || !password || loading}>{loading ? "Signing in…" : "Sign In"}</button>
       </div>
-      <div className="auth-register-prompt">
-        <div className="auth-register-prompt__title">New to the IBA Pool App?</div>
-        <div className="auth-register-prompt__copy">Create one account for practice and IBA league features.</div>
-        <button className="btn-register" onClick={onRegister}>Create a New Account</button>
+      <div className="auth-method-card auth-register-prompt">
+        <div className="auth-method-card__title">New to the IBA Pool App?</div>
+        <div className="auth-method-card__copy">Create one account for practice and IBA league features.</div>
+        <button className="btn-primary" onClick={onRegister}>Create a New Account</button>
       </div>
     </div>
   );
@@ -632,10 +632,7 @@ html,body{width:100%;overflow-x:hidden;}
 .auth-google-card{background:#141414;}
 .auth-email-card{background:#151515;}
 .btn-ghost{background:none;border:none;font-family:'Archivo',sans-serif;font-size:12px;font-weight:600;color:#5FCF9E;cursor:pointer;padding:4px 0;}
-.auth-register-prompt{display:flex;flex-direction:column;gap:9px;margin-top:4px;padding:15px;border:1.5px solid #2F765B;border-radius:12px;background:#10251D;}
-.auth-register-prompt__title{text-align:center;font-size:15px;font-weight:700;color:#FFF;}
-.auth-register-prompt__copy{text-align:center;font-size:12px;line-height:1.45;color:#A9B7B0;}
-.btn-register{width:100%;background:#285744;color:#FFF;font-family:'Archivo',sans-serif;font-size:14px;font-weight:700;padding:12px;border-radius:9px;border:1px solid #3D8A69;cursor:pointer;}
+.auth-register-prompt{margin-top:4px;}
 .auth-register-hint{font-size:10.5px;color:#9A9A9A;line-height:1.5;margin-top:-5px;}
 .error-msg{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#F87171;font-weight:600;}
 
