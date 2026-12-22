@@ -353,6 +353,7 @@ export function AuthProvider({ children }) {
     return (
       <div className="iba-auth">
         <style>{css}</style>
+        <AuthHeader />
         <CompleteProfileName profile={profile} onSaved={setProfile} />
       </div>
     );
@@ -412,11 +413,7 @@ function CompleteProfileName({ profile, onSaved }) {
       <div className="auth-screen__icon" aria-hidden="true" />
       <div className="auth-screen__title">Finish Setting Up Your Profile</div>
       <div className="auth-screen__sub">Please enter your first and last name to continue using the IBA Pool League App.</div>
-      <div className="auth-method-card auth-email-card auth-profile-completion-card" style={{width:"100%"}}>
-        <div className="auth-profile-completion-card__banner">
-          <PoolBallMark size={27} />
-          <span>Welcome to the IBA Pool League App</span>
-        </div>
+      <div className="auth-method-card auth-email-card" style={{width:"100%"}}>
         <div className="field">
           <Label>First Name</Label>
           <input className="input" value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" />
@@ -696,12 +693,6 @@ html,body{width:100%;overflow-x:hidden;}
 .auth-method-divider>div{height:1px;flex:1;background:#303030;}
 .auth-google-card{background:#141414;}
 .auth-email-card{background:#151515;}
-.auth-profile-completion-card{padding:0;overflow:hidden;gap:0;}
-.auth-profile-completion-card__banner{display:flex;align-items:center;gap:10px;padding:13px 15px;background:#0B3D2E;background-image:radial-gradient(circle at 50% 0%,#0F4A37 0%,#0B3D2E 70%);font-family:'Archivo Black',sans-serif;font-size:14px;line-height:1.3;color:#FFF;}
-.auth-profile-completion-card>.field,.auth-profile-completion-card>.error-msg,.auth-profile-completion-card>.btn-primary{margin-left:15px;margin-right:15px;}
-.auth-profile-completion-card>.field:first-of-type{margin-top:15px;}
-.auth-profile-completion-card>.btn-primary{width:calc(100% - 30px);margin-bottom:15px;}
-.auth-profile-completion-card>.error-msg{margin-top:2px;}
 
 .btn-ghost{background:none;border:none;font-family:'Archivo',sans-serif;font-size:12px;font-weight:600;color:#5FCF9E;cursor:pointer;padding:4px 0;}
 .auth-register-prompt{margin-top:4px;}
