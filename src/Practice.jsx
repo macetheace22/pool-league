@@ -867,9 +867,6 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     } catch(error) { setExportError(error?.message||"Could not export practice history."); }
     finally { setExportingPractice(false); }
   };
-  const dnoShares = allocateDnoProgressionShares(history ?? []);
-  const practiceNetWinnings = calculatePracticeNetWinnings(history ?? []);
-  const practiceRecords = calculatePracticeRecords(history ?? []);
   // DNO unfinished matches are resumed from the single progression entry,
   // which opens the saved match automatically when one exists. Do not show
   // the same match again in the generic unfinished-practice card.
@@ -939,6 +936,9 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
   });
   const opponents = Object.values(byOpponent).sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses));
   const filteredHistory = filterOpponent ? (history ?? []).filter(g => opponentKey(g) === filterOpponent) : (history ?? []);
+  const dnoShares = allocateDnoProgressionShares(filteredHistory);
+  const practiceNetWinnings = calculatePracticeNetWinnings(filteredHistory);
+  const practiceRecords = calculatePracticeRecords(filteredHistory);
   const allHistoryEntries = groupPracticeHistoryEntries(filteredHistory, dnoShares);
   // Apply the display limit after grouping so DNO progressions are never split.
   // Show complete history in both filtered and unfiltered views; filtering must not be required to reveal older sessions.
@@ -1035,26 +1035,8 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             <ChevronRight size={14} style={{marginLeft:"auto"}} color="#6A6A6A" />
           </button>
         </div>
-        <div className="card" style={{marginBottom:14}}>
-          <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.35fr) repeat(2,minmax(0,1fr))",gap:8,alignItems:"center"}}>
-            <div style={{textAlign:"center",minWidth:0}}>
-              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Net Practice Winnings</div>
-              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:practiceNetWinnings > 0 ? "#5FCF9E" : practiceNetWinnings < 0 ? "#F87171" : "#8A8A8A",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
-            </div>
-            <div style={{textAlign:"center",minWidth:0}}>
-              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Match Record</div>
-              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:practiceRecords.matchWins > practiceRecords.matchLosses ? "#5FCF9E" : practiceRecords.matchWins < practiceRecords.matchLosses ? "#F87171" : "#8A8A8A",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.matchWins}–{practiceRecords.matchLosses}</div>
-            </div>
-            <div style={{textAlign:"center",minWidth:0}}>
-              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Game Record</div>
-              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:practiceRecords.gameWins > practiceRecords.gameLosses ? "#5FCF9E" : practiceRecords.gameWins < practiceRecords.gameLosses ? "#F87171" : "#8A8A8A",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.gameWins}–{practiceRecords.gameLosses}</div>
-            </div>
-          </div>
-        </div>
-
-
         {opponents.length > 0 && (
-          <div className="card">
+          <div className="card" style={{marginBottom:14}}>
             <div className="card__title">Your Opponents</div>
             <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
               {opponents.map(o => {
@@ -1081,6 +1063,23 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
             </div>
           </div>
         )}
+
+        <div className="card" style={{marginBottom:14}}>
+          <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.35fr) repeat(2,minmax(0,1fr))",gap:8,alignItems:"center"}}>
+            <div style={{textAlign:"center",minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Net Practice Winnings</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:practiceNetWinnings > 0 ? "#5FCF9E" : practiceNetWinnings < 0 ? "#F87171" : "#8A8A8A",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{practiceNetWinnings > 0 ? "+" : practiceNetWinnings < 0 ? "−" : ""}${Math.abs(practiceNetWinnings).toFixed(2)}</div>
+            </div>
+            <div style={{textAlign:"center",minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Match Record</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:practiceRecords.matchWins > practiceRecords.matchLosses ? "#5FCF9E" : practiceRecords.matchWins < practiceRecords.matchLosses ? "#F87171" : "#8A8A8A",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.matchWins}–{practiceRecords.matchLosses}</div>
+            </div>
+            <div style={{textAlign:"center",minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:700,lineHeight:1.2,color:"#8A8A8A",minHeight:24,display:"flex",alignItems:"center",justifyContent:"center"}}>Game Record</div>
+              <div style={{fontSize:15,fontWeight:800,lineHeight:"20px",color:practiceRecords.gameWins > practiceRecords.gameLosses ? "#5FCF9E" : practiceRecords.gameWins < practiceRecords.gameLosses ? "#F87171" : "#8A8A8A",fontVariantNumeric:"tabular-nums"}}>{practiceRecords.gameWins}–{practiceRecords.gameLosses}</div>
+            </div>
+          </div>
+        </div>
 
         <div className="card" id="practice-sessions" ref={sessionsRef} style={{ scrollMarginTop: 16 }}>
           <div className="card__title">{filterOpponent ? "Games vs This Opponent" : "My Practice Sessions"}</div>
