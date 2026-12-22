@@ -1522,8 +1522,8 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
                       >
                         <Pencil size={12}/>
                       </button>
-                      {!history.some(game => String(game?.opponent_id ?? "") === String(person.practiceOpponent.id) ||
-                        String(game?.opponent_player_num ?? "") === String(person.practiceOpponent.num ?? "")) && (
+                      {!history.some(game => String(game?.opponent_id ?? "") === String(person.practiceOpponent.id)) &&
+                        !history.some(game => String(game?.opponent_player_num ?? "") === String(person.practiceOpponent.num ?? "")) && (
                         <button
                           type="button"
                           className="btn-icon"
