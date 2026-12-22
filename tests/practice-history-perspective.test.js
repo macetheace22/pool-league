@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withAuthenticatedPracticeCreator } from "../src/practiceHistory";
 import { formatPracticeHistoryDate, reversePracticeWinner, shouldShowSeparateGameRecord, toLinkedPracticeGame, toPracticeResultPerspective, toViewerPracticeGame } from "../src/practiceHistory";
 
 describe("linked practice history perspective", () => {
@@ -88,5 +89,18 @@ describe("practice history compact metadata", () => {
     expect(shouldShowSeparateGameRecord("race_to_points")).toBe(true);
     expect(shouldShowSeparateGameRecord("best_of_games")).toBe(true);
     expect(shouldShowSeparateGameRecord(null)).toBe(true);
+  });
+});
+
+
+describe("practice game insert authentication identity", () => {
+  it("sets created_by to the authenticated user instead of a stale UI profile", () => {
+    expect(withAuthenticatedPracticeCreator({ created_by: "stale-profile", opponent_name: "Jason" }, "auth-user"))
+      .toEqual({ created_by: "auth-user", opponent_name: "Jason" });
+  });
+
+  it("rejects a practice game insert when the session user cannot be verified", () => {
+    expect(() => withAuthenticatedPracticeCreator({ created_by: "profile-id" }, null))
+      .toThrow(/session could not be verified/);
   });
 });

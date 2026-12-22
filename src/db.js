@@ -5,7 +5,7 @@ import { buildRegionalDivisionRankingAwards, prepareRegionalRankingAwardPersiste
 import { getActiveTeamIds, getCaptainTeamIds } from "./teamMembership";
 import { eligibilityByPlayerNum, latestPlayoffEligibilityRows } from "./playoffEligibility";
 import { buildRosterSyncPlan } from "./rosterReconciliation";
-import { toPracticeResultPerspective, toViewerPracticeGame } from "./practiceHistory";
+import { toPracticeResultPerspective, toViewerPracticeGame, withAuthenticatedPracticeCreator } from "./practiceHistory";
 import { normalizeImportedPlayoffBracket } from "./ibaPlayoffBrackets";
 import { buildSeasonalQualificationSnapshot, buildSeasonalSeedingInputs } from "./seasonalQualification";
 import { buildAnnualMvpTournamentInvitations } from "./annualMvpInvitations";
@@ -3189,7 +3189,12 @@ export async function removeMyPracticeOpponent(opponentId) {
 // Practice creates its parent row before shot logging begins. Its UUID is
 // shared with shot_events.context_id and survives active-session restoration.
 export async function createPracticeGame(row) {
-  const { data, error } = await supabase.from("practice_games").insert(row).select().single();
+  // RLS checks created_by against auth.uid(); use the live session identity,
+  // not a potentially stale profile object captured by the UI.
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const insertRow = withAuthenticatedPracticeCreator(row, authData?.user?.id);
+  const { data, error } = await supabase.from("practice_games").insert(insertRow).select().single();
   if (!error) return data;
 
   // The database's partial unique index permits only one unfinished DNO
