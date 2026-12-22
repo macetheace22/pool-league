@@ -1287,6 +1287,30 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     }
     return false;
   };
+  const getOpenMatchForPerson = (person) => (unfinishedGames ?? []).find(game => {
+    const gamePlayerNum = String(game.opponent_player_num ?? "").trim();
+    const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
+    const gameOpponentId = String(game.opponent_id ?? "").trim();
+    const personOpponentId = String(person.practiceOpponent?.id ?? "").trim();
+    if (person.leaguePlayer && gamePlayerNum && personPlayerNum && gamePlayerNum === personPlayerNum) return true;
+    if (person.practiceOpponent && gameOpponentId && personOpponentId && gameOpponentId === personOpponentId) return true;
+    return false;
+  });
+
+  // An active DNO progression can outlive its latest individual match row.
+  const getActiveDnoForPerson = (person) => (activeDnoResumes ?? []).find(item => {
+    const progression = item.progression ?? item;
+    const progressionPlayerNum = String(item.opponentPlayerNum ?? progression.opponent_player_num ?? "").trim();
+    const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
+    const progressionOpponentId = String(progression.opponent_id ?? "").trim();
+    const personOpponentId = String(person.practiceOpponent?.id ?? "").trim();
+    if (person.leaguePlayer && progressionPlayerNum && personPlayerNum && progressionPlayerNum === personPlayerNum) return true;
+    if (person.practiceOpponent && progressionOpponentId && personOpponentId && progressionOpponentId === personOpponentId) return true;
+    return false;
+  });
+
+  const isUnavailablePerson = (person) => !!getOpenMatchForPerson(person) || !!getActiveDnoForPerson(person);
+
 
   const clearSelectedPerson = () => {
     setSession(s => ({
@@ -1311,27 +1335,8 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
       clearSelectedPerson();
       return;
     }
-    const openMatch = (unfinishedGames ?? []).find(game => {
-      const gamePlayerNum = String(game.opponent_player_num ?? "").trim();
-      const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
-      const gameOpponentId = String(game.opponent_id ?? "").trim();
-      const personOpponentId = String(person.practiceOpponent?.id ?? "").trim();
-      if (person.leaguePlayer && gamePlayerNum && personPlayerNum && gamePlayerNum === personPlayerNum) return true;
-      if (person.practiceOpponent && gameOpponentId && personOpponentId && gameOpponentId === personOpponentId) return true;
-      return false;
-    });
-    // An active DNO progression can outlive its latest individual match row.
-    // Only block when both sides have a real, matching opponent identity.
-    const activeDno = (activeDnoResumes ?? []).find(item => {
-      const progression = item.progression ?? item;
-      const progressionPlayerNum = String(item.opponentPlayerNum ?? progression.opponent_player_num ?? "").trim();
-      const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
-      const progressionOpponentId = String(progression.opponent_id ?? "").trim();
-      const personOpponentId = String(person.practiceOpponent?.id ?? "").trim();
-      if (person.leaguePlayer && progressionPlayerNum && personPlayerNum && progressionPlayerNum === personPlayerNum) return true;
-      if (person.practiceOpponent && progressionOpponentId && personOpponentId && progressionOpponentId === personOpponentId) return true;
-      return false;
-    });
+    const openMatch = getOpenMatchForPerson(person);
+    const activeDno = getActiveDnoForPerson(person);
     if (openMatch || activeDno) {
       setCreateMessage(`You already have an open Practice match against ${person.name}. Resume that match before starting another one against this opponent.`);
       return;
@@ -1480,7 +1485,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           <div className="field" style={{marginTop:0,marginBottom:8}}>
             <input
               className="input"
-              style={{borderRadius:999}}
+              style={{borderRadius:999,paddingLeft:16}}
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
@@ -1488,7 +1493,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           </div>
 
           {(session.opponentType === "player" || session.opponentType === "manual") && session.opponentName && (
-            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 12px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
+            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 8px 10px",padding:"10px 12px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
               <div style={{minWidth:0}}>
                 <div style={{fontSize:9.5,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#8FC9AA",marginBottom:3}}>Selected Opponent</div>
                 <div style={{fontSize:13,fontWeight:700,color:"#F2F2F2",overflowWrap:"anywhere"}}>{session.opponentName}</div>
@@ -1503,7 +1508,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           {people.length > 0 && (
             <div className="list practice-opponent-list" style={{marginBottom:0}}>
               {people.map(person => (
-                <div key={person.key} className="list-row practice-opponent-row" role="button" tabIndex={0} aria-pressed={isSelectedPerson(person)} style={{cursor:"pointer",background:isSelectedPerson(person)?"#14251C":undefined,borderLeft:isSelectedPerson(person)?"3px solid #5FCF9E":undefined}} onClick={() => pickPerson(person)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); pickPerson(person); } }}>
+                <div key={person.key} className="list-row practice-opponent-row" role="button" tabIndex={isUnavailablePerson(person) ? -1 : 0} aria-pressed={isSelectedPerson(person)} aria-disabled={isUnavailablePerson(person)} title={isUnavailablePerson(person) ? "You already have an open Practice match against this opponent. Resume it before starting another." : undefined} style={{cursor:isUnavailablePerson(person)?"not-allowed":"pointer",opacity:isUnavailablePerson(person)?0.48:1,background:isSelectedPerson(person)?"#14251C":undefined,borderLeft:isSelectedPerson(person)?"3px solid #5FCF9E":undefined}} onClick={() => { if (!isUnavailablePerson(person)) pickPerson(person); }} onKeyDown={event => { if (!isUnavailablePerson(person) && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); pickPerson(person); } }}>
                   <div className="list-row__body">
                     <div className="list-row__name">{person.name}</div>
 <div className="list-row__sub">
