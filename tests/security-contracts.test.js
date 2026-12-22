@@ -1195,8 +1195,10 @@ describe("manager impersonation session handoff and presentation", () => {
   it("loads the impersonation exit-banner styles while previewing an account", () => {
     const auth = read("src/AuthContext.jsx");
     expect(auth).toContain("const impersonationBannerCss = `");
-    const bannerRender = auth.slice(auth.indexOf("{previewProfile && ("), auth.indexOf("</AuthContext.Provider>"));
+    const bannerRender = auth.slice(auth.indexOf("const renderImpersonationBanner"), auth.indexOf("const refreshProfile"));
     expect(bannerRender).toContain("<style>{impersonationBannerCss}</style>");
+    expect(bannerRender).toContain("onClick={stopMimic}");
+    expect(auth).toContain("{renderImpersonationBanner()}");
     expect(auth).toContain(".impersonation-banner{position:fixed;z-index:2000;");
   });
 
