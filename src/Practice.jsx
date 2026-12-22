@@ -1188,7 +1188,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
   const [editMessage, setEditMessage] = useState("");
   const [removeMessage, setRemoveMessage] = useState("");
   const [createMessage, setCreateMessage] = useState("");
-  const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents);
+  const previousOpponents = buildPracticeOpponentShortcuts(history, myOpponents, profile);
 
   useEffect(() => {
     if (!profile?.id) { setMyOpponents([]); return; }
@@ -1235,10 +1235,15 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
       a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   };
 
+  // Never offer the signed-in player as their own opponent.
+  const ownPlayerNum = String(profile?.player_num ?? "").trim();
+  const ownName = normalizeName([profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || profile?.username);
   // Combine duplicate display names so a person who exists as both a league
   // player and a legacy/manual practice opponent appears once with both sources.
   const grouped = new Map();
   for (const p of results) {
+    if ((ownPlayerNum && String(p.num ?? "").trim() === ownPlayerNum) ||
+        (ownName && normalizeName(p.name) === ownName)) continue;
     const key = normalizeName(p.name);
     if (!key) continue;
     const existing = grouped.get(key);
@@ -1247,6 +1252,9 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
       : { key, name: p.name, leaguePlayer: p, practiceOpponent: null });
   }
   for (const o of previousOpponents) {
+    if (o.linked_profile_id && String(o.linked_profile_id) === String(profile?.id)) continue;
+    if (ownPlayerNum && String(o.num ?? "").trim() === ownPlayerNum) continue;
+    if (ownName && normalizeName(o.name) === ownName) continue;
     if (!matchesQuery(o.name)) continue;
     const key = normalizeName(o.name);
     const existing = grouped.get(key);
@@ -3134,7 +3142,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               To share this match and prior history with the other account, connect using your Account Code in My Profile.
             </div>
           </div>
-        )}}
+        )}
 
         <div className="play-tally">
           <div className="play-tally__side">
