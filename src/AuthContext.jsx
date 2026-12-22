@@ -437,24 +437,31 @@ function LoginScreen({ onRegister }) {
       <div className="auth-screen__title">Welcome to the IBA Pool League App</div>
       <div className="auth-screen__sub">Please sign in or register using the options below.</div>
       <div className="auth-screen__spacer" />
-      <button className="btn-secondary" onClick={handleGoogle} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-        <GoogleIcon size={15}/> Continue with Google
-      </button>
-      <div style={{display:"flex",alignItems:"center",gap:10,color:"#5A5A5A",fontSize:11,fontWeight:700}}>
-        <div style={{flex:1,height:1,background:"#2E2E2E"}}/>OR<div style={{flex:1,height:1,background:"#2E2E2E"}}/>
+      <div className="auth-method-card auth-google-card">
+        <div className="auth-method-card__title">Sign in with Google</div>
+        <div className="auth-method-card__copy">Use your Google account to sign in securely.</div>
+        <button className="btn-secondary" onClick={handleGoogle} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+          <GoogleIcon size={15}/> Continue with Google
+        </button>
       </div>
-      <div className="field"><Label>Email</Label>
-        <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoCapitalize="none" />
+      <div className="auth-method-divider">
+        <div/><span>OR</span><div/>
       </div>
-      <div className="field"><Label>Password</Label>
-        <div className="input-wrap">
-          <input className="input" type={showPw ? "text" : "password"} value={password}
-            onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleLogin()} placeholder="Password" />
-          <button className="input-eye" onClick={() => setShowPw(v => !v)}>{showPw ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+      <div className="auth-method-card auth-email-card">
+        <div className="auth-method-card__title">Sign in with email</div>
+        <div className="field"><Label>Email</Label>
+          <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoCapitalize="none" />
         </div>
+        <div className="field"><Label>Password</Label>
+          <div className="input-wrap">
+            <input className="input" type={showPw ? "text" : "password"} value={password}
+              onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleLogin()} placeholder="Password" />
+            <button className="input-eye" onClick={() => setShowPw(v => !v)}>{showPw ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+          </div>
+        </div>
+        {error && <ErrorMsg>{error}</ErrorMsg>}
+        <button className="btn-primary" onClick={handleLogin} disabled={!email.trim() || !password || loading}>{loading ? "Signing in…" : "Sign In"}</button>
       </div>
-      {error && <ErrorMsg>{error}</ErrorMsg>}
-      <button className="btn-primary" onClick={handleLogin} disabled={!email.trim() || !password || loading}>{loading ? "Signing in…" : "Sign In"}</button>
       <div className="auth-register-prompt">
         <div className="auth-register-prompt__title">New to the IBA Pool App?</div>
         <div className="auth-register-prompt__copy">Create one account for practice and IBA league features.</div>
@@ -618,6 +625,13 @@ html,body{width:100%;overflow-x:hidden;}
 .btn-primary{width:100%;background:#5FCF9E;color:#0B1F16;font-family:'Archivo',sans-serif;font-size:14px;font-weight:700;padding:13px;border-radius:10px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}
 .btn-primary:disabled{opacity:.35;cursor:not-allowed;}
 .btn-secondary{width:100%;background:transparent;color:#E0E0E0;font-family:'Archivo',sans-serif;font-size:13px;font-weight:600;padding:11px;border-radius:10px;border:1.5px solid #3A3A3A;cursor:pointer;}
+.auth-method-card{display:flex;flex-direction:column;gap:11px;padding:15px;border:1.5px solid #303030;border-radius:12px;background:#151515;}
+.auth-method-card__title{text-align:center;font-size:14px;font-weight:700;color:#F5F5F5;}
+.auth-method-card__copy{text-align:center;margin-top:-5px;font-size:11.5px;line-height:1.4;color:#969696;}
+.auth-method-divider{display:flex;align-items:center;gap:10px;color:#686868;font-size:11px;font-weight:700;padding:0 2px;}
+.auth-method-divider>div{height:1px;flex:1;background:#303030;}
+.auth-google-card{background:#141414;}
+.auth-email-card{background:#151515;}
 .btn-ghost{background:none;border:none;font-family:'Archivo',sans-serif;font-size:12px;font-weight:600;color:#5FCF9E;cursor:pointer;padding:4px 0;}
 .auth-register-prompt{display:flex;flex-direction:column;gap:9px;margin-top:4px;padding:15px;border:1.5px solid #2F765B;border-radius:12px;background:#10251D;}
 .auth-register-prompt__title{text-align:center;font-size:15px;font-weight:700;color:#FFF;}
