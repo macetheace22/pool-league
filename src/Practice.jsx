@@ -922,6 +922,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     const alias = opponentNameAlias(g.opponent_name);
     return linkedKeysByAlias.get(name) || (!ambiguousAliases.has(alias) && linkedKeysByAlias.get(alias)) || `o:${g.opponent_id}`;
   };
+  const allDnoShares = allocateDnoProgressionShares(history ?? []);
   const byOpponent = {};
   (history ?? []).filter(g => g.practice_type !== "skills_drills").forEach(g => {
     const key = opponentKey(g);
@@ -931,7 +932,7 @@ function LandingStep({ profile, requestedGameId, history, unfinishedGames, rawOp
     byOpponent[key].gameLosses += Number(g.game_losses ?? 0);
     byOpponent[key].netWinnings = (byOpponent[key].netWinnings ?? 0)
       + (g.bet_mode === "double_or_nothing"
-        ? Number(dnoShares.get(g.id) ?? 0)
+        ? Number(allDnoShares.get(g.id) ?? 0)
         : Number(g.my_winnings ?? 0) - Number(g.opponent_winnings ?? 0));
   });
   const opponents = Object.values(byOpponent).sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses));
