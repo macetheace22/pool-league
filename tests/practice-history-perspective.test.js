@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toPracticeGameRpcPayload } from "../src/practiceHistory";
 import { formatPracticeHistoryDate, reversePracticeWinner, shouldShowSeparateGameRecord, toLinkedPracticeGame, toPracticeResultPerspective, toViewerPracticeGame } from "../src/practiceHistory";
+import { buildPracticeOpponentShortcuts } from "../src/practiceOpponentShortcuts";
 
 describe("linked practice history perspective", () => {
   it("reverses the session result and identifies the original creator as the opponent", () => {
@@ -110,5 +111,25 @@ describe("practice game RPC payload", () => {
   it("preserves the saved match setup fields", () => {
     expect(toPracticeGameRpcPayload({ id: "match-1", created_by: "client", my_score: 0 }))
       .toEqual({ id: "match-1", my_score: 0 });
+  });
+});
+
+
+describe("practice opponent self-exclusion", () => {
+  const viewer = { id: "bill-id", first_name: "Billy", last_name: "Macy", player_num: "24193" };
+  it("does not create an opponent shortcut from the viewer's own identity", () => {
+    const shortcuts = buildPracticeOpponentShortcuts([
+      { id: "self", practice_type: "opponent", viewer_perspective: "creator", opponent_player_num: "24193", opponent_name: "Billy Macy" },
+      { id: "real", practice_type: "opponent", viewer_perspective: "creator", opponent_player_num: "33159", opponent_name: "Jason Phad" },
+    ], [], viewer);
+    expect(shortcuts).toHaveLength(1);
+    expect(shortcuts[0]).toMatchObject({ num: "33159", name: "Jason Phad" });
+  });
+  it("does not expose a linked self-account or hidden creator-side self label", () => {
+    const shortcuts = buildPracticeOpponentShortcuts([
+      { id: "self-linked", practice_type: "opponent", viewer_perspective: "linked", owner_player_num: "24193", owner_display_name: "Billy Macy", opponent_name: "Billy Macy" },
+      { id: "hidden", practice_type: "opponent", viewer_perspective: "linked", owner_player_num: null, owner_display_name: null, opponent_name: "Opponent" },
+    ], [{ id: "manual-self", name: "Billy Macy", linked_profile_id: "bill-id" }], viewer);
+    expect(shortcuts).toEqual([]);
   });
 });
