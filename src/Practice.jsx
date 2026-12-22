@@ -1594,6 +1594,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
   const [loadingDnoProgression, setLoadingDnoProgression] = useState(false);
   const [loadingMyRating, setLoadingMyRating] = useState(session.format === "match");
   const [err, setErr] = useState("");
+  const [startingPractice, setStartingPractice] = useState(false);
   useEffect(() => {
     if (session.practiceType !== "opponent" || betMode !== "double_or_nothing"
         || (session.opponentType !== "manual" && !session.opponentPlayerNum)
@@ -1656,7 +1657,10 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
   }, [session.practiceType, scoringMethod, session.myRating, profile?.player_num, setSession]);
 
   const start = async () => {
+    if (startingPractice) return;
+    setStartingPractice(true);
     setErr("");
+    try {
     if (!gameType) { setErr("Choose a game type."); return; }
     const table = Number(tableSize);
     if (!Number.isFinite(table) || table <= 0) { setErr("Choose a table size."); return; }
@@ -1765,13 +1769,36 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           return;
         }
       }
-      setSession(next);
+      // Persist the unfinished opponent match as soon as Start Practice is tapped.
+      // This makes zero-score matches resumable and discardable, including single-game sessions.
+      const gameId = next.gameId || crypto.randomUUID();
+      const persistedSession = { ...next, gameId };
+      let savedMatch = null;
+      if (session.gameId) {
+        savedMatch = await db.getPracticeGame(gameId, profile.id);
+      }
+      if (!savedMatch) {
+        try {
+          savedMatch = await db.createPracticeGame({ id: gameId, ...practiceGameRow(profile, persistedSession) });
+        } catch (createError) {
+          savedMatch = await db.getPracticeGame(gameId, profile.id);
+          if (!savedMatch) throw createError;
+        }
+      }
+      if (!savedMatch?.id) throw new Error("The unfinished practice match could not be saved. Please try again.");
+      const readySession = { ...persistedSession, gameId: savedMatch.id };
+      setSession(readySession);
       onStart("play");
       return;
     }
 
     setSession(s => ({ ...s, gameType, tableSizeFeet: table }));
     onStart("skillsplay");
+    } catch (error) {
+      setErr(error?.message || "Practice could not be started. Please try again.");
+    } finally {
+      setStartingPractice(false);
+    }
   };
 
   const selectButton = (active, label, desc, onClick) => (
@@ -1880,7 +1907,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           )}
 
           {err && <div className="error-msg" style={{marginTop:10}}>{err}</div>}
-          <button ref={startPracticeButtonRef} className="btn-primary" style={{marginTop:12,scrollMarginBottom:24}} onClick={start} aria-busy={loadingDnoProgression}>
+          <button ref={startPracticeButtonRef} className="btn-primary" style={{marginTop:12,scrollMarginBottom:24}} onClick={start} disabled={startingPractice} aria-busy={startingPractice || loadingDnoProgression}>
             {loadingDnoProgression
               ? "Checking Double or Nothing…"
               : session.practiceType === "skills_drills"
