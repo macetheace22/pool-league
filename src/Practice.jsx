@@ -1292,8 +1292,17 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
     const gameOpponentId = String(game.opponent_id ?? "").trim();
     const personOpponentId = String(person.practiceOpponent?.id ?? "").trim();
+    const linkedProfileId = String(person.practiceOpponent?.linked_profile_id ?? "").trim();
+    const gameOpponentProfileId = String(game.opponent_profile_id ?? "").trim();
+    const gameOpponentName = normalizeName(game.opponent_name);
+    const personName = normalizeName(person.name);
+    if (linkedProfileId && gameOpponentProfileId && linkedProfileId === gameOpponentProfileId) return true;
     if (person.leaguePlayer && gamePlayerNum && personPlayerNum && gamePlayerNum === personPlayerNum) return true;
     if (person.practiceOpponent && gameOpponentId && personOpponentId && gameOpponentId === personOpponentId) return true;
+    // Older/shared rows may not carry a canonical opponent ID. The participant
+    // list still supplies the viewer-relative opponent name; use it as a
+    // compatibility fallback so an active match cannot be started twice.
+    if (gameOpponentName && personName && gameOpponentName === personName) return true;
     return false;
   });
 
@@ -1485,7 +1494,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           <div className="field" style={{marginTop:0,marginBottom:8}}>
             <input
               className="input"
-              style={{borderRadius:999,paddingLeft:12}}
+              style={{borderRadius:999,paddingLeft:8}}
               value={query}
               onChange={e => { setQuery(e.target.value); setCreateMessage(""); }}
               placeholder="Start typing a name…"
@@ -1493,7 +1502,7 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           </div>
 
           {(session.opponentType === "player" || session.opponentType === "manual") && session.opponentName && (
-            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 12px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
+            <div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,margin:"8px 0 10px",padding:"10px 8px",border:"1px solid #286348",borderRadius:9,background:"#10251B"}}>
               <div style={{minWidth:0}}>
                 <div style={{fontSize:9.5,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#8FC9AA",marginBottom:3}}>Selected Opponent</div>
                 <div style={{fontSize:13,fontWeight:700,color:"#F2F2F2",overflowWrap:"anywhere"}}>{session.opponentName}</div>
@@ -1510,8 +1519,11 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
               {people.map(person => (
                 <div key={person.key} className="list-row practice-opponent-row" role="button" tabIndex={isUnavailablePerson(person) ? -1 : 0} aria-pressed={isSelectedPerson(person)} aria-disabled={isUnavailablePerson(person)} title={isUnavailablePerson(person) ? "You already have an open Practice match against this opponent. Resume it before starting another." : undefined} style={{cursor:isUnavailablePerson(person)?"not-allowed":"pointer",opacity:isUnavailablePerson(person)?0.48:1,background:isSelectedPerson(person)?"#14251C":undefined,borderLeft:isSelectedPerson(person)?"3px solid #5FCF9E":undefined}} onClick={() => { if (!isUnavailablePerson(person)) pickPerson(person); }} onKeyDown={event => { if (!isUnavailablePerson(person) && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); pickPerson(person); } }}>
                   <div className="list-row__body">
-                    <div className="list-row__name">{person.name}</div>
-<div className="list-row__sub">
+                    <div className="list-row__name" style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                      <span>{person.name}</span>
+                      {isUnavailablePerson(person) && <span style={{fontSize:10,fontWeight:800,letterSpacing:".03em",color:"#F0C674",background:"#332B19",border:"1px solid #6B5428",borderRadius:999,padding:"2px 7px",whiteSpace:"nowrap"}}>Active Match</span>}
+                    </div>
+                    <div className="list-row__sub">
                       <span style={{color:Number(person.net) > 0 ? "#5FCF9E" : Number(person.net) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>
                         {formatNetWinnings(person.net)}
                       </span>
