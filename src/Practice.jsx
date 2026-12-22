@@ -1318,7 +1318,11 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     return false;
   });
 
-  const isUnavailablePerson = (person) => !!getOpenMatchForPerson(person) || !!getActiveDnoForPerson(person);
+  // Do not allow a second match to be started during the initial async
+  // load, before the authoritative participant/match list is available.
+  const activeMatchDataLoading = unfinishedGames == null || activeDnoResumes == null;
+  const hasActiveMatchForPerson = (person) => !!getOpenMatchForPerson(person) || !!getActiveDnoForPerson(person);
+  const isUnavailablePerson = (person) => activeMatchDataLoading || hasActiveMatchForPerson(person);
 
 
   const clearSelectedPerson = () => {
@@ -1517,11 +1521,15 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           {people.length > 0 && (
             <div className="list practice-opponent-list" style={{marginBottom:0}}>
               {people.map(person => (
-                <div key={person.key} className="list-row practice-opponent-row" role="button" tabIndex={isUnavailablePerson(person) ? -1 : 0} aria-pressed={isSelectedPerson(person)} aria-disabled={isUnavailablePerson(person)} title={isUnavailablePerson(person) ? "You already have an open Practice match against this opponent. Resume it before starting another." : undefined} style={{cursor:isUnavailablePerson(person)?"not-allowed":"pointer",opacity:isUnavailablePerson(person)?0.48:1,background:isSelectedPerson(person)?"#14251C":undefined,borderLeft:isSelectedPerson(person)?"3px solid #5FCF9E":undefined}} onClick={() => { if (!isUnavailablePerson(person)) pickPerson(person); }} onKeyDown={event => { if (!isUnavailablePerson(person) && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); pickPerson(person); } }}>
+                <div key={person.key} className="list-row practice-opponent-row" role="button" tabIndex={isUnavailablePerson(person) ? -1 : 0} aria-pressed={isSelectedPerson(person)} aria-disabled={isUnavailablePerson(person)} title={activeMatchDataLoading ? "Checking your active Practice matches…" : hasActiveMatchForPerson(person) ? "You already have an active Practice match against this opponent. Resume it before starting another." : undefined} style={{cursor:isUnavailablePerson(person)?"not-allowed":"pointer",opacity:isUnavailablePerson(person)?0.48:1,background:isSelectedPerson(person)?"#14251C":undefined,borderLeft:isSelectedPerson(person)?"3px solid #5FCF9E":undefined}} onClick={() => { if (!isUnavailablePerson(person)) pickPerson(person); }} onKeyDown={event => { if (!isUnavailablePerson(person) && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); pickPerson(person); } }}>
                   <div className="list-row__body">
                     <div className="list-row__name" style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
                       <span>{person.name}</span>
-                      {isUnavailablePerson(person) && <span style={{fontSize:10,fontWeight:800,letterSpacing:".03em",color:"#F0C674",background:"#332B19",border:"1px solid #6B5428",borderRadius:999,padding:"2px 7px",whiteSpace:"nowrap"}}>Active Match</span>}
+                      {hasActiveMatchForPerson(person)
+                        ? <span style={{fontSize:10,fontWeight:800,letterSpacing:".03em",color:"#F0C674",background:"#332B19",border:"1px solid #6B5428",borderRadius:999,padding:"2px 7px",whiteSpace:"nowrap"}}>Active Match</span>
+                        : activeMatchDataLoading
+                          ? <span style={{fontSize:10,fontWeight:700,color:"#A0A0A0",whiteSpace:"nowrap"}}>Checking matches…</span>
+                          : null}
                     </div>
                     <div className="list-row__sub">
                       <span style={{color:Number(person.net) > 0 ? "#5FCF9E" : Number(person.net) < 0 ? "#F87171" : "#8A8A8A",fontWeight:700}}>
