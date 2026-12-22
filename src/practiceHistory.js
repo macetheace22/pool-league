@@ -1,11 +1,8 @@
-// Viewer-specific presentation helpers for shared practice history.
-// Source rows remain stored from the original creator's perspective.
-// The practice_games insert policy requires created_by = auth.uid().
-export function withAuthenticatedPracticeCreator(row, authenticatedUserId) {
-  if (!authenticatedUserId) {
-    throw new Error("Your sign-in session could not be verified. Please sign in again.");
-  }
-  return { ...row, created_by: authenticatedUserId };
+// The database RPC sets created_by from auth.uid(); never send a UI profile
+// identifier as an authority-bearing field in the RPC payload.
+export function toPracticeGameRpcPayload(row) {
+  const { created_by: _ignoredCreator, ...payload } = row ?? {};
+  return payload;
 }
 
 export function reversePracticeWinner(winner) {
