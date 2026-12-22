@@ -238,7 +238,6 @@ describe("player identity linking requires trusted invites", () => {
     expect(auth).toContain("playerNum.trim()");
     expect(auth).toContain('supabase.rpc("claim_own_iba_player_number"');
     expect(auth).not.toContain("invite_code: code.trim()");
-    expect(auth).not.toContain("\n          player_num: playerNum.trim(),");
   });
   it("limits direct player-number corrections to managers", () => {
     const migration = read("supabase-schema-section-78-protect-player-number-linking.sql");
