@@ -59,6 +59,7 @@ export function AuthProvider({ children }) {
   const [impersonationMode, setImpersonationMode] = useState(null);
   const impersonationTransitionRef = useRef(false);
   const authEventVersionRef = useRef(0);
+  const preserveImpersonationOnSignOutRef = useRef(false);
 
   const showImpersonationAlert = (message) => {
     void showAlert(message, { title: "Impersonation Notice" });
@@ -256,10 +257,12 @@ export function AuthProvider({ children }) {
       if (!active) return;
       setSession(sess);
       if (!sess) {
-        setPreviewProfile(null);
-        setManagerProfile(null);
-        setImpersonationMode(null);
         setProfile(null);
+        if (!preserveImpersonationOnSignOutRef.current) {
+          setPreviewProfile(null);
+          setManagerProfile(null);
+          setImpersonationMode(null);
+        }
         return;
       }
 
@@ -304,14 +307,13 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     if (previewProfile) {
-      await supabase.functions.invoke("manager-impersonate", { body: { action: "end" } });
-      const backupSession = readManagerSessionBackup();
-      if (backupSession) {
-        await supabase.auth.setSession({
-          access_token: backupSession.access_token,
-          refresh_token: backupSession.refresh_token,
-        });
-      }
+      // Signing out the impersonated user returns to their sign-in screen, but
+      // keeps the manager backup and Exit control available until impersonation
+      // is explicitly ended.
+      preserveImpersonationOnSignOutRef.current = true;
+      await supabase.auth.signOut();
+      navigate("/");
+      return;
     }
     await clearManagerBackup();
     setPreviewProfile(null);
@@ -320,6 +322,18 @@ export function AuthProvider({ children }) {
     await supabase.auth.signOut();
     navigate("/");
   };
+
+  const renderImpersonationBanner = () => previewProfile ? (
+    <>
+      <style>{impersonationBannerCss}</style>
+      <div className={`impersonation-banner impersonation-banner--${impersonationMode === "read_only" ? "readonly" : "update"}`}>
+        <span className="impersonation-banner__copy">
+          Viewing as {previewProfile.first_name || previewProfile.username} — {impersonationMode === "read_only" ? "changes are disabled" : "changes you save will affect their account"}
+        </span>
+        <button type="button" className="impersonation-dialog__button impersonation-dialog__button--secondary impersonation-banner__exit" onClick={stopMimic}>Exit</button>
+      </div>
+    </>
+  ) : null;
 
   const refreshProfile = async () => {
     if (!session) return;
@@ -333,11 +347,14 @@ export function AuthProvider({ children }) {
 
   if (!session) {
     return (
-      <div className="iba-auth">
-        <style>{css}</style>
-        <AuthHeader />
-        <AuthScreens />
-      </div>
+      <>
+        <div className="iba-auth">
+          <style>{css}</style>
+          <AuthHeader />
+          <AuthScreens />
+        </div>
+        {renderImpersonationBanner()}
+      </>
     );
   }
 
@@ -351,11 +368,14 @@ export function AuthProvider({ children }) {
 
   if (!String(profile.first_name ?? "").trim() || !String(profile.last_name ?? "").trim()) {
     return (
-      <div className="iba-auth">
-        <style>{css}</style>
-        <AuthHeader />
-        <CompleteProfileName profile={profile} onSaved={setProfile} />
-      </div>
+      <>
+        <div className="iba-auth">
+          <style>{css}</style>
+          <AuthHeader />
+          <CompleteProfileName profile={profile} onSaved={setProfile} />
+        </div>
+        {renderImpersonationBanner()}
+      </>
     );
   }
 
@@ -369,17 +389,7 @@ export function AuthProvider({ children }) {
         {children}
       </div>
 
-      {previewProfile && (
-        <>
-          <style>{impersonationBannerCss}</style>
-          <div className={`impersonation-banner impersonation-banner--${impersonationMode === "read_only" ? "readonly" : "update"}`}>
-          <span className="impersonation-banner__copy">
-            Viewing as {previewProfile.first_name || previewProfile.username} — {impersonationMode === "read_only" ? "changes are disabled" : "changes you save will affect their account"}
-          </span>
-            <button type="button" className="impersonation-dialog__button impersonation-dialog__button--secondary impersonation-banner__exit" onClick={stopMimic}>Exit</button>
-          </div>
-        </>
-      )}
+      {renderImpersonationBanner()}
     </AuthContext.Provider>
   );
 }
