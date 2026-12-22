@@ -955,7 +955,7 @@ describe("Practice opponent active-session guard", () => {
   it("blocks selecting an opponent with either an unfinished match or an active DNO progression", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain("activeDnoResumes={activeDnoResumes ?? []}");
-    expect(practice).toContain("const activeDno = (activeDnoResumes ?? []).find(item => {");
+    expect(practice).toContain("const getActiveDnoForPerson = (person) => (activeDnoResumes ?? []).find(item => {");
     expect(practice).toContain("item.opponentPlayerNum ?? progression.opponent_player_num");
     expect(practice).toContain("String(progression.opponent_id ?? \"\")");
     expect(practice).toContain("if (openMatch || activeDno)");
