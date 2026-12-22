@@ -97,13 +97,16 @@ describe("captain navigation follows team assignments", () => {
 });
 
 
-describe("player identity linking requires trusted invites", () => {
-  it("does not accept user-editable player numbers at registration", () => {
+describe("unified registration and protected IBA identity linking", () => {
+  it("allows an optional player number at registration while retaining server-side identity verification", () => {
     const auth = read("src/AuthContext.jsx");
-    expect(auth).not.toContain("player_num: playerNum.trim()");
-    expect(auth).toContain("invite_code: code.trim()");
+    const registration = auth.slice(auth.indexOf("function RegisterScreen"), auth.indexOf("function GoogleIcon"));
+    expect(registration).toContain("IBA Player Number (optional)");
+    expect(registration).toContain("claim_own_iba_player_number");
+    expect(registration).toContain("practice_only_signup: true");
+    expect(registration).not.toContain("invite_code: code.trim()");
   });
-  it("limits direct player-number corrections to managers", () => {
+  it("keeps direct player-number corrections restricted to managers and trusted claims", () => {
     const migration = read("supabase-schema-section-78-protect-player-number-linking.sql");
     expect(migration).toContain("raw_user_meta_data->>'invite_code'");
     expect(migration).not.toContain("raw_user_meta_data->>'player_num'");
