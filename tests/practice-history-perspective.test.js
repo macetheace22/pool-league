@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPracticeHistoryDate, reversePracticeWinner, shouldShowSeparateGameRecord, toLinkedPracticeGame, toPracticeResultPerspective } from "../src/practiceHistory";
+import { formatPracticeHistoryDate, reversePracticeWinner, shouldShowSeparateGameRecord, toLinkedPracticeGame, toPracticeResultPerspective, toViewerPracticeGame } from "../src/practiceHistory";
 
 describe("linked practice history perspective", () => {
   it("reverses the session result and identifies the original creator as the opponent", () => {
@@ -25,6 +25,57 @@ describe("linked practice history perspective", () => {
   });
 });
 
+
+
+describe("viewer identity practice history perspective", () => {
+  const game = {
+    id: "game-2", created_by: "source-id", opponent_name: "Old guest label",
+    my_score: 8, opponent_score: 5, my_rating: 6, opponent_rating: 4,
+    my_target: 7, opponent_target: 6, winner: "me",
+    my_winnings: 20, opponent_winnings: -20,
+  };
+
+  it("keeps creator values and identifies the other participant regardless of side labels", () => {
+    const result = toViewerPracticeGame(game, "source-id", [
+      { profile_id: "source-id", side: "opponent_side", display_name: "Bill" },
+      { profile_id: "other-id", side: "creator_side", display_name: "Jason", player_num: "123" },
+    ]);
+    expect(result).toMatchObject({
+      viewer_perspective: "creator", opponent_name: "Jason", opponent_player_num: "123",
+      my_score: 8, opponent_score: 5, my_rating: 6, opponent_rating: 4,
+      my_target: 7, opponent_target: 6, winner: "me",
+      my_winnings: 20, opponent_winnings: -20,
+    });
+  });
+
+  it("reverses every participant-specific value for the second participant", () => {
+    const result = toViewerPracticeGame(game, "other-id", [
+      { profile_id: "source-id", side: "opponent_side", display_name: "Bill", player_num: "456" },
+      { profile_id: "other-id", side: "creator_side", display_name: "Jason" },
+    ]);
+    expect(result).toMatchObject({
+      viewer_perspective: "linked", opponent_name: "Bill", opponent_player_num: "456",
+      my_score: 5, opponent_score: 8, my_rating: 4, opponent_rating: 6,
+      my_target: 6, opponent_target: 7, winner: "opponent",
+      my_winnings: -20, opponent_winnings: 20,
+    });
+  });
+
+  it("never displays the viewer as their own opponent when the other identity is unavailable", () => {
+    const result = toViewerPracticeGame({ ...game, opponent_name: "Bill" }, "source-id", [
+      { profile_id: "source-id", display_name: "Bill" },
+    ]);
+    expect(result.opponent_name).toBe("Opponent");
+    expect(result.opponent_profile_id).toBeNull();
+  });
+
+  it("keeps a legitimate manual opponent label when no participant identity exists", () => {
+    const result = toViewerPracticeGame({ ...game, opponent_name: "Guest player" }, "source-id", [
+      { profile_id: "source-id", display_name: "Bill" },
+    ]);
+    expect(result.opponent_name).toBe("Guest player");
+  });
+});
 
 describe("practice history compact metadata", () => {
   it("formats history dates with a two-digit year", () => {

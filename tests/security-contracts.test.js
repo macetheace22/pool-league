@@ -726,7 +726,8 @@ describe("Section 105 account full names and identity validation", () => {
     expect(migration).toContain("public.list_practice_match_participants");
     expect(migration).toContain("first_name");
     expect(db).toContain('"list_practice_match_participants"');
-    expect(db).toContain("opponent_name: other?.display_name");
+    expect(db).toContain("toViewerPracticeGame(game, profileId");
+    expect(read("src/practiceHistory.js")).toContain('opponent_name: other?.display_name ?? safeStoredOpponentName ?? "Opponent"');
     expect(admin).not.toContain("respondToPracticeLinkRequest");
     expect(db).not.toContain(".update({ opponent_name:");
   });
@@ -1037,7 +1038,7 @@ describe("unfinished Practice session recovery query", () => {
     const participantLoader = db.slice(db.indexOf("async function listParticipantPracticeGames"), db.indexOf("export async function getPracticeExportData"));
     expect(participantLoader).toContain('from("practice_match_participants")');
     expect(participantLoader).toContain('"list_practice_match_participants"');
-    expect(participantLoader).toContain("toLinkedPracticeGame(game");
+    expect(participantLoader).toContain("toViewerPracticeGame(game, profileId");
     expect(history).toContain("my_score: game.opponent_score");
     expect(history).toContain("opponent_player_num: owner.player_num");
     expect(practice).toContain("viewerIsSharedParticipant");
