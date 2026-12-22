@@ -349,6 +349,15 @@ export function AuthProvider({ children }) {
     return <div className="iba-auth"><style>{css}</style><div className="auth-empty">Your account has been deactivated. Contact your league manager.</div></div>;
   }
 
+  if (!String(profile.first_name ?? "").trim() || !String(profile.last_name ?? "").trim()) {
+    return (
+      <div className="iba-auth">
+        <style>{css}</style>
+        <CompleteProfileName profile={profile} onSaved={setProfile} />
+      </div>
+    );
+  }
+
   const effectiveProfile = profile;
   return (
     <AuthContext.Provider value={{
@@ -371,6 +380,52 @@ export function AuthProvider({ children }) {
         </>
       )}
     </AuthContext.Provider>
+  );
+}
+
+function CompleteProfileName({ profile, onSaved }) {
+  const [firstName, setFirstName] = useState(String(profile.first_name ?? ""));
+  const [lastName, setLastName] = useState(String(profile.last_name ?? ""));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    const first = firstName.trim();
+    const last = lastName.trim();
+    if (!first || !last) {
+      setError("Enter both your first and last name to continue.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    const result = await db.updateOwnFullName(profile.id, first, last);
+    setSaving(false);
+    if (!result?.ok) {
+      setError(result?.message || "We couldn’t save your name. Please try again.");
+      return;
+    }
+    onSaved({ ...profile, first_name: first, last_name: last });
+  };
+
+  return (
+    <div className="auth-screen" style={{minHeight:"100vh",justifyContent:"center"}}>
+      <div className="auth-screen__title">Complete Your Profile</div>
+      <div className="auth-screen__sub" style={{lineHeight:1.5}}>
+        Please enter your first and last name to continue using the IBA Pool App.
+      </div>
+      <div className="field">
+        <Label>First Name</Label>
+        <input className="input" value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" />
+      </div>
+      <div className="field">
+        <Label>Last Name</Label>
+        <input className="input" value={lastName} onChange={event => setLastName(event.target.value)} autoComplete="family-name" />
+      </div>
+      {error && <ErrorMsg>{error}</ErrorMsg>}
+      <button type="button" className="btn-primary" onClick={save} disabled={saving || !firstName.trim() || !lastName.trim()}>
+        {saving ? "Saving…" : "Save and Continue"}
+      </button>
+    </div>
   );
 }
 
