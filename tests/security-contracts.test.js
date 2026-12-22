@@ -1781,11 +1781,12 @@ describe("app-wide in-app dialogs", () => {
 });
 
 
-describe("practice-only signup approval", () => {
-  it("marks only the explicit no-IBA-code signup path as role-setup complete", () => {
+describe("unified signup approval", () => {
+  it("marks the single registration path as eligible for standard account setup", () => {
     const auth = read("src/AuthContext.jsx");
     const migration = read("supabase-schema-section-122-practice-only-account-auto-approval.sql");
-    expect(auth).toContain("practice_only_signup: codeValid?.isSkipped === true");
+    expect(auth).toContain("practice_only_signup: true");
+    expect(auth).toContain("IBA Player Number (optional)");
     expect(migration).toContain("new.raw_user_meta_data->>'practice_only_signup'");
     expect(migration).toContain("(v_invite.code is not null or v_practice_only)");
     expect(migration).toContain("v_invite.player_num");
