@@ -1288,7 +1288,29 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
     return false;
   };
 
+  const clearSelectedPerson = () => {
+    setSession(s => ({
+      ...s,
+      opponentType: null,
+      opponentPlayerNum: null,
+      opponentId: null,
+      opponentName: "",
+      opponentRating: null,
+      opponentLinkedProfileId: null,
+      opponentPlayerAccountLinked: false,
+      opponentPlayerInviteCode: "",
+      opponentClaimCode: "",
+    }));
+    setQuery("");
+    setResults([]);
+    setCreateMessage("");
+  };
+
   const pickPerson = (person) => {
+    if (isSelectedPerson(person)) {
+      clearSelectedPerson();
+      return;
+    }
     const openMatch = (unfinishedGames ?? []).find(game => {
       const gamePlayerNum = String(game.opponent_player_num ?? "").trim();
       const personPlayerNum = String(person.leaguePlayer?.num ?? "").trim();
@@ -1344,6 +1366,8 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
         opponentClaimCode: "",
       }));
     }
+    setQuery("");
+    setResults([]);
     onNext();
   };
 
@@ -1469,7 +1493,10 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
                 <div style={{fontSize:9.5,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#8FC9AA",marginBottom:3}}>Selected Opponent</div>
                 <div style={{fontSize:13,fontWeight:700,color:"#F2F2F2",overflowWrap:"anywhere"}}>{session.opponentName}</div>
               </div>
-              <Check size={17} color="#5FCF9E" aria-hidden="true" />
+              <button type="button" className="btn-icon" aria-label="Deselect opponent"
+                onClick={clearSelectedPerson} style={{flexShrink:0}}>
+                <X size={15}/>
+              </button>
             </div>
           )}
 
@@ -1495,7 +1522,8 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
                       >
                         <Pencil size={12}/>
                       </button>
-                      {!history.some(game => String(game?.opponent_id ?? "") === String(person.practiceOpponent.id)) && (
+                      {!history.some(game => String(game?.opponent_id ?? "") === String(person.practiceOpponent.id)) &&
+                        !history.some(game => String(game?.opponent_player_num ?? "") === String(person.practiceOpponent.num ?? "")) && (
                         <button
                           type="button"
                           className="btn-icon"
@@ -1527,18 +1555,22 @@ function OpponentStep({ profile, session, setSession, history, unfinishedGames, 
           )}
 
           {editingOpponentId && editTarget && (
-            <div className="practice-opponent-edit">
-              <div className="form-label">Edit practice opponent</div>
-              <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:6,marginTop:6}}>
-                <input className="input" value={editFirstName} onChange={e=>setEditFirstName(e.target.value)} placeholder="First name"/>
-                <input className="input" value={editLastName} onChange={e=>setEditLastName(e.target.value)} placeholder="Last name"/>
-              </div>
-              {editMessage && <div className="error-msg" style={{marginTop:6}}>{editMessage}</div>}
-              <div style={{display:"flex",gap:6,marginTop:8}}>
-                <button type="button" className="btn-primary" style={{flex:1}} onClick={saveEditedOpponent} disabled={saving || !editFirstName.trim() || !editLastName.trim()}>
-                  {saving ? "Saving…" : "Save"}
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => setEditingOpponentId(null)} disabled={saving}>Cancel</button>
+            <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setEditingOpponentId(null); }}
+              style={{position:"fixed",inset:0,zIndex:1200,display:"flex",alignItems:"center",justifyContent:"center",padding:20,background:"rgba(0,0,0,.72)"}}>
+              <div role="dialog" aria-modal="true" aria-labelledby="practice-opponent-edit-title"
+                style={{width:"100%",maxWidth:420,padding:18,border:"1px solid #3B5146",borderRadius:14,background:"#171A18",boxShadow:"0 18px 60px rgba(0,0,0,.55)"}}>
+                <div id="practice-opponent-edit-title" className="form-label">Edit practice opponent</div>
+                <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:8,marginTop:10}}>
+                  <input className="input" value={editFirstName} onChange={e=>setEditFirstName(e.target.value)} placeholder="First name"/>
+                  <input className="input" value={editLastName} onChange={e=>setEditLastName(e.target.value)} placeholder="Last name"/>
+                </div>
+                {editMessage && <div className="error-msg" style={{marginTop:8}}>{editMessage}</div>}
+                <div style={{display:"flex",gap:8,marginTop:12}}>
+                  <button type="button" className="btn-primary" style={{flex:"1 1 0",minWidth:0}} onClick={saveEditedOpponent} disabled={saving || !editFirstName.trim() || !editLastName.trim()}>
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                  <button type="button" className="btn-secondary" style={{flex:"1 1 0",minWidth:0}} onClick={() => setEditingOpponentId(null)} disabled={saving}>Cancel</button>
+                </div>
               </div>
             </div>
           )}
