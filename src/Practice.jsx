@@ -97,7 +97,7 @@ function practiceGameRow(profile, session) {
     my_target: session.scoringMethod === "race_to_points" ? session.myRating : null,
     opponent_target: session.scoringMethod === "race_to_points" ? session.opponentRating : null,
     target_games: session.scoringMethod && session.scoringMethod !== "race_to_points" ? session.x : null,
-    table_size_feet: session.tableSizeFeet ?? null,
+    table_size_feet: session.tableSizeFeet ?? 7,
     my_rating: session.scoringMethod === "race_to_points" ? session.myRating : null,
     opponent_rating: session.scoringMethod === "race_to_points" ? session.opponentRating : null,
     bet_mode: session.practiceType === "opponent" ? (session.betMode ?? "single") : null,
@@ -227,7 +227,7 @@ export default function Practice() {
           opponentRating: game.opponent_rating ?? stored.opponentRating ?? null,
           gameType: game.game_type ?? stored.gameType ?? null,
           format: game.format ?? stored.format ?? null,
-          tableSizeFeet: game.table_size_feet ?? stored.tableSizeFeet ?? null,
+          tableSizeFeet: game.table_size_feet ?? stored.tableSizeFeet ?? 7,
           x: game.target_games ?? stored.x ?? 5,
           myRating: game.my_rating ?? stored.myRating ?? null,
           betMode: game.bet_mode ?? stored.betMode ?? "single",
@@ -272,7 +272,15 @@ export default function Practice() {
         setPhase(nextPhase);
       } catch (error) {
         if (cancelled) return;
-        setResumeError(error?.message || "The saved Practice session could not be recovered.");
+        const message = error?.message || "The saved Practice session could not be recovered.";
+        setResumeError(message);
+        // A local snapshot can outlive its database row after a failed initial
+        // insert. Clear that ghost session instead of reopening its setup.
+        if (message.includes("could not be found or is no longer available")) {
+          clearActiveSession();
+          setSessionState(null);
+          navigate("/practice?home=1", { replace: true });
+        }
         setPhase("landing");
       }
     };
@@ -720,7 +728,7 @@ export default function Practice() {
       onSaved={() => { refreshHistory(); refreshUnfinishedGames(); clearActiveSession(); setPhase("landing"); setSessionState(null); }} />);
   }
 
-  return wrap(<LandingStep
+  return wrap(<>{resumeError && phase === "landing" && <div className="error-msg" role="status" style={{margin:"0 12px 10px"}}>{resumeError}</div>}<LandingStep
     profile={profile}
     requestedGameId={requestedGameId}
     history={history}
@@ -733,7 +741,7 @@ export default function Practice() {
     onDeleteDnoProgression={(progression) => deleteDnoProgression(progression)}
     onLinked={() => { refreshOpponents(); refreshHistory(); refreshUnfinishedGames(); }}
     onWagersUpdated={refreshHistory}
-  />);
+  /></>);
 }
 
 function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedProgressionId, selectedGameId, setSelectedGameId, profile, onWagersUpdated }) {

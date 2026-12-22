@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withAuthenticatedPracticeCreator } from "../src/practiceHistory";
+import { toPracticeGameRpcPayload } from "../src/practiceHistory";
 import { formatPracticeHistoryDate, reversePracticeWinner, shouldShowSeparateGameRecord, toLinkedPracticeGame, toPracticeResultPerspective, toViewerPracticeGame } from "../src/practiceHistory";
 
 describe("linked practice history perspective", () => {
@@ -93,14 +93,22 @@ describe("practice history compact metadata", () => {
 });
 
 
-describe("practice game insert authentication identity", () => {
-  it("sets created_by to the authenticated user instead of a stale UI profile", () => {
-    expect(withAuthenticatedPracticeCreator({ created_by: "stale-profile", opponent_name: "Jason" }, "auth-user"))
-      .toEqual({ created_by: "auth-user", opponent_name: "Jason" });
+describe("practice game RPC payload", () => {
+  it("omits any client-supplied creator identity", () => {
+    expect(toPracticeGameRpcPayload({
+      created_by: "stale-profile",
+      opponent_name: "Jason",
+      practice_type: "opponent",
+      table_size_feet: 7,
+    })).toEqual({
+      opponent_name: "Jason",
+      practice_type: "opponent",
+      table_size_feet: 7,
+    });
   });
 
-  it("rejects a practice game insert when the session user cannot be verified", () => {
-    expect(() => withAuthenticatedPracticeCreator({ created_by: "profile-id" }, null))
-      .toThrow(/session could not be verified/);
+  it("preserves the saved match setup fields", () => {
+    expect(toPracticeGameRpcPayload({ id: "match-1", created_by: "client", my_score: 0 }))
+      .toEqual({ id: "match-1", my_score: 0 });
   });
 });
