@@ -408,23 +408,24 @@ function CompleteProfileName({ profile, onSaved }) {
   };
 
   return (
-    <div className="auth-screen" style={{minHeight:"100vh",justifyContent:"center"}}>
-      <div className="auth-screen__title">Complete Your Profile</div>
-      <div className="auth-screen__sub" style={{lineHeight:1.5}}>
-        Please enter your first and last name to continue using the IBA Pool App.
+    <div className="auth-screen">
+      <div className="auth-screen__icon" aria-hidden="true" />
+      <div className="auth-screen__title">Finish Setting Up Your Profile</div>
+      <div className="auth-screen__sub">Please enter your first and last name to continue using the IBA Pool League App.</div>
+      <div className="auth-method-card auth-email-card" style={{width:"100%"}}>
+        <div className="field">
+          <Label>First Name</Label>
+          <input className="input" value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" />
+        </div>
+        <div className="field">
+          <Label>Last Name</Label>
+          <input className="input" value={lastName} onChange={event => setLastName(event.target.value)} autoComplete="family-name" />
+        </div>
+        {error && <ErrorMsg>{error}</ErrorMsg>}
+        <button type="button" className="btn-primary" onClick={save} disabled={saving || !firstName.trim() || !lastName.trim()}>
+          {saving ? "Saving…" : "Save and Continue"}
+        </button>
       </div>
-      <div className="field">
-        <Label>First Name</Label>
-        <input className="input" value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" />
-      </div>
-      <div className="field">
-        <Label>Last Name</Label>
-        <input className="input" value={lastName} onChange={event => setLastName(event.target.value)} autoComplete="family-name" />
-      </div>
-      {error && <ErrorMsg>{error}</ErrorMsg>}
-      <button type="button" className="btn-primary" onClick={save} disabled={saving || !firstName.trim() || !lastName.trim()}>
-        {saving ? "Saving…" : "Save and Continue"}
-      </button>
     </div>
   );
 }
