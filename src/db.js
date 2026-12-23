@@ -3237,8 +3237,14 @@ export async function getActiveDnoProgression({
 
   // Legacy league-player fallback remains only for pre-connection DNO rows.
   if (!profilePlayerNum) return null;
+  // The legacy cross-account lookup must be scoped to the selected opponent.
+  // Passing the caller's player number here can match an unrelated progression
+  // the caller has with a different opponent (for example, Jason–Bill while
+  // Jason is starting a new match against Jeff).
+  if (!opponentPlayerNum) return null;
   const { data, error } = await supabase.rpc("get_active_dno_progression", {
-    p_opponent_player_num: profilePlayerNum,
+    p_caller_player_num: String(profilePlayerNum),
+    p_opponent_player_num: String(opponentPlayerNum),
   });
   return error ? null : data;
 }
