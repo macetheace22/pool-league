@@ -207,27 +207,27 @@ begin
       on other_profile.id = cm.other_profile_id
      and other_profile.is_active is true
     join public.practice_games g on g.id = cm.id
-    where (
-      nullif(trim(g.opponent_player_num), '') is not null
-      and g.opponent_player_num = other_profile.player_num
-      and (
-        select count(*) from public.profiles p
-        where p.is_active is true
-          and p.player_num = g.opponent_player_num
-      ) = 1
-    )
-    or (
-      private.practice_name_match_key(cm.opponent_name) <> ''
-      and private.practice_name_match_key(cm.opponent_name)
-          = private.practice_name_match_key(concat_ws(' ', other_profile.first_name, other_profile.last_name))
-      and (
-        select count(*)
-        from public.profiles p
-        where p.is_active is true
-          and private.practice_name_match_key(concat_ws(' ', p.first_name, p.last_name))
-              = private.practice_name_match_key(cm.opponent_name)
-      ) = 1
-    )
+    where case
+      when nullif(trim(g.opponent_player_num), '') is not null
+       and (
+         select count(*) from public.profiles p
+         where p.is_active is true
+           and p.player_num = g.opponent_player_num
+       ) = 1
+      then g.opponent_player_num = other_profile.player_num
+      else (
+        private.practice_name_match_key(cm.opponent_name) <> ''
+        and private.practice_name_match_key(cm.opponent_name)
+            = private.practice_name_match_key(concat_ws(' ', other_profile.first_name, other_profile.last_name))
+        and (
+          select count(*)
+          from public.profiles p
+          where p.is_active is true
+            and private.practice_name_match_key(concat_ws(' ', p.first_name, p.last_name))
+                = private.practice_name_match_key(cm.opponent_name)
+        ) = 1
+      )
+    end
   )
   update public.practice_games g
   set shared_with_profile_id = m.other_profile_id
