@@ -687,7 +687,7 @@ describe("Section 105 account full names and identity validation", () => {
     expect(auth).toContain("last_name: lastName.trim()");
     expect(auth).toContain("pendingIbaPlayerNum");
     expect(db).toContain('rpc("claim_own_iba_player_number"');
-    expect(auth).toContain("canonical IBA name must match the account name");
+    expect(sql).toContain("v_account_name_normalized is distinct from v_iba_name_normalized");
     expect(sql).toContain("alter table public.profiles");
     expect(sql).toContain("add column if not exists first_name text");
     expect(sql).toContain("add column if not exists last_name text");
