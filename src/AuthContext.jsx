@@ -548,6 +548,7 @@ function RegisterScreen({ onBack }) {
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
+  const [playerNum, setPlayerNum] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
@@ -561,6 +562,7 @@ function RegisterScreen({ onBack }) {
     if (!firstName.trim() || !lastName.trim()) { setError("First and last name are required."); return; }
     if (!username.trim()) { setError("Username required."); return; }
     if (phone.trim() && phone.replace(/\\D/g, "").length < 10) { setError("Enter a valid phone number."); return; }
+    if (playerNum.trim() && !/^\\d+$/.test(playerNum.trim())) { setError("Enter a numeric IBA Player Number, or leave it blank."); return; }
     if (!email.trim()) { setError("Email required."); return; }
     if (password.length < 6) { setError("Password must be 6+ characters."); return; }
     if (password !== password2) { setError("Passwords don't match."); return; }
@@ -574,11 +576,12 @@ function RegisterScreen({ onBack }) {
       password,
       options: {
         data: {
-          practice_only_signup: true,
+          practice_only_signup: !playerNum.trim(),
           first_name: firstName.trim(),
           last_name: lastName.trim(),
           username: username.trim(),
           phone_number: phone.trim(),
+          iba_player_num: playerNum.trim(),
         },
       },
     });
@@ -589,16 +592,33 @@ function RegisterScreen({ onBack }) {
     }
 
 
+    let claimMessage = "";
+    if (playerNum.trim() && data?.session) {
+      const claim = await db.claimOwnIbaPlayerNumber(playerNum.trim());
+      if (!claim.ok) {
+        const messages = {
+          not_found: "The IBA Player Number wasn’t found. You can correct it later in Profile → Identity & Connections.",
+          already_claimed: "That IBA Player Number is already connected to another account. Contact your league manager if this is an error.",
+          already_linked: "That IBA Player Number is already linked to another account. Contact your league manager if this is an error.",
+          name_mismatch: "Your name doesn’t match the official IBA roster. Check your name or connect your league identity later from your profile.",
+        };
+        claimMessage = messages[claim.reason] || "Your account was created, but we couldn’t connect the IBA Player Number. You can try again in Profile → Identity & Connections.";
+      }
+    }
     setLoading(false);
     setError("");
-    setNotice("Account created. Check your email to confirm, then sign in.");
+    setNotice(playerNum.trim()
+      ? (data?.session
+          ? (claimMessage || "Account created and your IBA league identity is connected.")
+          : "Account created. Check your email to confirm, then connect your IBA Player Number from Profile → Identity & Connections.")
+      : "Account created. Check your email to confirm, then sign in.");
   };
 
   return (
     <div className="auth-screen">
       <button className="btn-back" onClick={onBack}><ChevronRight size={14} style={{transform:"rotate(180deg)"}} /> Back</button>
       <div className="auth-screen__title" style={{fontSize:22}}>Create Your Account</div>
-      <div className="auth-register-hint">Create one account to play Practice matches and use IBA league features. You can connect your league identity later if you need it.</div>
+      <div className="auth-register-hint">Create one account for Practice and IBA league matches. Your IBA Player Number is optional, but adding it helps connect your official league identity.</div>
       {notice && <div className="code-verified-badge"><Check size={13}/> {notice}</div>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
         <div className="field"><Label>First Name</Label><input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="First name" autoComplete="given-name" /></div>
@@ -606,6 +626,9 @@ function RegisterScreen({ onBack }) {
       </div>
       <div className="field"><Label>Username</Label>
         <input className="input" value={username} onChange={e => setUsername(e.target.value)} placeholder="Choose a username" autoCapitalize="none" autoComplete="username" />
+      </div>
+      <div className="field"><Label>IBA Player Number (optional)</Label>
+        <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={playerNum} onChange={e => setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter your IBA Player Number" />
       </div>
       <div className="field"><Label>Email</Label>
         <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" />
