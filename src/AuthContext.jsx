@@ -605,25 +605,10 @@ function RegisterScreen({ onBack }) {
     }
 
 
-    let claimMessage = "";
-    if (playerNum.trim() && data?.session) {
-      const claim = await db.claimOwnIbaPlayerNumber(playerNum.trim());
-      if (!claim.ok) {
-        const messages = {
-          not_found: "The IBA Player Number wasn’t found. You can correct it later in Profile → Identity & Connections.",
-          already_claimed: "That IBA Player Number is already connected to another account. Contact your league manager if this is an error.",
-          already_linked: "That IBA Player Number is already linked to another account. Contact your league manager if this is an error.",
-          name_mismatch: "Your name doesn’t match the official IBA roster. Check your name or connect your league identity later from your profile.",
-        };
-        claimMessage = messages[claim.reason] || "Your account was created, but we couldn’t connect the IBA Player Number. You can try again in Profile → Identity & Connections.";
-      }
-    }
     setLoading(false);
     setError("");
     setNotice(playerNum.trim()
-      ? (data?.session
-          ? (claimMessage || "Account created and your IBA league identity is connected.")
-          : "Account created. Check your email to confirm, then connect your IBA Player Number from Profile → Identity & Connections.")
+      ? "Account created. After email confirmation, finish your profile name and we’ll connect your IBA Player Number."
       : "Account created. Check your email to confirm, then sign in.");
   };
 
