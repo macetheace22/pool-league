@@ -4740,7 +4740,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
                 </div>
                 <div className="field" style={{width:"100%",alignItems:"center"}}>
                   <Label>IBA Player ID</Label>
-                  <input className="input" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" style={{textAlign:"center",maxWidth:"100%"}} />
+                  <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter your IBA Player ID" style={{textAlign:"center",maxWidth:"100%"}} />
                   {ibaPlayerNum.trim() && <button className="btn-secondary" style={{width:"100%"}} onClick={claimIbaPlayerNumber} disabled={claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>}
                 </div>
                 <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:2,textAlign:"center"}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
