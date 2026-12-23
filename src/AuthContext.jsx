@@ -395,6 +395,7 @@ export function AuthProvider({ children }) {
 }
 
 function CompleteProfileName({ profile, onSaved, pendingIbaPlayerNum }) {
+  const { showAlert } = useAppDialog();
   const [firstName, setFirstName] = useState(String(profile.first_name ?? ""));
   const [lastName, setLastName] = useState(String(profile.last_name ?? ""));
   const [error, setError] = useState("");
@@ -588,7 +589,7 @@ function RegisterScreen({ onBack }) {
       password,
       options: {
         data: {
-          practice_only_signup: !playerNum.trim(),
+          practice_only_signup: true,
           first_name: firstName.trim(),
           last_name: lastName.trim(),
           username: username.trim(),
