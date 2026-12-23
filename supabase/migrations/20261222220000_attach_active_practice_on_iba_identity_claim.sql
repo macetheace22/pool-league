@@ -17,6 +17,10 @@ declare
   v_existing_num text;
   v_account_name_normalized text;
   v_player_name_normalized text;
+  v_account_first_normalized text;
+  v_account_last_normalized text;
+  v_player_first_normalized text;
+  v_player_last_normalized text;
 begin
   if (select auth.uid()) is null then
     raise exception 'AUTHENTICATION_REQUIRED' using errcode = '42501';
@@ -52,7 +56,20 @@ begin
   v_player_name_normalized := regexp_replace(
     lower(trim(v_player_name)), '[^[:alnum:]]', '', 'g'
   );
-  if v_account_name_normalized is distinct from v_player_name_normalized then
+  v_account_first_normalized := regexp_replace(lower(trim(v_account_first)), '[^[:alnum:]]', '', 'g');
+  v_account_last_normalized := regexp_replace(lower(trim(v_account_last)), '[^[:alnum:]]', '', 'g');
+  v_player_first_normalized := regexp_replace(lower(split_part(trim(v_player_name), ' ', 1)), '[^[:alnum:]]', '', 'g');
+  v_player_last_normalized := regexp_replace(lower(trim(regexp_replace(trim(v_player_name), '^[^[:space:]]+[[:space:]]*', ''))), '[^[:alnum:]]', '', 'g');
+
+  -- Accept the well-established Mike/Michael nickname pair only when the
+  -- surname also matches exactly. All other claims still require exact
+  -- normalized full-name equality.
+  if v_account_name_normalized is distinct from v_player_name_normalized
+     and not (
+       v_account_last_normalized = v_player_last_normalized
+       and v_account_first_normalized in ('mike', 'michael')
+       and v_player_first_normalized in ('mike', 'michael')
+     ) then
     raise exception 'PLAYER_NAME_MISMATCH';
   end if;
 
