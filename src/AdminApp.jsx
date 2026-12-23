@@ -4725,8 +4725,9 @@ function AccountSettings({ profile, onProfileRefresh }) {
             </div> : <span className="list-row__sub">Pending</span>}
           </div>)}
         </div>}
-        <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
-        <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"14px 12px",background:"#141414",textAlign:"center"}}>
+        <details style={{borderTop:"1px solid #2A2A2A",paddingTop:12}}>
+          <summary style={{fontSize:12,fontWeight:700,color:"#9A9A9A",cursor:"pointer",listStyle:"none",padding:"4px 0"}}>IBA league identity (optional)</summary>
+        <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"14px 12px",background:"#141414",textAlign:"center",marginTop:10}}>
           <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:9}}>IBA LEAGUE IDENTITY</div>
           <div style={{padding:"12px",border:"1px solid #2E2E2E",borderRadius:10,background:"#121212",display:"flex",flexDirection:"column",alignItems:"center",gap:9}}>
             {profile.player_num ? (
@@ -4752,6 +4753,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
             )}
           </div>
         </div>
+        </details>
         {profile.role === "manager" && (
           <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #2A2A2A"}}>
             <div style={{padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
