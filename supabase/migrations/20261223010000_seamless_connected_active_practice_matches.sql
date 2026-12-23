@@ -73,7 +73,7 @@ begin
   v_opponent_name := coalesce(nullif(trim(v_opponent_name), ''), nullif(trim(new.opponent_name), ''));
 
   if nullif(trim(new.opponent_player_num), '') is not null then
-    select count(*)::integer, min(p.id)
+    select count(*)::integer, (array_agg(p.id order by p.id))[1]
       into v_player_match_count, v_player_profile_id
     from public.profiles p
     where p.player_num = trim(new.opponent_player_num)
@@ -85,7 +85,7 @@ begin
   end if;
 
   if nullif(v_opponent_name, '') is not null then
-    select count(*)::integer, min(p.id)
+    select count(*)::integer, (array_agg(p.id order by p.id))[1]
       into v_name_match_count, v_name_profile_id
     from public.profiles p
     where p.is_active is true
@@ -256,12 +256,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.status = 'connected'
-     and (tg_op = 'INSERT' or old.status is distinct from new.status) then
-    perform private.share_active_connected_practice_matches(
-      new.profile_low_id,
-      new.profile_high_id
-    );
+  if new.status = 'connected' then
+    if tg_op = 'INSERT' then
+      perform private.share_active_connected_practice_matches(new.profile_low_id, new.profile_high_id);
+    elsif old.status is distinct from new.status then
+      perform private.share_active_connected_practice_matches(new.profile_low_id, new.profile_high_id);
+    end if;
   end if;
   return new;
 end;
