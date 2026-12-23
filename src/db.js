@@ -3243,6 +3243,7 @@ export async function getActiveDnoProgression({
   // Jason is starting a new match against Jeff).
   if (!opponentPlayerNum) return null;
   const { data, error } = await supabase.rpc("get_active_dno_progression", {
+    p_caller_player_num: String(profilePlayerNum),
     p_opponent_player_num: String(opponentPlayerNum),
   });
   return error ? null : data;
