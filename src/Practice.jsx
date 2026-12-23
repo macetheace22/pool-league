@@ -610,9 +610,9 @@ export default function Practice() {
     refreshHistory();
     refreshUnfinishedGames();
     setPhase("landing");
-    // Replace the active resume URL directly. Calling changePhase("landing")
-    // first would PUSH a setup URL and then REPLACE it, leaving the resume
-    // URL underneath; browser Back would reopen the same DNO score entry.
+    // Replace the active resume URL directly. Pushing an intermediate setup
+    // URL first would leave the resume URL underneath, so browser Back would
+    // reopen the same DNO score entry.
     navigate("/practice?home=1", { replace: true });
   };
   const discardSession = async () => {
