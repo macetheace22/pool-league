@@ -60,6 +60,7 @@ export function AuthProvider({ children }) {
   const impersonationTransitionRef = useRef(false);
   const authEventVersionRef = useRef(0);
   const preserveImpersonationOnSignOutRef = useRef(false);
+  const pendingIbaClaimRef = useRef("");
 
   const showImpersonationAlert = (message) => {
     void showAlert(message, { title: "Impersonation Notice" });
@@ -305,6 +306,41 @@ export function AuthProvider({ children }) {
     return () => { active = false; sub.subscription.unsubscribe(); };
   }, []);
 
+  // A registration-supplied IBA Player Number must be claimed after the
+  // authenticated profile exists, whether or not profile-name completion is
+  // needed. Email-confirmation signups reach this effect on their first login.
+  useEffect(() => {
+    if (!session?.user?.id || !profile?.id || profile.id !== session.user.id ||
+        !String(profile.first_name ?? "").trim() || !String(profile.last_name ?? "").trim()) return;
+    const claims = decodeJwtClaims(session.access_token || "");
+    if (claims.manager_impersonator_id) return;
+    const playerNum = String(session.user.user_metadata?.iba_player_num ?? "").trim();
+    if (!/^\\d+$/.test(playerNum)) return;
+    const claimKey = `${session.user.id}:${playerNum}`;
+    if (pendingIbaClaimRef.current === claimKey) return;
+    pendingIbaClaimRef.current = claimKey;
+    let active = true;
+    (async () => {
+      const result = await db.claimOwnIbaPlayerNumber(playerNum);
+      if (!active) return;
+      await supabase.auth.updateUser({ data: { iba_player_num: null } });
+      const refreshedProfile = await db.getProfile(session.user.id);
+      if (active && refreshedProfile) setProfile(refreshedProfile);
+      if (!result?.ok && active) {
+        const messages = {
+          not_found: "Your account is ready, but that IBA Player Number wasn’t found. You can connect your league identity later in Profile → Identity & Connections.",
+          already_claimed: "Your account is ready, but that IBA Player Number is already connected to another account. Contact your league manager if this is an error.",
+          already_linked: "Your account is ready, but that IBA Player Number is already linked to another account. Contact your league manager if this is an error.",
+          name_mismatch: "Your account is ready, but your name doesn’t match the official IBA roster. Check your name, then connect your IBA Player Number from Profile → Identity & Connections.",
+        };
+        await showAlert(messages[result?.reason] || "Your account is ready, but we couldn’t connect your IBA Player Number. You can try again from Profile → Identity & Connections.", { title: "IBA Player Number" });
+      }
+    })().catch(error => {
+      console.error("Unable to claim registration IBA Player Number:", error);
+    });
+    return () => { active = false; };
+  }, [session?.user?.id, profile?.id, profile?.first_name, profile?.last_name]);
+
   const logout = async () => {
     if (previewProfile) {
       // Signing out the impersonated user returns to their sign-in screen, but
@@ -372,7 +408,7 @@ export function AuthProvider({ children }) {
         <div className="iba-auth">
           <style>{css}</style>
           <AuthHeader />
-          <CompleteProfileName profile={profile} onSaved={setProfile} pendingIbaPlayerNum={session?.user?.user_metadata?.iba_player_num} />
+          <CompleteProfileName profile={profile} onSaved={setProfile} />
         </div>
         {renderImpersonationBanner()}
       </>
@@ -394,7 +430,7 @@ export function AuthProvider({ children }) {
   );
 }
 
-function CompleteProfileName({ profile, onSaved, pendingIbaPlayerNum }) {
+function CompleteProfileName({ profile, onSaved }) {
   const { showAlert } = useAppDialog();
   const [firstName, setFirstName] = useState(String(profile.first_name ?? ""));
   const [lastName, setLastName] = useState(String(profile.last_name ?? ""));
@@ -417,18 +453,6 @@ function CompleteProfileName({ profile, onSaved, pendingIbaPlayerNum }) {
       return;
     }
     onSaved({ ...profile, first_name: first, last_name: last });
-    if (pendingIbaPlayerNum && /^\\d+$/.test(String(pendingIbaPlayerNum))) {
-      const claim = await db.claimOwnIbaPlayerNumber(String(pendingIbaPlayerNum));
-      if (!claim.ok) {
-        const messages = {
-          not_found: "Your profile is ready, but that IBA Player Number wasn’t found. You can correct it later in Profile → Identity & Connections.",
-          already_claimed: "Your profile is ready, but that IBA Player Number is already connected to another account. Contact your league manager if this is an error.",
-          already_linked: "Your profile is ready, but that IBA Player Number is already linked to another account. Contact your league manager if this is an error.",
-          name_mismatch: "Your profile is ready, but your name doesn’t match the official IBA roster. You can correct your name or connect your league identity later.",
-        };
-        await showAlert(messages[claim.reason] || "Your profile is ready, but we couldn’t connect your IBA Player Number. You can try again in Profile → Identity & Connections.", { title: "IBA Player Number" });
-      }
-    }
   };
 
   return (
