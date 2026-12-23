@@ -9,7 +9,7 @@ immutable
 set search_path = ''
 as $$
   select case
-    when lower(regexp_replace(trim(coalesce(p_name, '')), '\\s+', ' ', 'g')) = '' then ''
+    when lower(regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g')) = '' then ''
     else
       regexp_replace(
         regexp_replace(
@@ -17,7 +17,7 @@ as $$
             regexp_replace(
               regexp_replace(
                 regexp_replace(
-                  lower(regexp_replace(trim(coalesce(p_name, '')), '\\s+', ' ', 'g')),
+                  lower(regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g')),
                   '^mike ', 'michael '
                 ),
                 '^bill ', 'william '
