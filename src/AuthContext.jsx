@@ -372,7 +372,7 @@ export function AuthProvider({ children }) {
         <div className="iba-auth">
           <style>{css}</style>
           <AuthHeader />
-          <CompleteProfileName profile={profile} onSaved={setProfile} />
+          <CompleteProfileName profile={profile} onSaved={setProfile} pendingIbaPlayerNum={session?.user?.user_metadata?.iba_player_num} />
         </div>
         {renderImpersonationBanner()}
       </>
@@ -394,7 +394,7 @@ export function AuthProvider({ children }) {
   );
 }
 
-function CompleteProfileName({ profile, onSaved }) {
+function CompleteProfileName({ profile, onSaved, pendingIbaPlayerNum }) {
   const [firstName, setFirstName] = useState(String(profile.first_name ?? ""));
   const [lastName, setLastName] = useState(String(profile.last_name ?? ""));
   const [error, setError] = useState("");
@@ -416,6 +416,18 @@ function CompleteProfileName({ profile, onSaved }) {
       return;
     }
     onSaved({ ...profile, first_name: first, last_name: last });
+    if (pendingIbaPlayerNum && /^\\d+$/.test(String(pendingIbaPlayerNum))) {
+      const claim = await db.claimOwnIbaPlayerNumber(String(pendingIbaPlayerNum));
+      if (!claim.ok) {
+        const messages = {
+          not_found: "Your profile is ready, but that IBA Player Number wasn’t found. You can correct it later in Profile → Identity & Connections.",
+          already_claimed: "Your profile is ready, but that IBA Player Number is already connected to another account. Contact your league manager if this is an error.",
+          already_linked: "Your profile is ready, but that IBA Player Number is already linked to another account. Contact your league manager if this is an error.",
+          name_mismatch: "Your profile is ready, but your name doesn’t match the official IBA roster. You can correct your name or connect your league identity later.",
+        };
+        await showAlert(messages[claim.reason] || "Your profile is ready, but we couldn’t connect your IBA Player Number. You can try again in Profile → Identity & Connections.", { title: "IBA Player Number" });
+      }
+    }
   };
 
   return (
