@@ -236,7 +236,8 @@ describe("player identity linking requires trusted invites", () => {
   it("accepts an optional IBA player number only through the secure claim RPC", () => {
     const auth = read("src/AuthContext.jsx");
     expect(auth).toContain("playerNum.trim()");
-    expect(auth).toContain("pendingIbaPlayerNum");
+    expect(auth).toContain("registration-supplied IBA Player Number must be claimed");
+    expect(auth).toContain("db.claimOwnIbaPlayerNumber(playerNum)");
     expect(auth).not.toContain("invite_code: code.trim()");
   });
   it("limits direct player-number corrections to managers", () => {
