@@ -315,7 +315,7 @@ export function AuthProvider({ children }) {
     const claims = decodeJwtClaims(session.access_token || "");
     if (claims.manager_impersonator_id) return;
     const playerNum = String(session.user.user_metadata?.iba_player_num ?? "").trim();
-    if (!/^\\d+$/.test(playerNum)) return;
+    if (!/^[0-9]+$/.test(playerNum)) return;
     const claimKey = `${session.user.id}:${playerNum}`;
     if (pendingIbaClaimRef.current === claimKey) return;
     pendingIbaClaimRef.current = claimKey;
@@ -599,7 +599,7 @@ function RegisterScreen({ onBack }) {
     if (!firstName.trim() || !lastName.trim()) { setError("First and last name are required."); return; }
     if (!username.trim()) { setError("Username required."); return; }
     if (phone.trim() && phone.replace(/\\D/g, "").length < 10) { setError("Enter a valid phone number."); return; }
-    if (playerNum.trim() && !/^\\d+$/.test(playerNum.trim())) { setError("Enter a numeric IBA Player Number, or leave it blank."); return; }
+    if (playerNum.trim() && !/^[0-9]+$/.test(playerNum.trim())) { setError("Enter a numeric IBA Player Number, or leave it blank."); return; }
     if (!email.trim()) { setError("Email required."); return; }
     if (password.length < 6) { setError("Password must be 6+ characters."); return; }
     if (password !== password2) { setError("Passwords don't match."); return; }
