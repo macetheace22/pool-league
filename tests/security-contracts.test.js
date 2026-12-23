@@ -1841,6 +1841,16 @@ describe("Home Recent Activity visibility", () => {
 });
 
 
+describe("DNO resume back navigation", () => {
+  it("returns to Practice home by replacing the resume URL without leaving it underneath", () => {
+    const practice = read("src/Practice.jsx");
+    const handler = practice.slice(practice.indexOf("const returnToPracticeHome"), practice.indexOf("const discardSession"));
+    expect(handler).toContain('setPhase("landing")');
+    expect(handler).toContain('navigate("/practice?home=1", { replace: true })');
+    expect(handler).not.toContain('changePhase("landing")');
+  });
+});
+
 describe("Live Practice active-match switching", () => {
   it("offers other unfinished opponent matches and switches through saved-session hydration", () => {
     const practice = read("src/Practice.jsx");
