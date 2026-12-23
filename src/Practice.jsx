@@ -609,8 +609,11 @@ export default function Practice() {
   const returnToPracticeHome = () => {
     refreshHistory();
     refreshUnfinishedGames();
-    changePhase("landing");
-    navigate("/practice", { replace: true });
+    setPhase("landing");
+    // Replace the active resume URL directly. Calling changePhase("landing")
+    // first would PUSH a setup URL and then REPLACE it, leaving the resume
+    // URL underneath; browser Back would reopen the same DNO score entry.
+    navigate("/practice?home=1", { replace: true });
   };
   const discardSession = async () => {
     if (!session?.gameId || !profile?.id) return;
