@@ -588,7 +588,7 @@ describe("unified account registration onboarding", () => {
     const auth = read("src/AuthContext.jsx");
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
-    expect(auth).toContain("pendingIbaPlayerNum");
+    expect(auth).toContain("pendingIbaClaimRef");
     expect(db).toContain('rpc("claim_own_iba_player_number"');
     expect(admin).toContain("This is your league-wide player identity");
     expect(admin).toContain("CONNECT WITH A PLAYER");
@@ -686,7 +686,7 @@ describe("Section 105 account full names and identity validation", () => {
     expect(auth).toContain("First and last name are required.");
     expect(auth).toContain("first_name: firstName.trim()");
     expect(auth).toContain("last_name: lastName.trim()");
-    expect(auth).toContain("pendingIbaPlayerNum");
+    expect(auth).toContain("pendingIbaClaimRef");
     expect(db).toContain('rpc("claim_own_iba_player_number"');
     expect(sql).toContain("v_account_name_normalized is distinct from v_iba_name_normalized");
     expect(sql).toContain("alter table public.profiles");
@@ -2053,7 +2053,7 @@ describe("existing account full-name completion", () => {
     const auth = read("src/AuthContext.jsx");
     const db = read("src/db.js");
     expect(auth).toContain('if (!String(profile.first_name ?? "").trim() || !String(profile.last_name ?? "").trim())');
-    expect(auth).toContain("<CompleteProfileName profile={profile} onSaved={setProfile} pendingIbaPlayerNum={session?.user?.user_metadata?.iba_player_num} />");
+    expect(auth).toContain("<CompleteProfileName profile={profile} onSaved={setProfile} />");
     expect(auth).toContain('db.updateOwnFullName(profile.id, first, last)');
     expect(auth).toContain("Save and Continue");
     expect(db).toContain("export async function updateOwnFullName(userId, firstName, lastName)");
