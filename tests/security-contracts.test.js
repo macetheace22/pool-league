@@ -236,7 +236,7 @@ describe("player identity linking requires trusted invites", () => {
   it("accepts an optional IBA player number only through the secure claim RPC", () => {
     const auth = read("src/AuthContext.jsx");
     expect(auth).toContain("playerNum.trim()");
-    expect(auth).toContain('supabase.rpc("claim_own_iba_player_number"');
+    expect(auth).toContain("pendingIbaPlayerNum");
     expect(auth).not.toContain("invite_code: code.trim()");
   });
   it("limits direct player-number corrections to managers", () => {
@@ -580,14 +580,15 @@ describe("unified account registration onboarding", () => {
     expect(auth).toContain("db.claimOwnIbaPlayerNumber");
     expect(registration).not.toContain("Invite Code");
     expect(registration).not.toContain("Continue without an IBA code");
-    expect(registration).toContain("Profile → Identity &amp; Connections");
+    expect(registration).toContain("After email confirmation, finish your profile name");
   });
 
   it("retains the existing secure IBA identity claim and account connection controls", () => {
     const auth = read("src/AuthContext.jsx");
     const admin = read("src/AdminApp.jsx");
     const db = read("src/db.js");
-    expect(auth).toContain("claim_own_iba_player_number");
+    expect(auth).toContain("pendingIbaPlayerNum");
+    expect(db).toContain('rpc("claim_own_iba_player_number"');
     expect(admin).toContain("This is your league-wide player identity");
     expect(admin).toContain("CONNECT WITH A PLAYER");
     expect(admin).toContain("IBA LEAGUE IDENTITY");
@@ -679,11 +680,13 @@ describe("participant-ledger Practice history visibility", () => {
 describe("Section 105 account full names and identity validation", () => {
   it("requires first and last name at signup and validates optional IBA identity claims", () => {
     const auth = read("src/AuthContext.jsx");
+    const db = read("src/db.js");
     const sql = read("supabase-schema-section-105-account-full-names-and-identity-validation.sql");
     expect(auth).toContain("First and last name are required.");
     expect(auth).toContain("first_name: firstName.trim()");
     expect(auth).toContain("last_name: lastName.trim()");
-    expect(auth).toContain('supabase.rpc("claim_own_iba_player_number"');
+    expect(auth).toContain("pendingIbaPlayerNum");
+    expect(db).toContain('rpc("claim_own_iba_player_number"');
     expect(auth).toContain("canonical IBA name must match the account name");
     expect(sql).toContain("alter table public.profiles");
     expect(sql).toContain("add column if not exists first_name text");
@@ -761,7 +764,7 @@ describe("full-name player lookup and empty stats cards", () => {
     expect(admin).toContain("Identity &amp; Connections");
     expect(admin).toContain("CONNECT WITH A PLAYER");
     expect(admin).toContain("IBA LEAGUE IDENTITY");
-    expect(admin).toContain("Practice-only players can leave this blank.");
+    expect(admin).toContain("Practice-only players can ignore this section.");
     expect(admin).not.toContain("Create Linking Codes");
     expect(admin).not.toContain("Redeem a Linking Code");
     expect(practice).not.toContain('> · Linked</span>');
@@ -2026,7 +2029,7 @@ describe("unified account and practice participant contracts", () => {
     const admin = read("src/AdminApp.jsx");
     const migration = read("supabase/migrations/20261216090000_unified_account_connections_foundation.sql");
     expect(db).toContain('rpc("submit_account_connection"');
-    expect(admin).toContain("YOUR ACCOUNT CODE");
+    expect(admin).toContain("YOUR CONNECTION CODE");
     expect(admin).toContain("IBA LEAGUE IDENTITY");
     expect(admin).toContain("Connect Account");
     expect(migration).toContain("public.submit_account_connection");
