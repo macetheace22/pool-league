@@ -548,7 +548,6 @@ function RegisterScreen({ onBack }) {
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
-  const [playerNum, setPlayerNum] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
@@ -565,7 +564,6 @@ function RegisterScreen({ onBack }) {
     if (!email.trim()) { setError("Email required."); return; }
     if (password.length < 6) { setError("Password must be 6+ characters."); return; }
     if (password !== password2) { setError("Passwords don't match."); return; }
-    if (playerNum.trim() && !/^\\d+$/.test(playerNum.trim())) { setError("Enter a valid numeric IBA Player Number, or leave it blank."); return; }
 
     setLoading(true);
     const taken = await db.isUsernameTaken(username.trim());
@@ -590,37 +588,17 @@ function RegisterScreen({ onBack }) {
       return;
     }
 
-    // Player-number claims use the existing server-side identity check:
-    // canonical IBA name must match the account name and the number must be unclaimed.
-    // If email confirmation is enabled, the claim is completed later from Profile.
-    if (playerNum.trim() && data?.session) {
-      const { error: claimError } = await supabase.rpc("claim_own_iba_player_number", {
-        p_player_num: playerNum.trim(),
-      });
-      if (claimError) {
-        setLoading(false);
-        setError(claimError.message?.includes("PLAYER_ALREADY_CLAIMED")
-          ? "Your account was created, but this IBA Player Number is already connected to another account. Sign in and ask the league manager to review the connection."
-          : claimError.message?.includes("PLAYER_NAME_MISMATCH")
-            ? "Your account was created, but the name does not match the IBA player record. Check your name or connect your player identity later in Profile."
-            : "Your account was created, but we couldn't connect the IBA Player Number yet. You can finish connecting it later in Profile → Identity & Connections.");
-        setNotice("Account created successfully.");
-        return;
-      }
-    }
 
     setLoading(false);
     setError("");
-    setNotice(playerNum.trim() && !data?.session
-      ? "Account created. Check your email to confirm, then sign in. You can finish connecting your IBA Player Number in Profile → Identity & Connections."
-      : "Account created. Check your email to confirm, then sign in.");
+    setNotice("Account created. Check your email to confirm, then sign in.");
   };
 
   return (
     <div className="auth-screen">
       <button className="btn-back" onClick={onBack}><ChevronRight size={14} style={{transform:"rotate(180deg)"}} /> Back</button>
       <div className="auth-screen__title" style={{fontSize:22}}>Create Your Account</div>
-      <div className="auth-register-hint">Already play in the IBA? Enter your player number to connect your existing league identity and history. We verify it against your name and the official player record. Just here to practice? Leave it blank. You can connect it later in Profile → Identity &amp; Connections.</div>
+      <div className="auth-register-hint">Create one account to play Practice matches and use IBA league features. You can connect your league identity later if you need it.</div>
       {notice && <div className="code-verified-badge"><Check size={13}/> {notice}</div>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
         <div className="field"><Label>First Name</Label><input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="First name" autoComplete="given-name" /></div>
@@ -643,9 +621,6 @@ function RegisterScreen({ onBack }) {
       </div>
       <div className="field"><Label>Phone Number (optional)</Label>
         <input className="input" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(555) 555-5555" autoComplete="tel" />
-      </div>
-      <div className="field"><Label>IBA Player Number (optional)</Label>
-        <input className="input" inputMode="numeric" value={playerNum} onChange={e => setPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter your player number" />
       </div>
       {error && <ErrorMsg>{error}</ErrorMsg>}
       <button className="btn-primary" onClick={handleRegister} disabled={!firstName.trim() || !lastName.trim() || !username.trim() || !email.trim() || !password || !password2 || loading}>{loading ? "Creating…" : "Create Account"}</button>
