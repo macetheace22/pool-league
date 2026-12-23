@@ -1515,7 +1515,7 @@ describe("unified Account Code profile workflow", () => {
 describe("shared DNO continuation after opponent win", () => {
   it("loads an opponent-owned active progression only through a protected RPC", () => {
     const db = read("src/db.js");
-    const sql = read("supabase-schema-section-121-practice-dno-shared-continuation.sql");
+    const sql = read("supabase/migrations/20261223100000_scope_legacy_dno_lookup_to_selected_opponent.sql");
     const practice = read("src/Practice.jsx");
     expect(db).toContain('supabase.rpc("get_active_dno_progression"');
     expect(db).toContain("profilePlayerNum");
@@ -1526,9 +1526,8 @@ describe("shared DNO continuation after opponent win", () => {
     expect(db).toContain("p_caller_player_num: String(profilePlayerNum)");
     expect(db).toContain("p_opponent_player_num: String(opponentPlayerNum)");
     expect(db).toContain("if (!opponentPlayerNum) return null;");
-    expect(sql).toContain("revoke all on function public.get_active_dno_progression(text) from public, anon");
-    expect(sql).toContain("grant execute on function public.get_active_dno_progression(text) to authenticated");
-    expect(sql).toContain("or opponent_player_num = v_caller_player_num");
+    expect(sql).toContain("revoke all on function public.get_active_dno_progression(text, text) from public, anon");
+    expect(sql).toContain("grant execute on function public.get_active_dno_progression(text, text) to authenticated");
     expect(practice).toContain("profilePlayerNum: profile?.player_num ?? null");
     expect(practice).toContain("db.getActiveDnoProgression");
     expect(practice).not.toContain("Active DNO with");
