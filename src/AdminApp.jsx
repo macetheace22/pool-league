@@ -4652,30 +4652,30 @@ function AccountSettings({ profile, onProfileRefresh }) {
         </div>
       <div className="card">
         <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0",marginBottom:8}}>Account Connections</div>
-        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Connect another player's app account. IBA Player ID linking is separate and optional.</div>
+        <div style={{fontSize:11.5,color:"#9A9A9A",marginBottom:8}}>Connect once to share active Practice matches. IBA league identity is only needed for league features.</div>
         <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"16px 12px",background:"#141414",textAlign:"center",marginBottom:12}}>
-          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:8}}>YOUR ACCOUNT CODE</div>
+          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:8}}>YOUR CONNECTION CODE</div>
           <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,marginBottom:10}}>This does not connect two accounts or share Practice history by itself.</div>
           <div style={{fontSize:25,fontWeight:800,letterSpacing:3,color:"#F0F0F0",fontVariantNumeric:"tabular-nums",marginBottom:12}}>{profile.account_code || "Available after migration"}</div>
           {profile.account_code && <button type="button" className="btn-secondary" style={{width:"100%"}} onClick={copyAccountCode} aria-live="polite">{accountCodeCopied ? <><Check size={15}/> Copied!</> : <><Copy size={15}/> Copy Account Code</>}</button>}
         </div>
         <div style={{marginTop:10,padding:"14px 12px",border:"1px solid #3A3A3A",borderRadius:12,background:"#141414",textAlign:"center"}}>
-          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:9}}>OTHER PLAYER'S ACCOUNT CODE</div>
+          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:9}}>CONNECT WITH A PLAYER</div>
           <div style={{padding:"12px",border:"1px solid #2E2E2E",borderRadius:10,background:"#121212",display:"flex",flexDirection:"column",alignItems:"center",gap:9}}>
-            <input className="input" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter Account Code" autoCapitalize="characters" style={{textAlign:"center",textTransform:"uppercase",maxWidth:"100%"}} />
+            <input className="input" value={accountCodeInput} onChange={e=>setAccountCodeInput(e.target.value.toUpperCase())} placeholder="Enter their connection code" autoCapitalize="characters" style={{textAlign:"center",textTransform:"uppercase",maxWidth:"100%"}} />
             {accountCodeInput.trim() && <>
               <button className="btn-secondary" style={{width:"100%"}} onClick={connectAccountByCode} disabled={accountCodeBusy}>
                 {accountCodeBusy?"Submitting…":"Connect Account"}
               </button>
               <label style={{display:"flex",flexDirection:"column",alignItems:"center",gap:7,maxWidth:300,fontSize:11.5,color:"#B8B8B8",lineHeight:1.45,textAlign:"center"}}>
                 <input type="checkbox" checked={accountCodeHasHistory} onChange={e=>setAccountCodeHasHistory(e.target.checked)} />
-                We have played Practice matches before. Look for likely prior matches and ask the other person to confirm the identity groups before sharing.
+                Also review older completed Practice matches (optional). Both people must approve before any history is shared.
               </label>
             </>}
           </div>
         </div>
         {accountHistoryPreview && <div style={{marginTop:10,padding:9,border:"1px solid #3A3A3A",borderRadius:8,background:"#141414"}}>
-          <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0"}}>Review possible prior Practice history</div>
+          <div style={{fontSize:12,fontWeight:700,color:"#E0E0E0"}}>Review older Practice history</div>
           <div style={{fontSize:11,color:"#9A9A9A",lineHeight:1.45,marginTop:4}}>These are candidate identity groups, not confirmed matches. No history is shared until both accounts confirm. Review the groups before continuing.</div>
           {(accountHistoryPreview.groups ?? []).length === 0
             ? <div style={{fontSize:11,color:"#9A9A9A",marginTop:7}}>No likely prior Practice history was found. You can still connect the accounts.</div>
@@ -4702,7 +4702,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
                 : "Waiting for their approval"}</div>
               {(task.direction === "incoming" || task.task_status === "history_consent") && task.match_count > 0 && <>
                 <div style={{marginTop:7,padding:"7px 8px",borderRadius:7,background:"#141414",border:"1px solid #2A2A2A"}}>
-                  <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible prior player identities</div>
+                  <div style={{fontSize:10.5,color:"#D0D0D0",fontWeight:700,marginBottom:5}}>Possible older match groups</div>
                   <div style={{fontSize:10,color:"#888",lineHeight:1.4,marginBottom:6}}>Matches are grouped by the saved opponent identity. Review these groups rather than approving games one at a time.</div>
                   {(task.history_preview ?? []).map(group => <div key={group.identity_key} style={{padding:"6px 0",borderTop:"1px solid #292929"}}>
                     <label style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#D0D0D0"}}>
@@ -4727,7 +4727,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
         </div>}
         <div style={{borderTop:"1px solid #2A2A2A",margin:"14px 0"}} />
         <div style={{border:"1px solid #3A3A3A",borderRadius:12,padding:"14px 12px",background:"#141414",textAlign:"center"}}>
-          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:9}}>YOUR IBA PLAYER ID</div>
+          <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.2,color:"#9A9A9A",marginBottom:9}}>IBA LEAGUE IDENTITY</div>
           <div style={{padding:"12px",border:"1px solid #2E2E2E",borderRadius:10,background:"#121212",display:"flex",flexDirection:"column",alignItems:"center",gap:9}}>
             {profile.player_num ? (
               <>
@@ -4739,7 +4739,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
             ) : (
               <>
                 <div style={{fontSize:11.5,color:"#9A9A9A",lineHeight:1.5,textAlign:"center",marginBottom:2}}>
-                  If you play in the IBA, enter the Player ID shown on your league roster or ratings. We'll compare it with the imported league record and your profile name. If both match and the ID is unclaimed, we'll connect it automatically. Practice-only players can leave this blank.
+                  Only needed to connect your account to your official IBA league record. Practice-only players can ignore this section.
                 </div>
                 <div className="field" style={{width:"100%",alignItems:"center"}}>
                   <Label>IBA Player ID</Label>
