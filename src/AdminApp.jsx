@@ -4365,6 +4365,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const [savingPlayerNum, setSavingPlayerNum] = useState(false);
   const [ibaPlayerNum, setIbaPlayerNum] = useState("");
   const [claimingIbaPlayerNum, setClaimingIbaPlayerNum] = useState(false);
+  const [ibaClaimMessage, setIbaClaimMessage] = useState("");
   const [newPassword, setNewPassword]   = useState("");
   const [newPassword2, setNewPassword2] = useState("");
   const [showPw, setShowPw]   = useState(false);
@@ -4594,7 +4595,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
     const result = await db.setOwnPlayerNumber(playerNum.trim());
     setSavingPlayerNum(false);
     if (!result.ok) {
-      setError(result.reason === "not_found" ? "We don't recognize that player number yet."
+      setIbaClaimMessage(result.reason === "not_found" ? "We don't recognize that player number yet."
         : result.reason === "already_claimed" ? "That player number is already linked to another account."
         : result.reason === "name_mismatch" ? "Your first and last name must match the IBA player record for this number."
         : "Could not update player number.");
@@ -4607,6 +4608,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
   const claimIbaPlayerNumber = async () => {
     if (!ibaPlayerNum.trim()) return;
     setClaimingIbaPlayerNum(true);
+    setIbaClaimMessage("");
     const result = await db.claimOwnIbaPlayerNumber(ibaPlayerNum.trim());
     setClaimingIbaPlayerNum(false);
     if (!result.ok) {
@@ -4618,6 +4620,7 @@ function AccountSettings({ profile, onProfileRefresh }) {
       return;
     }
     setIbaPlayerNum("");
+    setIbaClaimMessage("");
     setError(""); setSuccess("Your IBA player identity is connected. Your current roster memberships have been added."); setTimeout(()=>setSuccess(""),3500);
     if (onProfileRefresh) await onProfileRefresh();
   };
@@ -4740,8 +4743,9 @@ function AccountSettings({ profile, onProfileRefresh }) {
                 </div>
                 <div className="field" style={{width:"100%",alignItems:"center"}}>
                   <Label>IBA Player ID</Label>
-                  <input className="input" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value)} placeholder="Enter your IBA Player ID" style={{textAlign:"center",maxWidth:"100%"}} />
+                  <input className="input" type="text" inputMode="numeric" pattern="[0-9]*" value={ibaPlayerNum} onChange={e=>setIbaPlayerNum(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter your IBA Player ID" style={{textAlign:"center",maxWidth:"100%"}} />
                   {ibaPlayerNum.trim() && <button className="btn-secondary" style={{width:"100%"}} onClick={claimIbaPlayerNumber} disabled={claimingIbaPlayerNum}>{claimingIbaPlayerNum?"Verifying…":"Connect"}</button>}
+                  {ibaClaimMessage && <div className="error-msg" role="alert" style={{fontSize:11,textAlign:"center"}}>{ibaClaimMessage}</div>}
                 </div>
                 <div style={{fontSize:10.5,color:"#777",lineHeight:1.5,marginTop:2,textAlign:"center"}}>If the name doesn't match, the connection won't be automatic. You can use the verification option below or ask the league manager to correct an inaccurate league record.</div>
               </>
