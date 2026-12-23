@@ -1842,12 +1842,19 @@ describe("Home Recent Activity visibility", () => {
 
 
 describe("DNO resume back navigation", () => {
-  it("returns to Practice home by replacing the resume URL without leaving it underneath", () => {
+  it("replaces the DNO resume command when opening its unfinished score-entry match", () => {
     const practice = read("src/Practice.jsx");
-    const handler = practice.slice(practice.indexOf("const returnToPracticeHome"), practice.indexOf("const discardSession"));
-    expect(handler).toContain('setPhase("landing")');
-    expect(handler).toContain('navigate("/practice?home=1", { replace: true })');
-    expect(handler).not.toContain('changePhase("landing")');
+    const dnoResume = practice.slice(
+      practice.indexOf("const resumeProgression"),
+      practice.indexOf("// A practice session can be shared")
+    );
+    const resumeHandler = practice.slice(
+      practice.indexOf("const resumeUnfinishedGame"),
+      practice.indexOf("const deleteDnoProgression")
+    );
+    expect(dnoResume).toContain("resumeUnfinishedGame(unfinished, { replace: true })");
+    expect(resumeHandler).toContain("const resumeUnfinishedGame = (game, { replace = false } = {}) =>");
+    expect(resumeHandler).toContain("navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`, { replace })");
   });
 });
 

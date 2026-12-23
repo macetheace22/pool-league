@@ -406,7 +406,10 @@ export default function Practice() {
         const unfinished = (unfinishedRows ?? []).find(game => String(game.dno_progression_id) === String(resumeDnoId));
         if (unfinished) {
           setUnfinishedGames(unfinishedRows ?? []);
-          resumeUnfinishedGame(unfinished);
+          // This DNO resume URL is a command, not a page to return to.
+          // Replace it with the score-entry resume route so both browser Back
+          // and the in-app Back chevron return to the Practice landing page.
+          resumeUnfinishedGame(unfinished, { replace: true });
           return;
         }
         const { progression, perspective, opponentName } = item;
@@ -480,7 +483,7 @@ export default function Practice() {
     };
   }, [profile?.id, phase]);
 
-  const resumeUnfinishedGame = (game) => {
+  const resumeUnfinishedGame = (game, { replace = false } = {}) => {
     const practiceType = game.practice_type ?? "opponent";
     const sessionToResume = {
       practiceType,
@@ -520,7 +523,7 @@ export default function Practice() {
     // Use the same DB rehydration path as the Home/global Resume button.
     // This prevents the Practice landing-page Resume action from entering
     // PlayStep with only the lightweight unfinished-list snapshot.
-    navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`);
+    navigate(`/practice?resume=1&game=${encodeURIComponent(game.id)}`, { replace });
   };
 
   const deleteDnoProgression = async (progression) => {
