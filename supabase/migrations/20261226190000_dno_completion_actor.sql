@@ -118,8 +118,9 @@ alter table public.practice_dno_progressions
 create or replace function public.get_dno_progression_status(p_progression_id uuid)
 returns jsonb
 language sql
+stable
 security definer
-set search_path = 'pg_catalog', 'public'
+set search_path = ''
 as $function$
   select jsonb_build_object(
     'id', d.id,
@@ -133,15 +134,39 @@ as $function$
     and (
       d.created_by = auth.uid()
       or (
-        d.participant_low_id is not null
-        and d.participant_high_id is not null
-        and auth.uid() in (d.participant_low_id, d.participant_high_id)
+        auth.uid() in (d.participant_low_id, d.participant_high_id)
         and exists (
           select 1
           from public.account_connections c
           where c.status = 'connected'
-            and d.participant_low_id in (c.profile_low_id, c.profile_high_id)
-            and d.participant_high_id in (c.profile_low_id, c.profile_high_id)
+            and c.profile_low_id = least(d.participant_low_id, d.participant_high_id)
+            and c.profile_high_id = greatest(d.participant_low_id, d.participant_high_id)
+        )
+        and exists (
+          select 1
+          from public.practice_games pg
+          where pg.dno_progression_id = d.id
+        )
+        and not exists (
+          select 1
+          from public.practice_games pg
+          where pg.dno_progression_id = d.id
+            and (
+              not exists (
+                select 1
+                from public.practice_match_participants mp
+                where mp.practice_game_id = pg.id
+                  and mp.profile_id = d.participant_low_id
+                  and mp.history_shared_at is not null
+              )
+              or not exists (
+                select 1
+                from public.practice_match_participants mp
+                where mp.practice_game_id = pg.id
+                  and mp.profile_id = d.participant_high_id
+                  and mp.history_shared_at is not null
+              )
+            )
         )
       )
     );
