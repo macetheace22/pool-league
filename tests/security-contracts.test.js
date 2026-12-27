@@ -1593,7 +1593,7 @@ describe("Double or Nothing explicit end flow", () => {
     const migration = read("supabase/migrations/20261226190000_dno_completion_actor.sql");
     expect(practice).toContain("await db.endDnoProgression(session.dnoProgressionId)");
     expect(practice).toContain("await onDnoEnded?.(ended)");
-    expect(practice).toContain("endedByMe: status.ended_by_profile_id === profile.id");
+    expect(practice).toContain("const endedByMe = status.ended_by_profile_id === profile.id;");
     expect(practice).toContain('if (phase === "dno-complete")');
     expect(practice).toContain("Start Another Match");
     expect(practice).toContain("Go to Next Match");
