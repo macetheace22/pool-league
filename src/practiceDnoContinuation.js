@@ -16,11 +16,11 @@ export function prepareNextDnoMatchSession(session, nextGameId = null, authorita
   const progressionAmount = authoritativeProgression
     ? Number(authoritativeProgression.current_earned ?? 0)
     : Number(session?.dnoProgressionAmount ?? 0);
-  const startingAmount = Number(authoritativeProgression?.starting_amount ?? session?.dnoStartingAmount ?? session?.betAmount ?? 0);
+  const startingAmount = Number(authoritativeProgression?.starting_amount ?? session?.dnoStartingAmount ?? 0);
   const nextWager = nextDnoWagerAmount({
     progressionAmount,
     startingAmount,
-    fallbackAmount: session?.betAmount,
+    fallbackAmount: 0,
   });
   return {
     ...progressionAndSetup,
