@@ -37,7 +37,7 @@ function scoringMethodLabel(key) { return SCORING_METHODS.find(f => f.key === ke
 function formatPracticeCurrency(value, signed = false) {
   const amount = Number(value ?? 0);
   if (!Number.isFinite(amount)) return "$0.00";
-  const formatted = `${Math.abs(amount).toFixed(2)}`;
+  const formatted = "$" + Math.abs(amount).toFixed(2);
   if (signed && amount > 0) return `+${formatted}`;
   if (signed && amount < 0) return `−${formatted}`;
   return formatted;
