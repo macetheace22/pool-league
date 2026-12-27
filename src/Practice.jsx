@@ -271,6 +271,7 @@ export default function Practice() {
           // original starting amount.
           dnoStartingAmount: Number(activeProgression?.starting_amount ?? progressionStatus?.starting_amount ?? stored.dnoStartingAmount ?? 0),
           dnoProgressionAmount: Number(activeProgression?.current_earned ?? progressionStatus?.current_earned ?? progressionStatus?.final_result ?? stored.dnoProgressionAmount ?? 0),
+          dnoProgressionOwnerProfileId: activeProgression?.created_by ?? progressionStatus?.created_by ?? stored.dnoProgressionOwnerProfileId ?? null,
           gameId: game.id,
           myScore: game.my_score ?? 0,
           opponentScore: game.opponent_score ?? 0,
@@ -514,6 +515,7 @@ export default function Practice() {
           betAmount: String(nextDnoWagerAmount({ progressionAmount: progression.current_earned, startingAmount: progression.starting_amount })),
           dnoStartingAmount: Number(progression.starting_amount ?? 0),
           dnoProgressionAmount: Number(progression.current_earned ?? 0),
+          dnoProgressionOwnerProfileId: progression.created_by ?? null,
           dnoProgressionId: progression.id,
           // This continues an existing DNO relationship; it is not a new opponent invite.
           isResumingDno: true,
@@ -1986,6 +1988,7 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
           next.dnoProgressionId = progression.id;
           next.dnoStartingAmount = Number(progression.starting_amount);
           next.dnoProgressionAmount = Number(progression.current_earned ?? 0);
+          next.dnoProgressionOwnerProfileId = progression.created_by ?? profile.id;
           next.betAmount = Number(progression.starting_amount);
           next.effectiveBetAmount = nextDnoWagerAmount({
             progressionAmount: progression.current_earned,
@@ -2706,9 +2709,10 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         const activeProgressions = existing.bet_mode === "double_or_nothing" && progressionId
           ? await db.listMyActiveDnoProgressions(profile.id)
           : [];
-        const progressionStillActive = !!progressionId && (activeProgressions ?? []).some(item =>
+        const activeProgression = (activeProgressions ?? []).find(item =>
           String(item.progression?.id) === String(progressionId)
-        );
+        )?.progression ?? null;
+        const progressionStillActive = !!activeProgression;
         const nextProgressionMatch = existing.completed_at && progressionStillActive
           ? (await db.listMyUnfinishedPracticeGames(profile.id)).find(game =>
               String(game.dno_progression_id ?? "") === String(progressionId) &&
@@ -2748,7 +2752,8 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               matchOutcome: "current_score",
               dnoProgressionEnded: false,
               nextDnoMatchId: nextProgressionMatch?.id ?? null,
-              dnoProgressionAmount: existing.dno_progression_result ?? current.dnoProgressionAmount ?? null,
+              dnoProgressionAmount: activeProgression?.current_earned ?? existing.dno_progression_result ?? current.dnoProgressionAmount ?? null,
+              dnoProgressionOwnerProfileId: activeProgression?.created_by ?? current.dnoProgressionOwnerProfileId ?? null,
               viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
             }));
             return;
@@ -2823,6 +2828,9 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
             betAmount: nextBetAmount,
             effectiveBetAmount: Number(existing.bet_amount ?? 0),
             dnoProgressionId: existing.dno_progression_id ?? null,
+            dnoProgressionAmount: activeProgression?.current_earned ?? current.dnoProgressionAmount ?? null,
+            dnoStartingAmount: activeProgression?.starting_amount ?? current.dnoStartingAmount ?? null,
+            dnoProgressionOwnerProfileId: activeProgression?.created_by ?? current.dnoProgressionOwnerProfileId ?? null,
             viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
             gameLog,
           };
@@ -3399,8 +3407,8 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                 {betMode === "double_or_nothing" ? (
                   <div className="play-tally__dno-amounts">
                     <span><strong>Double or Nothing: {formatPracticeCurrency(
-                      session.viewerPerspective === "shared" &&
-                      String(session.practiceCreatorProfileId ?? "") !== String(profile?.id ?? "")
+                      session.dnoProgressionOwnerProfileId &&
+                      String(session.dnoProgressionOwnerProfileId) !== String(profile?.id ?? "")
                         ? -Number(session.dnoProgressionAmount ?? 0)
                         : Number(session.dnoProgressionAmount ?? 0),
                       true
