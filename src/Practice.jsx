@@ -37,7 +37,7 @@ function scoringMethodLabel(key) { return SCORING_METHODS.find(f => f.key === ke
 function formatPracticeCurrency(value, signed = false) {
   const amount = Number(value ?? 0);
   if (!Number.isFinite(amount)) return "$0.00";
-  const formatted = `${Math.abs(amount).toFixed(2)}`;
+  const formatted = "$" + Math.abs(amount).toFixed(2);
   if (signed && amount > 0) return `+${formatted}`;
   if (signed && amount < 0) return `−${formatted}`;
   return formatted;
@@ -3391,8 +3391,14 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               <div className="play-tally__wager-heading">
                 {betMode === "double_or_nothing" ? (
                   <div className="play-tally__dno-amounts">
-                    <span><strong>Double or Nothing: {formatPracticeCurrency(session.dnoProgressionAmount ?? 0, true)}</strong></span>
-                    <span>Current wager: {formatPracticeCurrency(nextDnoWagerAmount({ progressionAmount: session.dnoProgressionAmount, startingAmount: session.dnoStartingAmount }))}</span>
+                    <span><strong>Double or Nothing: {formatPracticeCurrency(
+                      session.viewerPerspective === "shared" &&
+                      String(session.practiceCreatorProfileId ?? "") !== String(profile?.id ?? "")
+                        ? -Number(session.dnoProgressionAmount ?? 0)
+                        : Number(session.dnoProgressionAmount ?? 0),
+                      true
+                    )}</strong></span>
+                    <span>Current Match: {formatPracticeCurrency(session.betAmount ?? betAmount ?? 0)}</span>
                   </div>
                 ) : (
                   <strong>Single Wager · Current amount: {formatPracticeCurrency(session.effectiveBetAmount ?? betAmount ?? 0)}</strong>
