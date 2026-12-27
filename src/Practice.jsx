@@ -860,11 +860,16 @@ export default function Practice() {
       <PageHeader title="Practice" subtitle="Double or Nothing completed" />
       <div className="tab-content">
         <div className="card" style={{textAlign:"center"}}>
-          <div className="card__title">{dnoCompletion?.endedByMe ? "Progression ended" : "Double or Nothing completed"}</div>
-          {!dnoCompletion?.endedByMe && <div style={{fontSize:13,color:"#BDBDBD",marginTop:8}}>The other player ended this progression. Your saved scores and final result are in Practice History.</div>}
-          {!dnoCompletion?.endedByMe && (
-            <div style={{fontSize:13,color:"#BDBDBD",marginTop:8}}>Final net result: {Number(dnoCompletion?.finalResult ?? 0) > 0 ? "+" : ""}${Number(dnoCompletion?.finalResult ?? 0).toFixed(2)}</div>
-          )}
+          <div className="card__title">Double or Nothing completed</div>
+          <div style={{fontSize:13,color:"#BDBDBD",marginTop:8}}>
+            Final net result: {formatPracticeCurrency(
+              dnoCompletion?.progressionOwnerProfileId &&
+              String(dnoCompletion.progressionOwnerProfileId) !== String(profile?.id ?? "")
+                ? -Number(dnoCompletion?.finalResult ?? 0)
+                : Number(dnoCompletion?.finalResult ?? 0),
+              true
+            )}
+          </div>
           {dnoCompletion?.endedByMe ? (
             <button className="btn-primary" style={{marginTop:14,width:"100%"}} onClick={startAnother}>Start Another Match</button>
           ) : nextMatches.length > 0 ? (
@@ -875,7 +880,7 @@ export default function Practice() {
               }}>Go to Next Match</button>
               {showDnoNextMatches && <div style={{marginTop:12,textAlign:"left"}}>
                 {nextMatches.map(game => <button key={game.id} className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={() => goToMatch(game.id)}>
-                  Continue vs {game.opponent_name || "Opponent"} · {game.bet_mode === "double_or_nothing" ? "Double or Nothing" : gameTypeLabel(game.game_type)}
+                  Continue vs {game.opponent_name || "Opponent"} · Double or Nothing
                 </button>)}
               </div>}
             </>
