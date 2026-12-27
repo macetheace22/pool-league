@@ -1,7 +1,7 @@
 export function nextDnoWagerAmount({ progressionAmount, startingAmount, fallbackAmount = 0 } = {}) {
   const earned = Number(progressionAmount ?? 0);
   const starting = Number(startingAmount ?? fallbackAmount ?? 0);
-  return earned !== 0 ? Math.abs(earned) * 2 : starting;
+  return Math.abs(earned) >= 0.005 ? Math.abs(earned) * 2 : starting;
 }
 
 export function prepareNextDnoMatchSession(session, nextGameId = null, authoritativeProgression = null) {
