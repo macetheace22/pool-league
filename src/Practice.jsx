@@ -622,6 +622,11 @@ export default function Practice() {
       return;
     }
 
+    if (params.get("dno-complete") === "1" && !dnoCompletion) {
+      setPhase("landing");
+      return;
+    }
+
     if (params.get("resume") === "1") {
       // Practice may already be mounted when Resume is clicked from its own
       // unfinished-session card. In that case useState's initial phase does
