@@ -40,6 +40,23 @@ describe("DNO next wager", () => {
     expect(next.gameId).toBe("next-match-id");
   });
 
+  it("does not use a stale individual-match wager as the progression starting amount", () => {
+    const resumedThirdMatch = prepareNextDnoMatchSession({
+      betAmount: "40",
+      dnoStartingAmount: 20,
+      dnoProgressionAmount: -20,
+      dnoProgressionId: "progression-1",
+      gameId: "third-match",
+    }, "fourth-match", {
+      id: "progression-1",
+      starting_amount: 20,
+      current_earned: 0,
+    });
+    expect(resumedThirdMatch.dnoProgressionAmount).toBe(0);
+    expect(resumedThirdMatch.betAmount).toBe("20");
+    expect(resumedThirdMatch.effectiveBetAmount).toBe(20);
+  });
+
   it("resets to the initial wager after a win followed by a loss", () => {
     const startingAmount = 20;
     const balancesAfterMatches = [20, 0];
