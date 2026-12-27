@@ -40,11 +40,32 @@ describe("DNO next wager", () => {
     expect(next.gameId).toBe("next-match-id");
   });
 
-  it("sets the next session wager from the persisted progression amount", () => {
+  it("resets to the initial wager after a win followed by a loss", () => {
+    const startingAmount = 20;
+    const balancesAfterMatches = [20, 0];
+    const nextWagers = balancesAfterMatches.map(progressionAmount =>
+      nextDnoWagerAmount({ progressionAmount, startingAmount })
+    );
+    expect(nextWagers).toEqual([40, 20]);
+
+    const thirdMatch = prepareNextDnoMatchSession({
+      betAmount: "40", dnoStartingAmount: startingAmount, dnoProgressionAmount: -20,
+      dnoProgressionId: "progression-1", gameId: "second-match",
+    }, "third-match", {
+      id: "progression-1", starting_amount: startingAmount, current_earned: 0,
+    });
+    expect(thirdMatch.dnoProgressionAmount).toBe(0);
+    expect(thirdMatch.betAmount).toBe("20");
+    expect(thirdMatch.effectiveBetAmount).toBe(20);
+    expect(thirdMatch.dnoProgressionId).toBe("progression-1");
+    expect(thirdMatch.gameId).toBe("third-match");
+  });
+
+  it("sets the next session wager from the persisted nonzero progression amount", () => {
     const next = prepareNextDnoMatchSession({
       betAmount: "20", dnoStartingAmount: 20, dnoProgressionAmount: 20,
       dnoProgressionId: "progression-1", gameId: "completed-match",
-    });
+    }, null, { id: "progression-1", starting_amount: 20, current_earned: 20 });
     expect(next.betAmount).toBe("40");
     expect(next.effectiveBetAmount).toBe(40);
     expect(next.dnoProgressionAmount).toBe(20);

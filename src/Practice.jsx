@@ -34,6 +34,15 @@ const SCORING_METHODS = [
 ];
 
 function scoringMethodLabel(key) { return SCORING_METHODS.find(f => f.key === key)?.label ?? key; }
+function formatPracticeCurrency(value, signed = false) {
+  const amount = Number(value ?? 0);
+  if (!Number.isFinite(amount)) return "$0.00";
+  const formatted = Math.abs(amount).toFixed(2);
+  if (signed && amount > 0) return `+${formatted}`;
+  if (signed && amount < 0) return `−${formatted}`;
+  return `${formatted}`;
+}
+
 function formatNetWinnings(value) {
   const net = Number(value ?? 0);
   return net > 0 ? `+${net.toFixed(2)}` : net < 0 ? `−${Math.abs(net).toFixed(2)}` : "$0.00";
@@ -3373,9 +3382,14 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
           {recordStatus === "ready" && session.practiceType === "opponent" && (
             <div className="play-tally__wager">
               <div className="play-tally__wager-heading">
-                <strong>{betMode === "double_or_nothing"
-                  ? `Double or Nothing · Net result: ${Number(session.dnoProgressionAmount ?? 0).toFixed(2)} · Current wager: ${nextDnoWagerAmount({ progressionAmount: session.dnoProgressionAmount, startingAmount: session.dnoStartingAmount, fallbackAmount: betAmount }).toFixed(2)}`
-                  : `Single Wager · Current amount: ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}`}</strong>
+                {betMode === "double_or_nothing" ? (
+                  <div className="play-tally__dno-amounts">
+                    <span>Net result: <strong>{formatPracticeCurrency(session.dnoProgressionAmount ?? 0, true)}</strong></span>
+                    <span>Current wager: <strong>{formatPracticeCurrency(nextDnoWagerAmount({ progressionAmount: session.dnoProgressionAmount, startingAmount: session.dnoStartingAmount, fallbackAmount: betAmount }))}</strong></span>
+                  </div>
+                ) : (
+                  <strong>Single Wager · Current amount: {formatPracticeCurrency(session.effectiveBetAmount ?? betAmount ?? 0)}</strong>
+                )}
               </div>
               {betError && <div className="error-msg">{betError}</div>}
             </div>
@@ -3860,7 +3874,7 @@ export const practiceCss = `
 
 .chip{background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:20px;padding:8px 14px;color:#E0E0E0;font-size:12px;font-weight:600;cursor:pointer;}
 .practice-session-actions{display:flex;flex-direction:column;gap:8px;}.practice-session-actions .card__title{margin-bottom:2px;}.practice-session-actions__detail{margin-top:4px;padding:12px;background:#191919;border:1px solid #303030;border-radius:10px;}.practice-session-actions__hint{font-size:11px;line-height:1.45;color:#858585;}.practice-session-actions--navigation{border-color:#303030;}.practice-session-actions--destructive{border-color:#5A3030;}.practice-game-history__item{border:1px solid #303030;border-radius:10px;overflow:hidden;margin-top:7px;}.practice-game-history__trigger{width:100%;min-height:54px;display:grid;grid-template-columns:68px minmax(0,1fr) 42px auto;align-items:center;gap:8px;padding:10px 12px;text-align:left;cursor:pointer;background:transparent;border:0;color:#E0E0E0;}.practice-game-history__game{font-size:13px;font-weight:700;white-space:nowrap;}.practice-game-history__score{text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}.practice-game-history__outcome{font-size:11px;font-weight:700;text-align:center;color:#929292;}.practice-game-history__outcome.is-won{color:#9FC4B4;}.practice-game-history__outcome.is-lost{color:#D59A9A;}.practice-game-history__chevron{color:#9FC4B4;font-size:11px;font-weight:700;white-space:nowrap;text-align:right;}.practice-game-history__chevron.is-won{color:#9FC4B4;}.practice-game-history__chevron.is-lost{color:#D59A9A;}.practice-game-history__details{padding:12px;border-top:1px solid #303030;background:#191919;}.practice-match-history__trigger{grid-template-columns:repeat(4,minmax(0,1fr));}.practice-match-history__trigger>*{min-width:0;text-align:center;}.practice-match-history__trigger .practice-game-history__game{white-space:nowrap;}.practice-match-history__trigger .practice-game-history__chevron{white-space:nowrap;text-align:center;}.practice-match-history__result{font-size:11px;font-weight:700;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;color:#9FC4B4;}.practice-match-history__result.is-won{color:#9FC4B4;}.practice-match-history__result.is-lost{color:#D59A9A;}.practice-match-history__games-title{font-size:11px;font-weight:700;color:#9FC4B4;margin-bottom:8px;}.practice-match-history__game-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #303030;font-size:12px;color:#BDBDBD;}.practice-match-history__game-row strong{color:#F2F2F2;font-variant-numeric:tabular-nums;}.practice-match-history__game-row .is-won{color:#9FC4B4;}.practice-match-history__game-row .is-lost{color:#D59A9A;}.practice-game-history__empty{font-size:11px;color:#888;padding:10px 0;}.practice-game-history__details .card__title{margin-bottom:8px;}.practice-game-history__editor{margin-bottom:18px;}.practice-game-history__editor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;margin-bottom:18px;}.practice-game-history__editor-actions button{width:100%;min-width:0;box-sizing:border-box;}@media(max-width:380px){.practice-game-history__trigger{grid-template-columns:56px minmax(0,1fr) 36px auto;gap:5px;padding:10px 8px;}.practice-match-history__trigger{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:10px 8px;}.practice-game-history__game{font-size:12px;}.practice-game-history__score{font-size:14px;}.practice-game-history__chevron{font-size:10px;}.practice-match-history__result{font-size:10px;}}
-.play-tally{display:flex;align-items:center;gap:10px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:16px;padding:20px 10px;flex-wrap:wrap;}.play-tally__wager{flex:0 0 100%;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 8px 0;border-top:1px solid #303030;font-size:12px;color:#929292;text-align:center;}.play-tally__wager-heading{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:5px 12px;}.play-tally__wager-heading>span{color:#A7A7A7;font-size:12px;}.play-tally__wager-heading strong{color:#F2F2F2;font-size:14px;}.play-tally__wager .error-msg{margin:0;text-align:center;}.practice-game-history__row span:last-child{text-align:right;color:#9FC4B4;}
+.play-tally{display:flex;align-items:center;gap:10px;background:#1C1C1C;border:1.5px solid #2E2E2E;border-radius:16px;padding:20px 10px;flex-wrap:wrap;}.play-tally__wager{flex:0 0 100%;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 8px 0;border-top:1px solid #303030;font-size:12px;color:#929292;text-align:center;}.play-tally__wager-heading{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:5px 12px;}.play-tally__wager-heading>span{color:#A7A7A7;font-size:12px;}.play-tally__wager-heading strong{color:#F2F2F2;font-size:14px;}.play-tally__dno-amounts{display:flex;flex-direction:column;align-items:center;gap:5px;}.play-tally__dno-amounts>span{color:#A7A7A7;font-size:12px;}.play-tally__dno-amounts strong{color:#F2F2F2;font-size:14px;font-variant-numeric:tabular-nums;}.play-tally__wager .error-msg{margin:0;text-align:center;}.practice-game-history__row span:last-child{text-align:right;color:#9FC4B4;}
 .play-tally__side{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
 .play-tally__vs{font-size:11px;color:#6A6A6A;font-weight:700;}
 .play-tally__name{font-size:12px;font-weight:700;color:#9FC4B4;text-align:center;}
