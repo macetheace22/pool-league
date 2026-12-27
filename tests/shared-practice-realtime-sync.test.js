@@ -23,7 +23,7 @@ describe("shared Practice realtime synchronization", () => {
     const practice = read("src/Practice.jsx");
     expect(practice).toContain("const progressionStillActive = !!progressionId");
     expect(practice).toContain("!progressionStillActive");
-    expect(practice).toContain("await onDnoEndedRef.current?.()");
+    expect(practice).toContain("await onDnoEndedRef.current?.(completion)");
     expect(practice).not.toContain("Number(existing.dno_progression_result ?? NaN) === 0");
     expect(practice).not.toContain("Number(completion?.dno_progression_result ?? NaN) === 0");
     expect(practice).not.toContain("!!game.dno_progression_result");

@@ -25,6 +25,21 @@ describe("DNO next wager", () => {
     expect(nextDnoWagerAmount({ progressionAmount: 0, startingAmount: 20 })).toBe(20);
   });
 
+  it("uses the refreshed progression balance instead of a stale completed-session balance", () => {
+    const staleSession = {
+      betAmount: "40", effectiveBetAmount: 40,
+      dnoStartingAmount: 20, dnoProgressionAmount: -20,
+      dnoProgressionId: "progression-1", gameId: "completed-match",
+    };
+    const next = prepareNextDnoMatchSession(staleSession, "next-match-id", {
+      id: "progression-1", starting_amount: 20, current_earned: 0,
+    });
+    expect(next.dnoProgressionAmount).toBe(0);
+    expect(next.betAmount).toBe("20");
+    expect(next.effectiveBetAmount).toBe(20);
+    expect(next.gameId).toBe("next-match-id");
+  });
+
   it("sets the next session wager from the persisted progression amount", () => {
     const next = prepareNextDnoMatchSession({
       betAmount: "20", dnoStartingAmount: 20, dnoProgressionAmount: 20,
