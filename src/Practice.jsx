@@ -2743,12 +2743,20 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
     };
     const refreshFromDatabase = () => scheduleRefresh();
     const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);
+    // Reconcile periodically and when the app returns to the foreground so a
+    // dropped Realtime connection cannot strand the other participant.
+    const pollId = window.setInterval(refreshFromDatabase, 10000);
+    window.addEventListener("focus", refreshFromDatabase);
+    document.addEventListener("visibilitychange", refreshFromDatabase);
     // Read immediately on mount, then coalesce bursts of row notifications
     // into one authoritative read without remounting the live scoreboard.
     void refreshFromDatabase();
-        return () => {
+    return () => {
       cancelled = true;
       if (refreshTimer) clearTimeout(refreshTimer);
+      window.clearInterval(pollId);
+      window.removeEventListener("focus", refreshFromDatabase);
+      document.removeEventListener("visibilitychange", refreshFromDatabase);
       unsubscribe();
     };
   }, [session.gameId, profile?.id, recordStatus]);
