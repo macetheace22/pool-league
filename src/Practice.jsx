@@ -2720,7 +2720,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         const activeProgression = (activeProgressions ?? []).find(item =>
           String(item.progression?.id) === String(progressionId)
         )?.progression ?? null;
-        const progressionStillActive = !!progressionId && !!activeProgression;
+        const progressionStillActive = !!progressionId;
         const nextProgressionMatch = existing.completed_at && progressionStillActive
           ? (await db.listMyUnfinishedPracticeGames(profile.id)).find(game =>
               String(game.dno_progression_id ?? "") === String(progressionId) &&
