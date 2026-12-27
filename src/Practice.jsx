@@ -2709,6 +2709,12 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         const progressionStillActive = !!progressionId && (activeProgressions ?? []).some(item =>
           String(item.progression?.id) === String(progressionId)
         );
+        const nextProgressionMatch = existing.completed_at && progressionStillActive
+          ? (await db.listMyUnfinishedPracticeGames(profile.id)).find(game =>
+              String(game.dno_progression_id ?? "") === String(progressionId) &&
+              String(game.id) !== String(session.gameId)
+            ) ?? null
+          : null;
         if (existing.completed_at) {
           // Ending Double or Nothing intentionally closes this match as part
           // of the progression RPC. Do not race that action into DoneStep.
@@ -2741,6 +2747,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               closedWinner: viewerWinner,
               matchOutcome: "current_score",
               dnoProgressionEnded: false,
+              nextDnoMatchId: nextProgressionMatch?.id ?? null,
               dnoProgressionAmount: existing.dno_progression_result ?? current.dnoProgressionAmount ?? null,
               viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
             }));
@@ -3398,7 +3405,11 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                         : Number(session.dnoProgressionAmount ?? 0),
                       true
                     )}</strong></span>
-                    <span>Current Match: {formatPracticeCurrency(session.betAmount ?? betAmount ?? 0)}</span>
+                    <span>Current Match: {formatPracticeCurrency(nextDnoWagerAmount({
+                      progressionAmount: session.dnoProgressionAmount,
+                      startingAmount: session.dnoStartingAmount,
+                      fallbackAmount: session.betAmount ?? betAmount ?? 0,
+                    }))}</span>
                   </div>
                 ) : (
                   <strong>Single Wager · Current amount: {formatPracticeCurrency(session.effectiveBetAmount ?? betAmount ?? 0)}</strong>
@@ -3477,7 +3488,13 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                 : (winner === "me" ? "You win!" : `${session.opponentName} wins!`)}
             </div>
             {session.betMode === "double_or_nothing" && session.dnoProgressionId && session.matchOutcome === "current_score" ? (
-              session.dnoProgressionEnded ? (
+              session.nextDnoMatchId ? (
+                <>
+                  <div style={{fontSize:12,color:"#BDBDBD",marginTop:10}}>The other player has already started the next match in this Double or Nothing progression.</div>
+                  <button className="btn-primary" style={{marginTop:12,width:"100%"}} onClick={() => onSwitchMatch?.(session.nextDnoMatchId)}>Go to Next Match</button>
+                  <button className="btn-secondary" style={{marginTop:8,width:"100%"}} onClick={onReturnToPracticeHome}>Return to Practice</button>
+                </>
+              ) : session.dnoProgressionEnded ? (
                 <div style={{fontSize:12,color:"#BDBDBD",marginTop:10}}>The Double or Nothing progression has ended.</div>
               ) : (
                 <>
