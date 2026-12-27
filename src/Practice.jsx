@@ -45,7 +45,7 @@ function formatPracticeCurrency(value, signed = false) {
 
 function formatNetWinnings(value) {
   const net = Number(value ?? 0);
-  return net > 0 ? `+${net.toFixed(2)}` : net < 0 ? `−${Math.abs(net).toFixed(2)}` : "$0.00";
+  return net > 0 ? `+$${net.toFixed(2)}` : net < 0 ? `−$${Math.abs(net).toFixed(2)}` : "$0.00";
 }
 
 function gameTypeLabel(key) { return GAME_TYPES.find(g => g.key === key)?.label ?? key; }
