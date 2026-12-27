@@ -755,7 +755,10 @@ export default function Practice() {
         if (!status?.ended_by_profile_id && session?.dnoProgressionId) {
           status = await db.getDnoProgressionStatus(session.dnoProgressionId).catch(() => status);
         }
-        const endedByMe = status?.ended_by_profile_id === profile.id;
+        if (!status?.ended_by_profile_id) {
+          throw new Error("The completed progression could not be identified. Refresh Practice and try again.");
+        }
+        const endedByMe = status.ended_by_profile_id === profile.id;
         setHistory(nextHistory);
         setUnfinishedGames(nextUnfinished);
         setActiveDnoResumes(nextDno);
