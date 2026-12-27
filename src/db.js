@@ -3362,6 +3362,24 @@ export function subscribeToPracticeGame(practiceGameId, onChange) {
   };
 }
 
+// Discover newly created matches for either participant. RLS limits delivered
+// rows to practice matches the signed-in profile is authorized to read.
+export function subscribeToPracticeMatchDiscovery(profileId, onChange) {
+  if (!profileId || typeof onChange !== "function") return () => {};
+  const channel = supabase
+    .channel(`practice-match-discovery:${profileId}`)
+    .on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "practice_games",
+    }, onChange)
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}
+
 export async function listPracticeGameResults(practiceGameId, viewerIsSharedParticipant = false) {
   if (!practiceGameId) return [];
   const { data, error } = await supabase.from("practice_game_results").select("*")
