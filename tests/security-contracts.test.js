@@ -1587,15 +1587,38 @@ describe("shared Double or Nothing end authorization", () => {
 
 
 describe("Double or Nothing explicit end flow", () => {
-  it("returns directly to Practice after the progression is ended without re-saving the current match", () => {
+  it("records who ended the progression and routes each participant to the correct next action", () => {
     const practice = read("src/Practice.jsx");
+    const db = read("src/db.js");
+    const migration = read("supabase/migrations/20261226190000_dno_completion_actor.sql");
     expect(practice).toContain("await db.endDnoProgression(session.dnoProgressionId)");
-    expect(practice).toContain("await onDnoEnded?.();");
+    expect(practice).toContain("await onDnoEnded?.(ended)");
+    expect(practice).toContain("endedByMe: status.ended_by_profile_id === profile.id");
+    expect(practice).toContain('if (phase === "dno-complete")');
+    expect(practice).toContain("Start Another Match");
+    expect(practice).toContain("Go to Next Match");
+    expect(practice).toContain("Return to Practice");
+    expect(practice).toContain("if (!status?.ended_by_profile_id)");
+    expect(practice).not.toContain("Switch Active Practice Match");
     expect(practice).toContain("endingDnoRef.current = true;");
     expect(practice).toContain("if (endingDnoRef.current) return;");
-    expect(practice).toContain('navigate("/practice?home=1", { replace: true });');
-    expect(practice).toContain("db.listMyActiveDnoProgressions(profile.id).catch(() => [])");
-    expect(practice).not.toContain("onDnoEnded?.({");
+    expect(db).toContain('supabase.rpc("get_dno_progression_status"');
+    expect(migration).toContain("ended_by_profile_id = v_caller_id");
+    expect(migration).toContain("'ended_by_profile_id', v_progression.ended_by_profile_id");
+    expect(migration).toContain("create or replace function public.get_dno_progression_status");
+  });
+
+  it("keeps an ended DNO out of active-match choices and only offers next-match navigation to the other participant", () => {
+    const practice = read("src/Practice.jsx");
+    const start = practice.indexOf('if (phase === "dno-complete")');
+    const end = practice.indexOf('if (phase === "done")', start);
+    const completion = practice.slice(start, end);
+    expect(completion).toContain("dnoCompletion?.endedByMe");
+    expect(completion).toContain("nextMatches.length > 0");
+    expect(completion).toContain("nextMatches.length === 1");
+    expect(completion).toContain("setShowDnoNextMatches(true)");
+    expect(completion).toContain("startSession()");
+    expect(completion).toContain("navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`");
   });
 });
 
