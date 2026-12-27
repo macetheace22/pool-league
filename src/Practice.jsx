@@ -333,6 +333,8 @@ export default function Practice() {
         : current);
     }
   }, [phase, session]);
+  const [dnoCompletion, setDnoCompletion] = useState(null);
+  const [showDnoNextMatches, setShowDnoNextMatches] = useState(false);
   const [history, setHistory] = useState(undefined);
   const [unfinishedGames, setUnfinishedGames] = useState(undefined);
   const [opponents, setOpponents] = useState(undefined);
@@ -736,23 +738,31 @@ export default function Practice() {
         navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true });
       }}
       onDone={(finalSession) => { setSessionState(finalSession); setPhase("done"); setActiveSession({ type: "practice", route: "/practice", title: "Saving practice result", subtitle: finalSession.opponentName, data: { phase: "done", session: practiceSessionSnapshot(finalSession) } }); }}
-      onDnoEnded={async () => {
-        // end_dno_progression already closes every match in the progression
-        // and preserves its saved scores/results. Do not send the current game
-        // through DoneStep, which would call finish_practice_game a second time
-        // against an already-ended progression.
+      onDnoEnded={async (completion = null) => {
+        // The progression RPC is authoritative about who ended it. Keep the
+        // completed session available for the non-ender's result screen.
         const [nextHistory, nextUnfinished, nextDno] = await Promise.all([
-          db.listMyPracticeGames(profile.id).catch(() => []),
+          db.listMyPracticeGamesWithResults(profile.id).catch(() => []),
           db.listMyUnfinishedPracticeGames(profile.id).catch(() => []),
           db.listMyActiveDnoProgressions(profile.id).catch(() => []),
         ]);
+        let status = completion;
+        if (!status?.ended_by_profile_id && session?.dnoProgressionId) {
+          status = await db.getDnoProgressionStatus(session.dnoProgressionId).catch(() => status);
+        }
+        const endedByMe = status?.ended_by_profile_id === profile.id;
         setHistory(nextHistory);
         setUnfinishedGames(nextUnfinished);
         setActiveDnoResumes(nextDno);
+        setDnoCompletion({
+          endedByMe,
+          progressionId: session?.dnoProgressionId ?? status?.id ?? null,
+          finalResult: status?.final_result ?? session?.dnoProgressionAmount ?? 0,
+        });
+        setShowDnoNextMatches(false);
         clearActiveSession();
-        setSessionState(null);
-        setPhase("landing");
-        navigate("/practice?home=1", { replace: true });
+        setPhase("dno-complete");
+        navigate("/practice?dno-complete=1", { replace: true });
       }}
       onContinueDno={async (finalSession) => {
         // Create the next match before leaving the completed match's resume URL.
@@ -782,6 +792,60 @@ export default function Practice() {
       }}
       onDeleteDnoProgression={deleteDnoProgression}
       onBack={returnToSetup} onReturnToPracticeHome={returnToPracticeHome} onDiscard={discardSession} />);
+  }
+  if (phase === "dno-complete") {
+    const nextMatches = switchablePracticeMatches.filter(game =>
+      String(game.dno_progression_id ?? "") !== String(dnoCompletion?.progressionId ?? "") &&
+      game.practice_type === "opponent"
+    );
+    const startAnother = () => {
+      setDnoCompletion(null);
+      setShowDnoNextMatches(false);
+      startSession();
+    };
+    const returnToPractice = () => {
+      setDnoCompletion(null);
+      setShowDnoNextMatches(false);
+      setSessionState(null);
+      setPhase("landing");
+      navigate("/practice?home=1", { replace: true });
+    };
+    const goToMatch = gameId => {
+      setDnoCompletion(null);
+      setShowDnoNextMatches(false);
+      setPhase("resume");
+      navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true });
+    };
+    return wrap(<>
+      <PageHeader title="Practice" subtitle="Double or Nothing completed" />
+      <div className="tab-content">
+        <div className="card" style={{textAlign:"center"}}>
+          <div className="card__title">{dnoCompletion?.endedByMe ? "Progression ended" : "Double or Nothing completed"}</div>
+          {!dnoCompletion?.endedByMe && <div style={{fontSize:13,color:"#BDBDBD",marginTop:8}}>The other player ended this progression. Your saved scores and final result are in Practice History.</div>}
+          {!dnoCompletion?.endedByMe && (
+            <div style={{fontSize:13,color:"#BDBDBD",marginTop:8}}>Final net result: {Number(dnoCompletion?.finalResult ?? 0) > 0 ? "+" : ""}${Number(dnoCompletion?.finalResult ?? 0).toFixed(2)}</div>
+          )}
+          {dnoCompletion?.endedByMe ? (
+            <button className="btn-primary" style={{marginTop:14,width:"100%"}} onClick={startAnother}>Start Another Match</button>
+          ) : nextMatches.length > 0 ? (
+            <>
+              <button className="btn-primary" style={{marginTop:14,width:"100%"}} onClick={() => {
+                if (nextMatches.length === 1) goToMatch(nextMatches[0].id);
+                else setShowDnoNextMatches(true);
+              }}>Go to Next Match</button>
+              {showDnoNextMatches && <div style={{marginTop:12,textAlign:"left"}}>
+                {nextMatches.map(game => <button key={game.id} className="btn-secondary" style={{width:"100%",marginTop:8}} onClick={() => goToMatch(game.id)}>
+                  Continue vs {game.opponent_name || "Opponent"} · {game.bet_mode === "double_or_nothing" ? "Double or Nothing" : gameTypeLabel(game.game_type)}
+                </button>)}
+              </div>}
+            </>
+          ) : (
+            <button className="btn-primary" style={{marginTop:14,width:"100%"}} onClick={startAnother}>Start Another Match</button>
+          )}
+          <button className="btn-secondary" style={{marginTop:8,width:"100%"}} onClick={returnToPractice}>Return to Practice</button>
+        </div>
+      </div>
+    </>);
   }
   if (phase === "done") {
     return wrap(<DoneStep profile={profile} session={session}
@@ -2612,7 +2676,8 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
           // of the progression RPC. Do not race that action into DoneStep.
           if (endingDnoRef.current) return;
           if (existing.bet_mode === "double_or_nothing" && progressionId && !progressionStillActive) {
-            await onDnoEndedRef.current?.();
+            const completion = await db.getDnoProgressionStatus(progressionId).catch(() => null);
+            await onDnoEndedRef.current?.(completion);
             return;
           }
           const target = existing.scoring_method === "best_of_games"
@@ -3155,7 +3220,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         if (session.viewerPerspective === "shared") {
           // The progression belongs to the creator. A shared participant can
           // record the match result but cannot continue or settle the creator's DNO.
-          await onDnoEnded?.();
+          await onDnoEnded?.(ended);
         } else if (decision === "draw") {
           setSession(current => ({ ...current, matchOutcome: "draw", closedWinner: null, alreadyCompleted: true, completedAt }));
         } else {
@@ -3249,34 +3314,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
     <>
       <PageHeader title="Practice" subtitle={`${gameTypeLabel(session.gameType)} · ${scoringMethodLabel(session.scoringMethod)}`} />
       <div className="tab-content">
-        {availablePracticeMatches.some(game => String(game.id) !== String(session.gameId) && game.practice_type === "opponent") && (
-          <div className="card" style={{borderColor:"#1F6B4A",background:"#0F2D1F",marginBottom:10}}>
-            <div className="form-label" style={{marginBottom:6,color:"#5FCF9E"}}>Switch Active Practice Match</div>
-            <select
-              className="input"
-              style={{background:"#1C1C1C",borderColor:"#2E2E2E"}}
-              value={String(session.gameId ?? "")}
-              onChange={event => {
-                const nextGameId = event.target.value;
-                if (nextGameId && nextGameId !== String(session.gameId ?? "")) onSwitchMatch?.(nextGameId);
-              }}
-              disabled={recordStatus !== "ready" || savingResult}
-              aria-label="Switch active practice match"
-            >
-              <option value={String(session.gameId ?? "")}>Current · vs {session.opponentName || "Opponent"}</option>
-              {availablePracticeMatches
-                .filter(game => game.practice_type === "opponent" && String(game.id) !== String(session.gameId))
-                .map(game => (
-                  <option key={game.id} value={String(game.id)}>
-                    vs {game.opponent_name || "Opponent"} · {game.bet_mode === "double_or_nothing" ? "Double or Nothing" : gameTypeLabel(game.game_type)}
-                  </option>
-                ))}
-            </select>
-            <div style={{fontSize:10.5,color:"#888",marginTop:5}}>
-              Switching loads the selected match's saved score and shot history. It does not end or change either match.
-            </div>
-          </div>
-        )}
+
         {recordStatus === "checking" && <div className="card"><Loader /><div className="card__title">Preparing your practice game…</div></div>}
         {recordStatus === "error" && (
           <div className="card">
