@@ -3313,6 +3313,14 @@ export async function endDnoProgression(progressionId) {
   if (error) throw error;
   return data;
 }
+export async function getDnoProgressionStatus(progressionId) {
+  if (!progressionId) return null;
+  const { data, error } = await supabase.rpc("get_dno_progression_status", {
+    p_progression_id: progressionId,
+  });
+  if (error) throw error;
+  return data;
+}
 export async function getPracticeGame(id, profileId) {
   if (!id || !profileId) return null;
   const { data, error } = await supabase.from("practice_games").select("*")
