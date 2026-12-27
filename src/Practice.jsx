@@ -203,20 +203,24 @@ export default function Practice() {
         if (!cancelled) setUnfinishedGames(unfinished ?? []);
         let game = (unfinished ?? []).find(item => String(item.id) === String(gameId));
         let activeProgression = null;
+        let progressionStatus = null;
+        const activeProgressions = await db.listMyActiveDnoProgressions(profile.id);
         if (!game) {
-          const [completedGames, activeProgressions] = await Promise.all([
-            db.listMyPracticeGames(profile.id),
-            db.listMyActiveDnoProgressions(profile.id),
-          ]);
+          const completedGames = await db.listMyPracticeGames(profile.id);
           game = (completedGames ?? []).find(item =>
             String(item.id) === String(gameId) &&
             item.completed_at &&
             item.bet_mode === "double_or_nothing" &&
             item.dno_progression_id
           );
+        }
+        if (game?.dno_progression_id && game.bet_mode === "double_or_nothing") {
           activeProgression = (activeProgressions ?? []).find(item =>
-            String(item.progression?.id) === String(game?.dno_progression_id)
+            String(item.progression?.id) === String(game.dno_progression_id)
           )?.progression ?? null;
+          if (!activeProgression) {
+            progressionStatus = await db.getDnoProgressionStatus(game.dno_progression_id).catch(() => null);
+          }
         }
         if (!game) throw new Error("The saved Practice game could not be found or is no longer available to this account.");
 
@@ -262,8 +266,11 @@ export default function Practice() {
           betMode: game.bet_mode ?? stored.betMode ?? "single",
           betAmount: game.bet_amount ?? stored.betAmount ?? "",
           dnoProgressionId: game.dno_progression_id ?? stored.dnoProgressionId ?? null,
-          dnoStartingAmount: Number(activeProgression?.starting_amount ?? game.bet_amount ?? stored.dnoStartingAmount ?? 0),
-          dnoProgressionAmount: Number(activeProgression?.current_earned ?? stored.dnoProgressionAmount ?? 0),
+          // The DNO progression row is authoritative. A match's bet_amount is
+          // the wager for that individual match, never the progression's
+          // original starting amount.
+          dnoStartingAmount: Number(activeProgression?.starting_amount ?? progressionStatus?.starting_amount ?? stored.dnoStartingAmount ?? 0),
+          dnoProgressionAmount: Number(activeProgression?.current_earned ?? progressionStatus?.current_earned ?? progressionStatus?.final_result ?? stored.dnoProgressionAmount ?? 0),
           gameId: game.id,
           myScore: game.my_score ?? 0,
           opponentScore: game.opponent_score ?? 0,
@@ -3384,8 +3391,8 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               <div className="play-tally__wager-heading">
                 {betMode === "double_or_nothing" ? (
                   <div className="play-tally__dno-amounts">
-                    <span>Net result: <strong>{formatPracticeCurrency(session.dnoProgressionAmount ?? 0, true)}</strong></span>
-                    <span>Current wager: <strong>{formatPracticeCurrency(nextDnoWagerAmount({ progressionAmount: session.dnoProgressionAmount, startingAmount: session.dnoStartingAmount, fallbackAmount: betAmount }))}</strong></span>
+                    <span><strong>Double or Nothing · {formatPracticeCurrency(session.dnoProgressionAmount ?? 0, true)}</strong></span>
+                    <span>Current wager: <strong>{formatPracticeCurrency(nextDnoWagerAmount({ progressionAmount: session.dnoProgressionAmount, startingAmount: session.dnoStartingAmount }))}</strong></span>
                   </div>
                 ) : (
                   <strong>Single Wager · Current amount: {formatPracticeCurrency(session.effectiveBetAmount ?? betAmount ?? 0)}</strong>
