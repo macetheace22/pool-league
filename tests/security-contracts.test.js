@@ -1881,34 +1881,29 @@ describe("DNO resume back navigation", () => {
   });
 });
 
-describe("Live Practice active-match switching", () => {
-  it("offers other unfinished opponent matches and switches through saved-session hydration", () => {
+describe("Live Practice completion navigation", () => {
+  it("keeps the scoring screen free of a persistent match switcher", () => {
     const practice = read("src/Practice.jsx");
-    expect(practice).toContain('availablePracticeMatches={switchablePracticeMatches}');
-    expect(practice).toContain('onSwitchMatch={(gameId) => {');
-    expect(practice).toContain('navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`, { replace: true })');
-    expect(practice).toContain('.filter(game => game.practice_type === "opponent"');
-    expect(practice).toContain('game.bet_mode === "double_or_nothing" ? "Double or Nothing"');
-    expect(practice).toContain('Switching loads the selected match\'s saved score and shot history.');
+    const play = practice.slice(practice.indexOf("function PlayStep"), practice.indexOf("// ─── Step 6"));
+    expect(play).not.toContain("Switch Active Practice Match");
+    expect(play).not.toContain("availablePracticeMatches.map");
   });
 
-  it("refreshes the available-match list from the authoritative list during every match hydration", () => {
+  it("offers the other unfinished matches only after DNO completion", () => {
+    const practice = read("src/Practice.jsx");
+    const completion = practice.slice(practice.indexOf('if (phase === "dno-complete")'), practice.indexOf('if (phase === "done")'));
+    expect(completion).toContain("Go to Next Match");
+    expect(completion).toContain("nextMatches");
+    expect(completion).toContain("setShowDnoNextMatches(true)");
+    expect(completion).toContain("navigate(`/practice?resume=1&game=${encodeURIComponent(gameId)}`");
+    expect(practice).toContain("const refreshHistory");
+  });
+
+  it("continues to refresh unfinished matches from the authoritative list", () => {
     const practice = read("src/Practice.jsx");
     const hydration = practice.slice(practice.indexOf("const hydrateResume = async () =>"), practice.indexOf("const linkedViewer = game.viewer_perspective"));
     expect(hydration).toContain("const unfinished = await db.listMyUnfinishedPracticeGames(profile.id)");
     expect(hydration).toContain("setUnfinishedGames(unfinished ?? [])");
-    expect(hydration.indexOf("setUnfinishedGames(unfinished ?? [])")).toBeLessThan(hydration.indexOf("let game = (unfinished ?? []).find"));
-  });
-
-  it("includes the latest completed match for every still-active DNO progression in the switcher", () => {
-    const practice = read("src/Practice.jsx");
-    const switcher = practice.slice(practice.indexOf("const switchablePracticeMatches"), practice.indexOf("const refreshHistory"));
-    expect(switcher).toContain("activeDnoResumes");
-    expect(switcher).toContain("history ?? []");
-    expect(switcher).toContain('game.bet_mode !== "double_or_nothing"');
-    expect(switcher).toContain("game.completed_at");
-    expect(switcher).toContain("unfinishedProgressionIds.has(progressionId)");
-    expect(practice).toContain("availablePracticeMatches={switchablePracticeMatches}");
   });
 });
 
