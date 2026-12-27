@@ -78,8 +78,6 @@ begin
       'id', v_progression.id,
       'status', v_progression.status,
       'final_result', v_progression.final_result,
-      'created_by', v_progression.created_by,
-      'starting_amount', v_progression.starting_amount,
       'ended_by_profile_id', v_progression.ended_by_profile_id
     );
   end if;
@@ -128,8 +126,6 @@ as $function$
     'id', d.id,
     'status', d.status,
     'final_result', d.final_result,
-    'created_by', d.created_by,
-    'starting_amount', d.starting_amount,
     'ended_by_profile_id', d.ended_by_profile_id
   )
   from public.practice_dno_progressions d
