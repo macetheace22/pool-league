@@ -784,6 +784,7 @@ export default function Practice() {
           endedByMe,
           progressionId: session?.dnoProgressionId ?? status?.id ?? null,
           finalResult: status?.final_result ?? session?.dnoProgressionAmount ?? 0,
+          progressionOwnerProfileId: status?.created_by ?? session?.dnoProgressionOwnerProfileId ?? null,
         });
         setShowDnoNextMatches(false);
         clearActiveSession();
@@ -835,8 +836,10 @@ export default function Practice() {
   }
   if (phase === "dno-complete") {
     const nextMatches = switchablePracticeMatches.filter(game =>
-      String(game.dno_progression_id ?? "") !== String(dnoCompletion?.progressionId ?? "") &&
-      game.practice_type === "opponent"
+      String(game.dno_progression_id ?? "") === String(dnoCompletion?.progressionId ?? "") &&
+      game.practice_type === "opponent" &&
+      game.bet_mode === "double_or_nothing" &&
+      !game.completed_at
     );
     const startAnother = () => {
       setDnoCompletion(null);
