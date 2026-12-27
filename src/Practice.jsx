@@ -776,8 +776,22 @@ export default function Practice() {
         // Create the next match before leaving the completed match's resume URL.
         // The URL and active-session snapshot must both point at this new row so
         // a refresh rehydrates the live match instead of the prior result panel.
-        const nextMatchSession = prepareNextDnoMatchSession(finalSession, crypto.randomUUID());
         try {
+          // finishPracticeGame may already have finalized this match. Its
+          // idempotent response then has no progression total, so always read
+          // the authoritative progression balance before creating the next row.
+          const activeProgressions = await db.listMyActiveDnoProgressions(profile.id);
+          const activeItem = (activeProgressions ?? []).find(item =>
+            String(item.progression?.id ?? "") === String(finalSession.dnoProgressionId ?? "")
+          );
+          if (!activeItem?.progression) {
+            throw new Error("The current DNO balance could not be refreshed. Return to Practice and resume the progression again.");
+          }
+          const nextMatchSession = prepareNextDnoMatchSession(
+            finalSession,
+            crypto.randomUUID(),
+            activeItem.progression,
+          );
           const created = await db.createPracticeGame({
             id: nextMatchSession.gameId,
             ...practiceGameRow(profile, nextMatchSession),
@@ -3359,7 +3373,9 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
           {recordStatus === "ready" && session.practiceType === "opponent" && (
             <div className="play-tally__wager">
               <div className="play-tally__wager-heading">
-                <strong>{betMode === "double_or_nothing" ? "Double or Nothing" : "Single Wager"} · Current amount: ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}</strong>
+                <strong>{betMode === "double_or_nothing"
+                  ? `Double or Nothing · Net result: ${Number(session.dnoProgressionAmount ?? 0).toFixed(2)} · Current wager: ${nextDnoWagerAmount({ progressionAmount: session.dnoProgressionAmount, startingAmount: session.dnoStartingAmount, fallbackAmount: betAmount }).toFixed(2)}`
+                  : `Single Wager · Current amount: ${Number(session.effectiveBetAmount ?? betAmount ?? 0).toFixed(2)}`}</strong>
               </div>
               {betError && <div className="error-msg">{betError}</div>}
             </div>
