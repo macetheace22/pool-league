@@ -3222,11 +3222,10 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       const matchWinner = result.winner ?? null;
       const completedAt = result.completed_at || new Date().toISOString();
       if (session.betMode === "double_or_nothing" && session.dnoProgressionId) {
-        if (session.viewerPerspective === "shared") {
-          // The progression belongs to the creator. A shared participant can
-          // record the match result but cannot continue or settle the creator's DNO.
-          await onDnoEnded?.();
-        } else if (decision === "draw") {
+        // Closing a single match is not the same as ending the shared DNO
+        // progression. Keep the progression active until a participant uses
+        // the explicit End Double or Nothing action.
+        if (decision === "draw") {
           setSession(current => ({ ...current, matchOutcome: "draw", closedWinner: null, alreadyCompleted: true, completedAt }));
         } else {
           setSession(current => ({ ...current, matchOutcome: decision, closedWinner: matchWinner, dnoProgressionAmount: result.dno_progression_result ?? null, alreadyCompleted: true, completedAt }));
