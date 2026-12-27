@@ -211,6 +211,26 @@ export default function Practice() {
         }
         if (!game) throw new Error("The saved Practice game could not be found or is no longer available to this account.");
 
+        // A completed DNO whose progression is no longer active was ended by
+        // either participant. Do not make this device end it a second time.
+        if (game.bet_mode === "double_or_nothing" && game.completed_at &&
+            game.dno_progression_id && !activeProgression) {
+          const [nextHistory, nextUnfinished, nextDno] = await Promise.all([
+            db.listMyPracticeGames(profile.id).catch(() => []),
+            db.listMyUnfinishedPracticeGames(profile.id).catch(() => []),
+            db.listMyActiveDnoProgressions(profile.id).catch(() => []),
+          ]);
+          if (cancelled) return;
+          setHistory(nextHistory);
+          setUnfinishedGames(nextUnfinished);
+          setActiveDnoResumes(nextDno);
+          clearActiveSession();
+          setSessionState(null);
+          setPhase("landing");
+          navigate("/practice?home=1", { replace: true });
+          return;
+        }
+
         const linkedViewer = game.viewer_perspective === "linked";
         const results = game.practice_type === "opponent"
           ? await db.listPracticeGameResults(gameId, linkedViewer)
@@ -241,7 +261,7 @@ export default function Practice() {
           viewerPerspective: linkedViewer ? "shared" : "creator",
           closedWinner: game.completed_at && game.bet_mode === "double_or_nothing" ? (game.winner ?? null) : null,
           matchOutcome: game.completed_at && game.bet_mode === "double_or_nothing" ? (game.match_outcome ?? "current_score") : null,
-          dnoProgressionEnded: !activeProgression && game.completed_at && game.bet_mode === "double_or_nothing" && !!game.dno_progression_result,
+          dnoProgressionEnded: false,
           practiceCreatorProfileId: game.owner_profile_id ?? game.created_by,
           gameLog: results.map(result => ({
             id: result.id,
@@ -385,6 +405,40 @@ export default function Practice() {
     db.listMyActiveDnoProgressions(profile.id)
       .then(setActiveDnoResumes)
       .catch(() => setActiveDnoResumes([]));
+  }, [profile?.id]);
+
+  // Keep Practice history and the active-match switcher current when a
+  // connected participant creates a match on another device.
+  useEffect(() => {
+    if (!profile?.id) return undefined;
+    let cancelled = false;
+    const refreshSharedPracticeLists = () => {
+      if (document.visibilityState !== "visible") return;
+      Promise.all([
+        db.listMyPracticeGamesWithResults(profile.id),
+        db.listMyUnfinishedPracticeGames(profile.id),
+        db.listMyActiveDnoProgressions(profile.id),
+      ]).then(([nextHistory, nextUnfinished, nextDno]) => {
+        if (cancelled) return;
+        setHistory(nextHistory ?? []);
+        setUnfinishedGames(nextUnfinished ?? []);
+        setActiveDnoResumes(nextDno ?? []);
+      }).catch(() => {
+        // Preserve the last known good state on transient read failures.
+      });
+    };
+    const unsubscribe = db.subscribeToPracticeMatchDiscovery(profile.id, refreshSharedPracticeLists);
+    const intervalId = window.setInterval(refreshSharedPracticeLists, 15000);
+    refreshSharedPracticeLists();
+    window.addEventListener("focus", refreshSharedPracticeLists);
+    document.addEventListener("visibilitychange", refreshSharedPracticeLists);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshSharedPracticeLists);
+      document.removeEventListener("visibilitychange", refreshSharedPracticeLists);
+    };
   }, [profile?.id]);
 
   // Resume an active DNO progression directly into its unfinished match, or
@@ -2512,6 +2566,10 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
   const pendingFinalizationRef = useRef(null);
   const [pendingFinalization, setPendingFinalization] = useState(false);
   const endingDnoRef = useRef(false);
+  const onDnoEndedRef = useRef(onDnoEnded);
+  useEffect(() => {
+    onDnoEndedRef.current = onDnoEnded;
+  }, [onDnoEnded]);
 
   // Keep both players' live scoreboards synchronized. The database RPCs are
   // already atomic; this subscription only tells the other browser to re-read
@@ -2542,10 +2600,21 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
           myWinnings: result.my_winnings ?? 0, opponentWinnings: result.opponent_winnings ?? 0,
           myDnoValueAfter: result.my_dno_value_after ?? 0, opponentDnoValueAfter: result.opponent_dno_value_after ?? 0,
         }));
+        const progressionId = existing.dno_progression_id ?? session.dnoProgressionId ?? null;
+        const activeProgressions = existing.bet_mode === "double_or_nothing" && progressionId
+          ? await db.listMyActiveDnoProgressions(profile.id)
+          : [];
+        const progressionStillActive = !!progressionId && (activeProgressions ?? []).some(item =>
+          String(item.progression?.id) === String(progressionId)
+        );
         if (existing.completed_at) {
           // Ending Double or Nothing intentionally closes this match as part
           // of the progression RPC. Do not race that action into DoneStep.
           if (endingDnoRef.current) return;
+          if (existing.bet_mode === "double_or_nothing" && progressionId && !progressionStillActive) {
+            await onDnoEndedRef.current?.();
+            return;
+          }
           const target = existing.scoring_method === "best_of_games"
             ? Math.floor(Number(existing.target_games) / 2) + 1
             : existing.scoring_method === "single_game" ? 1 : Number(existing.target_games);
@@ -2568,7 +2637,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               ...current, myScore, opponentScore, gameLog,
               closedWinner: viewerWinner,
               matchOutcome: "current_score",
-              dnoProgressionEnded: current.betMode === "double_or_nothing" && Number(existing.dno_progression_result ?? NaN) === 0,
+              dnoProgressionEnded: false,
               dnoProgressionAmount: existing.dno_progression_result ?? current.dnoProgressionAmount ?? null,
               viewerPerspective: viewerIsSharedParticipant ? "shared" : "creator",
             }));
@@ -2674,12 +2743,20 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
     };
     const refreshFromDatabase = () => scheduleRefresh();
     const unsubscribe = db.subscribeToPracticeGame(session.gameId, refreshFromDatabase);
+    // Reconcile periodically and when the app returns to the foreground so a
+    // dropped Realtime connection cannot strand the other participant.
+    const pollId = window.setInterval(refreshFromDatabase, 10000);
+    window.addEventListener("focus", refreshFromDatabase);
+    document.addEventListener("visibilitychange", refreshFromDatabase);
     // Read immediately on mount, then coalesce bursts of row notifications
     // into one authoritative read without remounting the live scoreboard.
     void refreshFromDatabase();
-        return () => {
+    return () => {
       cancelled = true;
       if (refreshTimer) clearTimeout(refreshTimer);
+      window.clearInterval(pollId);
+      window.removeEventListener("focus", refreshFromDatabase);
+      document.removeEventListener("visibilitychange", refreshFromDatabase);
       unsubscribe();
     };
   }, [session.gameId, profile?.id, recordStatus]);
@@ -2962,7 +3039,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         opponentScore: updated.opponent_score,
         closedWinner: correctedWinner,
         matchOutcome: correctedWinner ? "current_score" : null,
-        dnoProgressionEnded: current.betMode === "double_or_nothing" && Number(completion?.dno_progression_result ?? NaN) === 0,
+        dnoProgressionEnded: current.betMode === "double_or_nothing" && completion?.dno_progression_ended === true,
         dnoProgressionAmount: completion?.dno_progression_result ?? current.dnoProgressionAmount ?? null,
         gameLog: correctedGameLog,
       }));
