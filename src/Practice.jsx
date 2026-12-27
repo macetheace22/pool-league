@@ -3220,7 +3220,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
         if (session.viewerPerspective === "shared") {
           // The progression belongs to the creator. A shared participant can
           // record the match result but cannot continue or settle the creator's DNO.
-          await onDnoEnded?.(ended);
+          await onDnoEnded?.();
         } else if (decision === "draw") {
           setSession(current => ({ ...current, matchOutcome: "draw", closedWinner: null, alreadyCompleted: true, completedAt }));
         } else {
@@ -3252,7 +3252,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
       }
       // The database operation closes all matches in this progression and
       // preserves their results. The parent returns directly to Practice.
-      await onDnoEnded?.();
+      await onDnoEnded?.(ended);
     } catch (error) {
       endingDnoRef.current = false;
       setErr(error?.message || "The Double or Nothing progression could not be ended. Please try again.");
