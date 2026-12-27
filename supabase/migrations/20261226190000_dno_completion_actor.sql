@@ -132,7 +132,18 @@ as $function$
     and auth.uid() is not null
     and (
       d.created_by = auth.uid()
-      or auth.uid() in (d.participant_low_id, d.participant_high_id)
+      or (
+        d.participant_low_id is not null
+        and d.participant_high_id is not null
+        and auth.uid() in (d.participant_low_id, d.participant_high_id)
+        and exists (
+          select 1
+          from public.account_connections c
+          where c.status = 'connected'
+            and d.participant_low_id in (c.profile_low_id, c.profile_high_id)
+            and d.participant_high_id in (c.profile_low_id, c.profile_high_id)
+        )
+      )
     );
 $function$;
 
