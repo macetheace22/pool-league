@@ -3453,10 +3453,12 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                       const amountText = viewerAmount > 0
                         ? formatPracticeCurrency(viewerAmount, true) + " or $0.00"
                         : "$0.00 or " + formatPracticeCurrency(viewerAmount, true);
-                      const statusColor = status === "up" ? "#16a34a" : status === "down" ? "#dc2626" : "#8a8a8a";
+                      const statusColor = status === "up" ? "#5FCF9E" : status === "down" ? "#F87171" : "#A3A3A3";
                       return (
                         <>
-                          <span style={{ color: statusColor }}><strong>{statusLabel}: {formatPracticeCurrency(viewerProgression, true)}</strong></span>
+                          <span style={{ color: statusColor }}>
+                            <strong style={{ color: "inherit" }}>{statusLabel}: {formatPracticeCurrency(viewerProgression, true)}</strong>
+                          </span>
                           <span style={{ color: statusColor }}>Double or Nothing for: {amountText}</span>
                         </>
                       );
