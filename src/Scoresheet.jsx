@@ -692,6 +692,7 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
   const saveWagerEdit = async () => {
     const amount = Number(wagerDraft.betAmount);
     if (String(wagerDraft.betAmount).trim() === "" || !Number.isFinite(amount) || amount < 0) { setWagerError("Enter a match wager of $0 or more."); return; }
+    if (wagerDraft.betMode === "double_or_nothing" && amount <= 0) { setWagerError("Double or Nothing requires a starting wager greater than $0."); return; }
     setSavingWagers(true); setWagerError("");
     try {
       await db.updateCompletedPracticeWagers(game.id, { betMode: wagerDraft.betMode, betAmount: amount });
@@ -793,17 +794,14 @@ function PracticeScoresheetView({ game, profile, onClose, closeLabel, canEditWag
             <div className="practice-wager-editor">
               <div className="practice-scoresheet__section-title">Edit match wager</div>
               <div className="practice-wager-editor__hint">This wager applies once to the entire match. Individual games remain recorded separately for scoring and history.</div>
-              <div className="practice-wager-editor__row">
-                <label>Wager mode
-                  <select value={wagerDraft.betMode} onChange={e => setWagerDraft(current => ({ ...current, betMode: e.target.value }))}>
-                    <option value="single">Single Wager</option>
-                    {game.scoring_method !== "single_game" && <option value="double_or_nothing">Double or Nothing</option>}
-                  </select>
-                </label>
-                <label>Starting wager ($)
-                  <input type="number" min="0" step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="Enter wager amount"/>
-                </label>
+              <div className="practice-wager-editor__row" style={{display:"flex",gap:8}}>
+                <button type="button" className={`practice-control-button seg-btn ${wagerDraft.betMode === "single" && String(wagerDraft.betAmount).trim() === "0" ? "seg-btn--active" : ""}`} style={{flex:1}} onClick={() => setWagerDraft(current => ({...current,betMode:"single",betAmount:"0"}))}>No Wager</button>
+                <button type="button" className={`practice-control-button seg-btn ${wagerDraft.betMode === "single" && Number(wagerDraft.betAmount || 0) > 0 ? "seg-btn--active" : ""}`} style={{flex:1}} onClick={() => setWagerDraft(current => ({...current,betMode:"single",betAmount:Number(current.betAmount || 0) > 0 ? current.betAmount : ""}))}>Single Wager</button>
+                {game.scoring_method !== "single_game" && <button type="button" className={`practice-control-button seg-btn ${wagerDraft.betMode === "double_or_nothing" ? "seg-btn--active" : ""}`} style={{flex:1}} onClick={() => setWagerDraft(current => ({...current,betMode:"double_or_nothing"}))}>Double or Nothing</button>}
               </div>
+              {!(wagerDraft.betMode === "single" && String(wagerDraft.betAmount).trim() === "0") && <label style={{display:"block",marginTop:10}}>{wagerDraft.betMode === "double_or_nothing" ? "Starting wager ($)" : "Wager ($)"}
+                <input type="number" min={wagerDraft.betMode === "double_or_nothing" ? "0.01" : "0"} step="0.01" inputMode="decimal" value={wagerDraft.betAmount} onChange={e => setWagerDraft(current => ({ ...current, betAmount: e.target.value }))} placeholder="Enter wager amount"/>
+              </label>}
               {wagerError && <div className="error-msg">{wagerError}</div>}
               <div style={{display:"flex",gap:8}}>
                 <button type="button" className="btn-primary" disabled={savingWagers} onClick={saveWagerEdit}>{savingWagers ? "Saving…" : "Save Wager Changes"}</button>
