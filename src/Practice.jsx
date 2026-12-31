@@ -20,6 +20,8 @@ const PRACTICE_TYPES = [
   { key: "skills_drills", label: "Practice Skills & Drills", desc: "Work on your own game with Track a Rack and focused practice drills — no opponent or match result." },
   { key: "opponent", label: "Practice vs. Opponent", desc: "Play a practice set against another player and track the result using an IBA-style scoring method." },
 ];
+const PRACTICE_LOSS_COLOR = "#F87171";
+
 const GAME_TYPES = [
   { key: "8ball", label: "8-Ball", desc: "Practice the game used in IBA league play." },
   { key: "9ball", label: "9-Ball", desc: "Practice 9-ball with its own rack and scoring style." },
@@ -944,8 +946,8 @@ function PracticeHistoryEntries({ entries, expandedProgressionId, setExpandedPro
         ? outcome === "Won" ? "+$0.00" : outcome === "Lost" ? "−$0.00" : "$0.00"
         : money(hasWager ? amount : 0)}`;
     const rightColor = status
-      ? outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : status.color
-      : outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? "#F87171" : "#A3A3A3";
+      ? outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? PRACTICE_LOSS_COLOR : status.color
+      : outcome === "Won" ? "#5FCF9E" : outcome === "Lost" ? PRACTICE_LOSS_COLOR : "#A3A3A3";
     return (
     <div key={game.id} style={{borderBottom:"1px solid #242424",minHeight:68,boxSizing:"border-box",padding:0,display:"flex",flexDirection:"column",justifyContent:"center"}}>
       <button type="button" className="match-row practice-history-button" aria-expanded={selectedGameId === game.id}
@@ -3453,7 +3455,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                       const amountText = viewerAmount > 0
                         ? formatPracticeCurrency(viewerAmount, true) + " or $0.00"
                         : "$0.00 or " + formatPracticeCurrency(viewerAmount, true);
-                      const statusColor = status === "up" ? "#5FCF9E" : status === "down" ? "#F87171" : "#A3A3A3";
+                      const statusColor = status === "up" ? "#5FCF9E" : status === "down" ? PRACTICE_LOSS_COLOR : "#A3A3A3";
                       return (
                         <>
                           <span style={{ color: statusColor, fontWeight: "inherit" }}>
