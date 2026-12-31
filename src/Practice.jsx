@@ -3456,7 +3456,7 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                         ? formatPracticeCurrency(viewerAmount, true) + " or $0.00"
                         : "$0.00 or " + formatPracticeCurrency(viewerAmount, true);
                       const statusColor = status === "up" ? "#5FCF9E" : status === "down" ? PRACTICE_LOSS_COLOR : "#A3A3A3";
-                      const dnoTextStyle = { color: statusColor, fontSize: 12, lineHeight: 1.25, fontWeight: 800 };
+                      const dnoTextStyle = { color: statusColor, fontFamily: "Arial, sans-serif", fontSize: 12, lineHeight: 1.25, fontWeight: 800 };
                       return (
                         <>
                           <span style={dnoTextStyle}>
