@@ -1977,6 +1977,10 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
       }
       const wager = Number(betAmount);
       if (String(betAmount).trim() === "" || !Number.isFinite(wager) || wager < 0) { setErr("Enter a wager amount of $0 or more."); return; }
+      if (selectedBetMode === "double_or_nothing" && wager <= 0) {
+        setErr("Double or Nothing requires a starting wager greater than $0.");
+        return;
+      }
       if (selectedBetMode === "double_or_nothing" && loadingDnoProgression) {
         setErr("Your DNO progression is still loading. Please try again in a moment.");
         return;
