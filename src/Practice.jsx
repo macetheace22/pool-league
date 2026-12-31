@@ -3419,26 +3419,30 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
               <div className="play-tally__wager-heading">
                 {betMode === "double_or_nothing" ? (
                   <div className="play-tally__dno-amounts">
-                    <span><strong>{(() => {
+                    {(() => {
                       const viewerProgression = session.dnoProgressionOwnerProfileId &&
                         String(session.dnoProgressionOwnerProfileId) !== String(profile?.id ?? "")
                           ? -Number(session.dnoProgressionAmount ?? 0)
                           : Number(session.dnoProgressionAmount ?? 0);
-                      return `${viewerProgression > 0 ? "Up" : viewerProgression < 0 ? "Down" : "Even"}: ${formatPracticeCurrency(viewerProgression, true)}`;
-                    })()}</strong></span>
-                    <span>{(() => {
-                      const viewerProgression = session.dnoProgressionOwnerProfileId &&
-                        String(session.dnoProgressionOwnerProfileId) !== String(profile?.id ?? "")
-                          ? -Number(session.dnoProgressionAmount ?? 0)
-                          : Number(session.dnoProgressionAmount ?? 0);
+                      const status = viewerProgression > 0 ? "up" : viewerProgression < 0 ? "down" : "even";
+                      const statusLabel = status === "up" ? "Up" : status === "down" ? "Down" : "Even";
                       const nextAmount = nextDnoWagerAmount({
                         progressionAmount: session.dnoProgressionAmount,
                         startingAmount: session.dnoStartingAmount,
                         fallbackAmount: session.betAmount ?? betAmount ?? 0,
                       });
                       const viewerAmount = viewerProgression > 0 ? nextAmount : viewerProgression < 0 ? -nextAmount : 0;
-                      return `Double or Nothing for: ${viewerAmount > 0 ? formatPracticeCurrency(viewerAmount, true) + " or $0.00" : "$0.00 or " + formatPracticeCurrency(viewerAmount, true)}`;
-                    })()}</span>
+                      const amountText = viewerAmount > 0
+                        ? formatPracticeCurrency(viewerAmount, true) + " or $0.00"
+                        : "$0.00 or " + formatPracticeCurrency(viewerAmount, true);
+                      const statusColor = status === "up" ? "#16a34a" : status === "down" ? "#dc2626" : "#8a8a8a";
+                      return (
+                        <>
+                          <span style={{ color: statusColor }}><strong>{statusLabel}: {formatPracticeCurrency(viewerProgression, true)}</strong></span>
+                          <span style={{ color: statusColor }}>Double or Nothing for: {amountText}</span>
+                        </>
+                      );
+                    })()}
                   </div>
                 ) : (
                   <strong>Single Wager · Current amount: {formatPracticeCurrency(session.effectiveBetAmount ?? betAmount ?? 0)}</strong>
