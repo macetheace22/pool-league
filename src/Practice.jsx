@@ -3456,12 +3456,13 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
                         ? formatPracticeCurrency(viewerAmount, true) + " or $0.00"
                         : "$0.00 or " + formatPracticeCurrency(viewerAmount, true);
                       const statusColor = status === "up" ? "#5FCF9E" : status === "down" ? PRACTICE_LOSS_COLOR : "#A3A3A3";
+                      const dnoTextStyle = { color: statusColor, fontSize: 12, lineHeight: 1.25, fontWeight: 800 };
                       return (
                         <>
-                          <span style={{ color: statusColor, fontWeight: "inherit" }}>
+                          <span style={dnoTextStyle}>
                             {statusLabel}: {formatPracticeCurrency(viewerProgression, true)}
                           </span>
-                          <span style={{ color: statusColor }}>Double or Nothing for: {amountText}</span>
+                          <span style={dnoTextStyle}>Double or Nothing for: {amountText}</span>
                         </>
                       );
                     })()}
