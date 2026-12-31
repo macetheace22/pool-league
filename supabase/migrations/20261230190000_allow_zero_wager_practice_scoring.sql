@@ -102,6 +102,9 @@ begin
   if v_parent.bet_amount is null or v_parent.bet_amount < 0 then
     raise exception 'A valid match wager of $0 or more is required';
   end if;
+  if v_parent.bet_mode = 'double_or_nothing' and v_parent.bet_amount <= 0 then
+    raise exception 'Double or Nothing requires a starting wager greater than $0';
+  end if;
 
   if v_parent.game_type = '8ball' then
     if p_my_points is null or p_opponent_points is null
