@@ -3211,6 +3211,24 @@ function PlayStep({ profile, session, setSession, availablePracticeMatches = [],
 
   const beginEndMatch = () => {
     setErr("");
+    // A naturally completed non-DNO match already has an authoritative winner
+    // and completion record. Return to the completed-match flow directly;
+    // the early-ending decision screen is only for matches whose completion
+    // condition has not yet been reached. DNO keeps its separate progression
+    // decision flow even after an individual match is complete.
+    if (winner && session.betMode !== "double_or_nothing") {
+      onDone({
+        ...session,
+        myScore,
+        opponentScore: oppScore,
+        winner,
+        matchOutcome: session.matchOutcome ?? "current_score",
+        alreadyCompleted: true,
+        completedAt: session.completedAt ?? new Date().toISOString(),
+        gameLog,
+      });
+      return;
+    }
     setEndFlowStep(winner ? "match" : "game");
   };
 
