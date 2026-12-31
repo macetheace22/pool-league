@@ -2149,7 +2149,8 @@ function PracticeSetupStep({ profile, session, history, unfinishedGames, activeD
               <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid #292929"}}>
                 <div className="form-label" style={{marginBottom:14}}>Wager</div>
                  <div style={{display:"flex",gap:8,marginTop:0}}> 
-                  <button type="button" className={`practice-control-button seg-btn ${betMode==="single"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("single")}>Single Wager</button>
+                  <button type="button" className={`practice-control-button seg-btn ${betMode==="single" && Number(betAmount || 0) > 0?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>{setBetMode("single");if(Number(betAmount || 0)===0)setBetAmount("");}}>Single Wager</button>
+                  <button type="button" className={`practice-control-button seg-btn ${betMode==="single" && String(betAmount).trim()==="0"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>{setBetMode("single");setBetAmount("0");}}>No Wager</button>
                   {scoringMethod !== "single_game" && <button type="button" className={`practice-control-button seg-btn ${betMode==="double_or_nothing"?"seg-btn--active":""}`} style={{flex:1}} onClick={()=>setBetMode("double_or_nothing")}>Double or Nothing</button>}
                 </div>
                 <div className="field practice-wager-input-field" style={{marginTop:22,marginBottom:28}}>
